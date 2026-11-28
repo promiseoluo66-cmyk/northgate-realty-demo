@@ -126,6 +126,37 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.executor = ProjectToolExecutor(project)
 
 
+    def test_bilingual_text_tracks_keep_manual_caption_cues_independent(self):
+        first = self.run_tool("timeline.add_track", {
+            "track_type": "text", "name": "English captions", "language": "en",
+        })["results"][0]["result"]["track_id"]
+        second = self.run_tool("timeline.add_track", {
+            "track_type": "text", "name": "French captions", "language": "fr",
+        })["results"][0]["result"]["track_id"]
+        self.run_tool("captions.import_subtitles", {
+            "track_id": first, "cues": [{"text": "Hello", "start_us": 0, "end_us": 500_000}],
+        })
+        self.run_tool("captions.import_subtitles", {
+            "track_id": second, "cues": [{"text": "Bonjour", "start_us": 250_000, "end_us": 900_000}],
+        })
+        project = self.executor.get_project()
+        tracks = {track["id"]: track for track in project["tracks"]}
+        self.assertEqual(tracks[first]["language"], "en")
+        self.assertEqual(tracks[second]["language"], "fr")
+        self.assertEqual(tracks[first]["clips"][0]["text"]["content"], "Hello")
+        self.assertEqual(tracks[first]["clips"][0]["start_us"], 0)
+        self.assertEqual(tracks[second]["clips"][0]["text"]["content"], "Bonjour")
+        self.assertEqual(tracks[second]["clips"][0]["start_us"], 250_000)
+        self.executor.execute("history.undo", {})
+        self.assertEqual(len(tracks[second]["clips"]), 1)
+
+    def test_language_tag_cannot_be_assigned_to_non_text_track(self):
+        with self.assertRaisesRegex(ProjectToolExecutionError, "only be assigned to text"):
+            self.run_tool("timeline.add_track", {
+                "track_type": "audio", "name": "Invalid", "language": "en",
+            })
+
+
     def test_native_graphic_clip_is_added_as_an_undoable_overlay(self):
         project = self.executor.get_project()
         project["tracks"].append({"id":"graphics-track","type":"overlay","name":"Graphics","order":5,"locked":False,"clips":[]})
