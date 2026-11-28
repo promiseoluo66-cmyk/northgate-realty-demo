@@ -537,3 +537,43 @@ def test_transcript_rejects_unknown_top_level_fields():
     }]
     with pytest.raises(ProjectValidationError, match="unsupported fields"):
         validate_project(project)
+
+
+
+def test_native_graphic_clips_are_valid_on_overlay_tracks_without_media_assets():
+    project = sample_project()
+    project["tracks"].append({
+        "id": "track-graphics", "type": "overlay", "name": "Graphics",
+        "order": 4, "clips": [{
+            "id": "graphic-one", "kind": "graphic", "start_us": 100_000,
+            "duration_us": 2_000_000,
+            "graphic": {
+                "type": "ellipse", "x": 0.1, "y": 0.2, "width": 0.4,
+                "height": 0.3, "rotation_deg": 12, "opacity": 0.8,
+                "fill": "#336699", "stroke": "#FFFFFF", "stroke_width": 3,
+            },
+            "effects": [], "keyframes": [],
+        }],
+    })
+    validated = validate_project(project)
+    graphic = validated["tracks"][-1]["clips"][0]
+    assert graphic["kind"] == "graphic"
+    assert graphic["graphic"]["type"] == "ellipse"
+    assert "media_id" not in graphic
+
+
+def test_native_graphics_are_rejected_on_non_overlay_tracks():
+    project = sample_project()
+    project["tracks"][0]["clips"].append({
+        "id": "graphic-on-video", "kind": "graphic", "start_us": 6_000_000,
+        "duration_us": 1_000_000,
+        "graphic": {
+            "type": "rectangle", "x": 0, "y": 0, "width": 0.2,
+            "height": 0.2, "rotation_deg": 0, "opacity": 1,
+            "fill": "#000000", "stroke": "#FFFFFF", "stroke_width": 1,
+        },
+        "effects": [], "keyframes": [],
+    })
+    with pytest.raises(ProjectValidationError, match="cannot be placed"):
+        validate_project(project)
+
