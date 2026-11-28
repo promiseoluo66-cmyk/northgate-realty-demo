@@ -603,10 +603,10 @@ function inspectStaticStickerImage(bytes, extension, contentType) {
     }
     if (!foundFrame) throw new Error("JPEG dimensions could not be read.");
     if (!sawScan) throw new Error("JPEG image scan (SOS) is missing.");
-    if (scanStart >= bytes.length - 2) throw new Error("JPEG image scan contains no data.");
     if (bytes[bytes.length-2] !== 255 || bytes[bytes.length-1] !== 217) {
       throw new Error("JPEG end marker (EOI) is missing.");
     }
+    if (scanStart >= bytes.length - 2) throw new Error("JPEG image scan contains no data.");
   } else if (bytes.length >= 25 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" &&
              String.fromCharCode(...bytes.slice(8,12)) === "WEBP") {
     format = "webp";
@@ -627,7 +627,7 @@ function inspectStaticStickerImage(bytes, extension, contentType) {
         width = 1 + bytes[data+4] + (bytes[data+5] << 8) + (bytes[data+6] << 16);
         height = 1 + bytes[data+7] + (bytes[data+8] << 8) + (bytes[data+9] << 16);
         foundExtendedHeader = true;
-      } else if (type === "VP8 " && size >= 10) {
+      } else if (type === "VP8 " && size > 10) {
         if (bytes[data+3] !== 157 || bytes[data+4] !== 1 || bytes[data+5] !== 42) {
           throw new Error("WebP VP8 image frame header is invalid.");
         }
@@ -636,7 +636,7 @@ function inspectStaticStickerImage(bytes, extension, contentType) {
           height = ((bytes[data+9] & 63) << 8) | bytes[data+8];
         }
         foundFrame = true;
-      } else if (type === "VP8L" && size >= 5) {
+      } else if (type === "VP8L" && size > 5) {
         if (bytes[data] !== 47) throw new Error("WebP VP8L image frame header is invalid.");
         if (!foundExtendedHeader) {
           width = 1 + bytes[data+1] + ((bytes[data+2] & 63) << 8);
