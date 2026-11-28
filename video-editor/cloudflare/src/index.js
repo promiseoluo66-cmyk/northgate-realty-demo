@@ -824,9 +824,18 @@ async function relinkMediaAsset(request, env, id, assetId) {
   const storageKey = assetIdNew + extension;
   let newReleaseAssetId = null;
   try {
+    let uploadBody = request.body;
+    let uploadContentType = request.headers.get("content-type") || "application/octet-stream";
+    if (mediaType === "image") {
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length !== length) throw new Error("Replacement image size does not match its declared size.");
+      inspectStaticStickerImage(bytes, extension, uploadContentType);
+      uploadBody = bytes;
+      uploadContentType = uploadContentType.split(";")[0].trim().toLowerCase();
+    }
     const uploaded = await uploadReleaseAsset(
-      env, { id: row.release_id }, assetIdNew + "-" + filename, request.body,
-      request.headers.get("content-type") || "application/octet-stream", length
+      env, { id: row.release_id }, assetIdNew + "-" + filename, uploadBody,
+      uploadContentType, length
     );
     newReleaseAssetId = Number(uploaded.id);
     if (!Number.isSafeInteger(newReleaseAssetId) || newReleaseAssetId < 1) throw new Error("GitHub returned an invalid replacement asset ID.");
