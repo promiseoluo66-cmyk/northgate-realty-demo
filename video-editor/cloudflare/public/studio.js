@@ -1932,11 +1932,13 @@
   click("studio-add-track", () => {
     const type = byId("new-track-type").value;
     const name = byId("new-track-name").value.trim();
+    const language = byId("new-track-language")?.value.trim() || "";
     if (!name) throw new Error("Enter a track name.");
+    if (language && type !== "text") throw new Error("A language tag can only be assigned to a text track.");
     const order=Math.max(-1,...(currentProject?.tracks || []).map((track)=>Number(track.order)||0))+1;
-    return run([{name:"timeline.add_track",arguments:{
-      track_type:type,name,order
-    }}]);
+    const arguments_ = {track_type:type,name,order};
+    if (language) arguments_.language = language;
+    return run([{name:"timeline.add_track",arguments:arguments_}]);
   });
   click("studio-rename-track", () => {
     const track = selectedTrack(); if (!track) throw new Error("Select a track.");
