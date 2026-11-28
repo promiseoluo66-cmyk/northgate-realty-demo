@@ -2792,7 +2792,12 @@ class ProjectToolExecutor:
             name = call.get("name")
             if not isinstance(name, str):
                 raise ProjectToolExecutionError("Tool call name must be text.")
-            args = validate_tool_call(name, call.get("arguments", {}))
+            try:
+                args = validate_tool_call(name, call.get("arguments", {}))
+            except ToolValidationError as exc:
+                if name == "transcript.update_words":
+                    raise ProjectToolExecutionError(str(exc)) from exc
+                raise
             definition = get_tool_definition(name)
             if definition.requires_confirmation and name not in approvals:
                 pending.append(name)

@@ -979,6 +979,8 @@ def validate_tool_call(name: str, arguments: Any) -> dict[str, Any]:
         key in clean for key in ("content", "text_style")
     ):
         raise ToolValidationError("text.update_clip must change content and/or text_style.")
+    if name == "transcript.update_words" and not clean["text"].strip():
+        raise ToolValidationError("Transcript correction text cannot be empty.")
     return clean
 
 
