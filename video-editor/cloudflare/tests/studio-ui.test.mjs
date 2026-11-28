@@ -356,7 +356,7 @@ test("Editable native graphics are available in the mobile Studio", () => {
     "studio-graphic-track", "studio-graphic-type", "studio-graphic-duration",
     "studio-graphic-x", "studio-graphic-y", "studio-graphic-width",
     "studio-graphic-height", "studio-graphic-fill", "studio-graphic-stroke",
-    "studio-graphic-opacity", "studio-graphic-stroke-width",
+    "studio-graphic-opacity", "studio-graphic-rotation", "studio-graphic-stroke-width",
     "studio-insert-graphic", "studio-update-graphic", "studio-graphic-status"
   ]) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(html, /value="arrow">Arrow/);
