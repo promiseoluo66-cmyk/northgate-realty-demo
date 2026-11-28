@@ -10,6 +10,10 @@
   let timelinePixelsPerSecond = 46;
   let skipClipClickUntil = 0;
   let keyframeClipboard = [];
+  const TRANSCRIPT_PAGE_SIZE = 50;
+  let transcriptPage = 0;
+  let transcriptSelection = null;
+  let pendingTranscriptCut = null;
 
   const byId = (id) => document.getElementById(id);
 
@@ -94,12 +98,12 @@
     }
   }
 
-  async function submitOperations(toolCalls, confirmedTools = []) {
+  async function submitOperations(toolCalls, confirmedTools = [], expectedRevision = null) {
     if (!Array.isArray(toolCalls) || !toolCalls.length) return;
     if (typeof window.applyStudioOperations !== "function") {
       throw new Error("The authenticated Studio editing connection is not ready.");
     }
-    return window.applyStudioOperations(toolCalls, confirmedTools);
+    return window.applyStudioOperations(toolCalls, confirmedTools, expectedRevision);
   }
 
   function refreshBilingualTrackSelectors() {
@@ -1286,8 +1290,205 @@
     if (editor) editor.classList.remove("hidden");
     renderTimeline();
     renderMediaBin();
+    renderTranscriptReview();
     renderSilenceTranscriptSelector();
     setView(activeView);
+  }
+
+  function getSelectedTranscript() {
+    const transcriptId = byId("studio-transcript-select")?.value;
+    return (currentProject?.transcripts || []).find((item) => item.id === transcriptId) || null;
+  }
+
+  function renderTranscriptReview() {
+    const select = byId("studio-transcript-select");
+    const host = byId("studio-transcript-words");
+    const status = byId("studio-transcript-status");
+    if (!select || !host || !currentProject) return;
+    const previous = select.value;
+    const transcripts = Array.isArray(currentProject.transcripts) ? currentProject.transcripts : [];
+    select.replaceChildren();
+    transcripts.forEach((transcript) => {
+      const option = element("option", "",
+        (transcript.name || "Transcript") +
+        (transcript.language ? " · " + transcript.language : "") +
+        " · " + (transcript.words || []).length + " words");
+      option.value = transcript.id;
+      select.append(option);
+    });
+    select.disabled = !transcripts.length;
+    select.value = transcripts.some((item) => item.id === previous)
+      ? previous : (transcripts[0]?.id || "");
+    const transcript = getSelectedTranscript();
+    host.replaceChildren();
+    if (!transcript) {
+      if (status) status.textContent = "Import or add a timed transcript to review its words.";
+      for (const id of ["studio-transcript-search-button","studio-transcript-previous-page",
+        "studio-transcript-next-page","studio-transcript-save-correction","studio-transcript-preview-cut"]) {
+        const button = byId(id);
+        if (button) button.disabled = true;
+      }
+      transcriptSelection = null;
+      return;
+    }
+    const words = transcript.words || [];
+    const pageCount = Math.max(1, Math.ceil(words.length / TRANSCRIPT_PAGE_SIZE));
+    transcriptPage = Math.max(0, Math.min(pageCount - 1, transcriptPage));
+    const first = transcriptPage * TRANSCRIPT_PAGE_SIZE;
+    const last = Math.min(words.length, first + TRANSCRIPT_PAGE_SIZE);
+    if (status) status.textContent = words.length + " timed word(s) · showing " +
+      (words.length ? (first + 1) + "–" + last : "0") + " · page " +
+      (transcriptPage + 1) + " of " + pageCount + " · project revision " + currentRevision;
+    for (let index = first; index < last; index++) {
+      const word = words[index];
+      const card = element("article", "silence-candidate transcript-word");
+      const selected = transcriptSelection &&
+        index >= transcriptSelection.start && index <= transcriptSelection.end;
+      const title = element("strong", "", (index + 1) + ". " + word.text);
+      const detail = element("p", "hint",
+        formatTime(word.start_us) + "–" + formatTime(word.end_us) +
+        (word.speaker_id ? " · " + word.speaker_id : "") +
+        (Number.isFinite(word.confidence) ? " · " + Math.round(word.confidence * 100) + "% confidence" : ""));
+      const start = element("button", "btn secondary", "Start range");
+      start.type = "button";
+      start.addEventListener("click", () => setTranscriptSelection(index, index));
+      const end = element("button", "btn secondary", "End range");
+      end.type = "button";
+      end.addEventListener("click", () => {
+        if (!transcriptSelection) setTranscriptSelection(index, index);
+        else setTranscriptSelection(transcriptSelection.start, index);
+      });
+      if (selected) card.setAttribute("aria-current", "true");
+      card.append(title, detail, start, end);
+      host.append(card);
+    }
+    const previousButton = byId("studio-transcript-previous-page");
+    const nextButton = byId("studio-transcript-next-page");
+    if (previousButton) previousButton.disabled = transcriptPage <= 0;
+    if (nextButton) nextButton.disabled = transcriptPage >= pageCount - 1;
+    const searchButton = byId("studio-transcript-search-button");
+    if (searchButton) searchButton.disabled = false;
+    refreshTranscriptSelectionControls();
+  }
+
+  function setTranscriptSelection(first, last) {
+    const transcript = getSelectedTranscript();
+    const words = transcript?.words || [];
+    if (!Number.isInteger(first) || !Number.isInteger(last) ||
+        first < 0 || last < first || last >= words.length) {
+      transcriptSelection = null;
+    } else {
+      transcriptSelection = {start: first, end: last};
+      byId("studio-transcript-correction").value =
+        words.slice(first, last + 1).map((word) => word.text).join(" ");
+      const firstPage = Math.floor(first / TRANSCRIPT_PAGE_SIZE);
+      const lastPage = Math.floor(last / TRANSCRIPT_PAGE_SIZE);
+      transcriptPage = firstPage;
+      if (lastPage !== firstPage) {
+        transcriptPage = lastPage;
+      }
+    }
+    const selection = byId("studio-transcript-selection");
+    if (selection) selection.textContent = transcriptSelection
+      ? "Selected words " + (transcriptSelection.start + 1) + "–" +
+        (transcriptSelection.end + 1) + " (indexes " + transcriptSelection.start + "–" +
+        transcriptSelection.end + "). " + (transcriptSelection.end - transcriptSelection.start + 1) +
+        " word(s); selection includes both ends."
+      : "Choose a start word, then an end word. Selection is inclusive.";
+    renderTranscriptReview();
+    refreshTranscriptSelectionControls();
+  }
+
+  function refreshTranscriptSelectionControls() {
+    const hasSelection = Boolean(transcriptSelection);
+    const save = byId("studio-transcript-save-correction");
+    const preview = byId("studio-transcript-preview-cut");
+    const correction = byId("studio-transcript-correction");
+    if (save) save.disabled = !hasSelection || !correction?.value.trim();
+    if (preview) {
+      const item = selected();
+      preview.disabled = !hasSelection || !item || !["video","audio"].includes(item.clip.kind);
+    }
+  }
+
+  function renderTranscriptMatches(payload) {
+    const host = byId("studio-transcript-matches");
+    const status = byId("studio-transcript-status");
+    if (!host || !status) return;
+    host.replaceChildren();
+    const matches = Array.isArray(payload.matches) ? payload.matches : [];
+    status.textContent = payload.match_count + " exact match(es)" +
+      (payload.truncated ? " (showing " + matches.length + ")." : ".");
+    matches.forEach((match) => {
+      const card = element("article", "silence-candidate");
+      card.append(element("strong", "", match.text));
+      card.append(element("p", "hint",
+        "Words " + (match.word_start_index + 1) + "–" + (match.word_end_index + 1) +
+        " · " + formatTime(match.start_us) + "–" + formatTime(match.end_us)));
+      (match.timeline_locations || []).forEach((location) => {
+        card.append(element("p", "hint", location.mapping_supported
+          ? "Timeline " + formatTime(location.timeline_start_us) + "–" + formatTime(location.timeline_end_us)
+          : "Timeline mapping unavailable: " + String(location.reason || "unsupported")));
+      });
+      const choose = element("button", "btn secondary", "Select matching range");
+      choose.type = "button";
+      choose.addEventListener("click", () => setTranscriptSelection(
+        match.word_start_index, match.word_end_index
+      ));
+      card.append(choose);
+      host.append(card);
+    });
+    if (!matches.length) host.append(element("p", "hint", "No exact word or phrase matches."));
+  }
+
+  function renderTranscriptCutReview(payload) {
+    const host = byId("studio-transcript-cut-review");
+    if (!host) return;
+    host.replaceChildren();
+    pendingTranscriptCut = payload?.can_apply ? payload : null;
+    const card = element("article", "silence-candidate");
+    card.append(element("strong", "", "Cut preview"));
+    card.append(element("p", "hint",
+      "Selected text: “" + String(payload.selected_text || "") + "”"));
+    card.append(element("p", "hint",
+      "Source " + formatTime(payload.source_start_us) + "–" +
+      formatTime(payload.source_end_us) + " · timeline " +
+      formatTime(payload.timeline_cut_start_us) + "–" +
+      formatTime(payload.timeline_cut_end_us)));
+    if (payload.blockers?.length || !payload.can_apply) {
+      card.append(element("p", "hint", "This range cannot be cut: " +
+        (payload.blockers || ["The editor reported an unsupported range."]).join(", ")));
+    } else {
+      card.append(element("p", "hint",
+        "Preview only. The edit has not been applied. Applying the cut requires confirmation."));
+      const apply = element("button", "btn secondary", "Approve and apply cut");
+      apply.type = "button";
+      apply.addEventListener("click", async () => {
+        if (!pendingTranscriptCut) return;
+        if (!window.confirm("Remove the selected transcript word range and ripple later clips on this track?")) return;
+        apply.disabled = true;
+        try {
+          const proposal = pendingTranscriptCut;
+          await submitOperations([{
+            name: "transcript.apply_cut",
+            arguments: {
+              transcript_id: proposal.transcript_id,
+              clip_id: proposal.clip_id,
+              word_start_index: proposal.word_start_index,
+              word_end_index: proposal.word_end_index
+            }
+          }], ["transcript.apply_cut"], currentRevision);
+          host.replaceChildren(element("p", "hint",
+            "Approved cut queued. The source transcript remains available and the project saves a new revision."));
+          pendingTranscriptCut = null;
+        } catch (error) {
+          card.append(element("p", "hint", error.message));
+          apply.disabled = false;
+        }
+      });
+      card.append(apply);
+    }
+    host.append(card);
   }
 
   function renderSilenceTranscriptSelector() {
@@ -1321,9 +1522,18 @@
   }
 
   function handleStudioAnalysisResult(analysisResult) {
-    const payload = (analysisResult?.results || []).find(
-      (item) => item.name === "transcript.review_silence"
-    )?.result;
+    const entries = analysisResult?.results || [];
+    const search = entries.find((item) => item.name === "transcript.search")?.result;
+    if (search) {
+      renderTranscriptMatches(search);
+      return;
+    }
+    const proposal = entries.find((item) => item.name === "transcript.propose_cut")?.result;
+    if (proposal) {
+      renderTranscriptCutReview(proposal);
+      return;
+    }
+    const payload = entries.find((item) => item.name === "transcript.review_silence")?.result;
     if (!payload) return;
     const status = byId("studio-silence-status");
     const host = byId("studio-silence-candidates");
@@ -1612,6 +1822,91 @@
     }]);
     const status = byId("studio-graphic-status");
     if (status) { status.textContent = "Selected shape updated."; status.className = "status success"; }
+  });
+
+  click("studio-transcript-search-button", async () => {
+    const transcript = getSelectedTranscript();
+    const query = byId("studio-transcript-search")?.value.trim() || "";
+    if (!transcript) throw new Error("Choose a timed transcript first.");
+    if (!query) throw new Error("Enter a word or phrase to search.");
+    pendingTranscriptCut = null;
+    byId("studio-transcript-matches").replaceChildren();
+    byId("studio-transcript-status").textContent = "Searching transcript…";
+    await submitOperations([{
+      name: "transcript.search",
+      arguments: {
+        transcript_id: transcript.id,
+        query,
+        limit: 100
+      }
+    }], [], currentRevision);
+  });
+
+  click("studio-transcript-save-correction", async () => {
+    const transcript = getSelectedTranscript();
+    const correction = byId("studio-transcript-correction")?.value || "";
+    if (!transcript || !transcriptSelection) throw new Error("Select a transcript word range first.");
+    const words = correction.trim().split(/\\s+/);
+    const expected = transcriptSelection.end - transcriptSelection.start + 1;
+    if (!correction.trim() || words.length !== expected || words.some((word) => !word || word.length > 100 || !/[a-z0-9]/i.test(word))) {
+      throw new Error("Enter exactly " + expected + " corrected word(s), each containing letters or numbers and no more than 100 characters.");
+    }
+    await submitOperations([{
+      name: "transcript.update_words",
+      arguments: {
+        transcript_id: transcript.id,
+        word_start_index: transcriptSelection.start,
+        word_end_index: transcriptSelection.end,
+        text: correction.trim()
+      }
+    }], [], currentRevision);
+    const status = byId("studio-transcript-status");
+    if (status) status.textContent = "Correction queued. Word timestamps and speaker metadata are preserved; Undo can restore the previous text.";
+  });
+
+  click("studio-transcript-preview-cut", async () => {
+    const transcript = getSelectedTranscript();
+    const selectedItem = selected();
+    if (!transcript || !transcriptSelection) throw new Error("Select a transcript word range first.");
+    if (!selectedItem || !["video","audio"].includes(selectedItem.clip.kind)) {
+      throw new Error("Select the matching source video or audio clip on the timeline.");
+    }
+    pendingTranscriptCut = null;
+    byId("studio-transcript-cut-review").replaceChildren();
+    await submitOperations([{
+      name: "transcript.propose_cut",
+      arguments: {
+        transcript_id: transcript.id,
+        clip_id: selectedItem.clip.id,
+        word_start_index: transcriptSelection.start,
+        word_end_index: transcriptSelection.end
+      }
+    }], [], currentRevision);
+  });
+
+  const transcriptSelect = byId("studio-transcript-select");
+  if (transcriptSelect) transcriptSelect.addEventListener("change", () => {
+    transcriptPage = 0;
+    transcriptSelection = null;
+    const correction = byId("studio-transcript-correction");
+    if (correction) correction.value = "";
+    renderTranscriptReview();
+  });
+  const transcriptSearch = byId("studio-transcript-search");
+  if (transcriptSearch) transcriptSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") byId("studio-transcript-search-button")?.click();
+  });
+  const transcriptCorrection = byId("studio-transcript-correction");
+  if (transcriptCorrection) transcriptCorrection.addEventListener("input", refreshTranscriptSelectionControls);
+  const previousTranscriptPage = byId("studio-transcript-previous-page");
+  if (previousTranscriptPage) previousTranscriptPage.addEventListener("click", () => {
+    transcriptPage = Math.max(0, transcriptPage - 1);
+    renderTranscriptReview();
+  });
+  const nextTranscriptPage = byId("studio-transcript-next-page");
+  if (nextTranscriptPage) nextTranscriptPage.addEventListener("click", () => {
+    transcriptPage += 1;
+    renderTranscriptReview();
   });
 
   click("studio-review-silence", async () => {

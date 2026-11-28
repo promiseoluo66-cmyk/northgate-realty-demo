@@ -232,6 +232,36 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   </div>
 </section>
 
+<section class="edit-panel" id="studio-transcript-review" aria-label="Timed transcript review">
+  <h3>Timed transcript review</h3>
+  <p class="hint">Review and search imported word timings, select ranges, correct transcript text, or preview a source-clip cut. This editor does not generate transcripts. Word timestamps are preserved when transcript text is corrected.</p>
+  <div class="edit-grid">
+    <label for="studio-transcript-select">Timed transcript<select id="studio-transcript-select"><option value="">No transcript loaded</option></select></label>
+    <label for="studio-transcript-search">Search exact word or phrase<input id="studio-transcript-search" maxlength="200" placeholder="Find a word or phrase"></label>
+  </div>
+  <div class="edit-actions"><button class="btn secondary" id="studio-transcript-search-button" type="button" disabled>Search transcript</button></div>
+  <p id="studio-transcript-status" class="hint" aria-live="polite">Import or add a timed transcript to review its words.</p>
+  <div id="studio-transcript-matches" class="media-bin" aria-live="polite" aria-label="Transcript search matches"></div>
+  <div class="edit-section">
+    <h4>Timed words</h4>
+    <div id="studio-transcript-words" class="media-bin" aria-live="polite" aria-label="Paged transcript words"></div>
+    <div class="edit-actions">
+      <button class="btn secondary" id="studio-transcript-previous-page" type="button" disabled>Previous 50</button>
+      <button class="btn secondary" id="studio-transcript-next-page" type="button" disabled>Next 50</button>
+    </div>
+  </div>
+  <div class="edit-section">
+    <h4>Selected word range</h4>
+    <p id="studio-transcript-selection" class="hint" aria-live="polite">Choose a start word, then an end word. Selection is inclusive.</p>
+    <label for="studio-transcript-correction">Corrected text<textarea id="studio-transcript-correction" rows="2" maxlength="2000" placeholder="Enter one corrected word for each selected word"></textarea></label>
+    <div class="edit-actions">
+      <button class="btn secondary" id="studio-transcript-save-correction" type="button" disabled>Save correction</button>
+      <button class="btn secondary" id="studio-transcript-preview-cut" type="button" disabled>Preview cut</button>
+    </div>
+    <div id="studio-transcript-cut-review" class="media-bin" aria-live="polite" aria-label="Transcript cut review"></div>
+  </div>
+</section>
+
 <section class="edit-panel" aria-label="Transcript silence review">
   <h3>Review measured silence</h3>
   <p class="hint">Silence is a measured signal, not a filler-word verdict. Select a source clip and timed transcript, inspect each measured gap, then approve cuts one at a time.</p>
@@ -810,7 +840,7 @@ async function importStudioSubtitles(){
   }catch(error){message("studio-subtitle-status",error.message,"error");}
   finally{$("studio-import-subtitles").disabled=false;}
 }
-async function applyStudioOperations(tool_calls,confirmed_tools=[]){if(!activeJobId)throw new Error("Connect to a saved project first.");const project=await api("/api/v1/jobs/"+activeJobId+"/project");const result=await api("/api/v1/jobs/"+activeJobId+"/manual-edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_revision:project.revision,tool_calls,confirmed_tools})});message("render-status",result.message||"Studio edit queued.","success");await refreshJob();pollJob();return result;}
+async function applyStudioOperations(tool_calls,confirmed_tools=[],expectedRevision=null){if(!activeJobId)throw new Error("Connect to a saved project first.");const project=await api("/api/v1/jobs/"+activeJobId+"/project");const revision=expectedRevision===null||expectedRevision===undefined?project.revision:expectedRevision;const result=await api("/api/v1/jobs/"+activeJobId+"/manual-edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_revision:revision,tool_calls,confirmed_tools})});message("render-status",result.message||"Studio edit queued.","success");await refreshJob();pollJob();return result;}
 window.applyStudioOperations=applyStudioOperations;
 window.getActiveStudioJobId=()=>activeJobId;
 window.createMediaPreview=createMediaPreview;
