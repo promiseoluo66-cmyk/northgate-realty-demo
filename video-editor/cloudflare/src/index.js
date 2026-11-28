@@ -533,16 +533,18 @@ function inspectStaticStickerImage(bytes, extension, contentType) {
   if (bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71 &&
       bytes[4]===13 && bytes[5]===10 && bytes[6]===26 && bytes[7]===10) {
     format="png";
-    if (String.fromCharCode(...bytes.slice(12,16))!=="IHDR") throw new Error("PNG header is invalid.");
+    if (be32(8) !== 13 || String.fromCharCode(...bytes.slice(12,16))!=="IHDR") throw new Error("PNG header is invalid.");
     width=be32(16); height=be32(20);
+    let sawEnd = false;
     for(let p=8;p+12<=bytes.length;) {
       const size=be32(p);
       if(size>bytes.length-p-12) throw new Error("PNG chunk is truncated.");
       const type=String.fromCharCode(...bytes.slice(p+4,p+8));
       if(type==="acTL") throw new Error("Animated PNG stickers are not supported.");
       p+=size+12;
-      if(type==="IEND") break;
+      if(type==="IEND") { sawEnd = true; break; }
     }
+    if(!sawEnd) throw new Error("PNG is missing its final IEND chunk.");
   } else if(bytes[0]===255 && bytes[1]===216) {
     format="jpeg";
     let p=2, found=false;
@@ -1132,3 +1134,5 @@ export default {
     }
   }
 };
+
+export { inspectStaticStickerImage };
