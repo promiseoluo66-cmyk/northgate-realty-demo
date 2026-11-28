@@ -156,6 +156,33 @@ def test_valid_multitrack_project_is_accepted_without_mutating_input():
     assert len(validated["tracks"]) == 4
 
 
+
+def test_text_tracks_accept_and_preserve_bcp47_language_tags():
+    for tag in ("en", "fr", "pt-BR", "zh-Hant"):
+        project = sample_project()
+        text_track = next(track for track in project["tracks"] if track["type"] == "text")
+        text_track["language"] = tag
+        validated = validate_project(project)
+        actual = next(track for track in validated["tracks"] if track["type"] == "text")
+        assert actual["language"] == tag
+
+
+@pytest.mark.parametrize("tag", ["", "english", "en_US", "en--US", "x", "en-" + "a" * 40])
+def test_text_track_rejects_invalid_language_tags(tag):
+    project = sample_project()
+    text_track = next(track for track in project["tracks"] if track["type"] == "text")
+    text_track["language"] = tag
+    with pytest.raises(ProjectValidationError, match="language"):
+        validate_project(project)
+
+
+def test_non_text_tracks_reject_language_tags():
+    project = sample_project()
+    project["tracks"][0]["language"] = "en"
+    with pytest.raises(ProjectValidationError, match="text tracks"):
+        validate_project(project)
+
+
 def test_rejects_unknown_project_schema_version():
     project = sample_project()
     project["schema_version"] = 2
