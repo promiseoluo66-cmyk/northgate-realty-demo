@@ -258,6 +258,27 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   <p id="studio-title-status" class="hint" aria-live="polite">Choose an unlocked text track to insert a title at the playhead.</p>
 </section>
 
+
+<section class="edit-panel" aria-label="Editable stickers and graphics">
+  <h3>Stickers and graphics</h3>
+  <p class="hint">Add editable native shapes to an unlocked overlay track. Position and size use percentages of the video frame.</p>
+  <div class="edit-grid">
+    <label for="studio-graphic-track">Overlay track<select id="studio-graphic-track"><option value="">Choose an unlocked overlay track</option></select></label>
+    <label for="studio-graphic-type">Shape<select id="studio-graphic-type"><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option><option value="frame">Frame</option></select></label>
+    <label for="studio-graphic-duration">Duration (seconds)<input id="studio-graphic-duration" type="number" min="0.1" max="600" step="0.1" value="3"></label>
+    <label for="studio-graphic-x">Left position (%)<input id="studio-graphic-x" type="number" min="0" max="99" step="1" value="25"></label>
+    <label for="studio-graphic-y">Top position (%)<input id="studio-graphic-y" type="number" min="0" max="99" step="1" value="25"></label>
+    <label for="studio-graphic-width">Width (%)<input id="studio-graphic-width" type="number" min="1" max="100" step="1" value="50"></label>
+    <label for="studio-graphic-height">Height (%)<input id="studio-graphic-height" type="number" min="1" max="100" step="1" value="25"></label>
+    <label for="studio-graphic-fill">Fill colour<input id="studio-graphic-fill" type="color" value="#336699"></label>
+    <label for="studio-graphic-stroke">Border colour<input id="studio-graphic-stroke" type="color" value="#FFFFFF"></label>
+    <label for="studio-graphic-opacity">Opacity (%)<input id="studio-graphic-opacity" type="number" min="0" max="100" step="1" value="100"></label>
+    <label for="studio-graphic-stroke-width">Border width (pixels)<input id="studio-graphic-stroke-width" type="number" min="0" max="128" step="1" value="4"></label>
+  </div>
+  <div class="edit-actions"><button class="btn secondary" id="studio-insert-graphic" type="button" disabled>Insert editable shape</button></div>
+  <p id="studio-graphic-status" class="hint" aria-live="polite">Choose an unlocked overlay track to add a shape at the playhead.</p>
+</section>
+
 <section class="edit-panel" aria-label="Text and caption editing">
   <h3>Text and caption editor</h3>
   <p class="hint">Select a text or caption clip on the timeline. Changes use the existing revision-checked text editing operation.</p>
