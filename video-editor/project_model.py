@@ -10,6 +10,8 @@ import math
 import re
 from typing import Any
 
+from graphics import GraphicValidationError, validate_graphic
+
 
 PROJECT_SCHEMA_VERSION = 1
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -407,9 +409,8 @@ def validate_project(document: Any) -> dict[str, Any]:
                 if "media_id" in clip and clip["media_id"] is not None:
                     raise ProjectValidationError(f"{path}.media_id must be omitted for native graphics.")
                 try:
-                    from graphics import GraphicValidationError, validate_graphic
                     validate_graphic(clip.get("graphic"))
-                except (GraphicValidationError, ImportError) as exc:
+                except GraphicValidationError as exc:
                     raise ProjectValidationError(f"{path}.graphic is invalid: {exc}") from exc
             elif kind == "text":
                 if "media_id" in clip and clip["media_id"] is not None:
