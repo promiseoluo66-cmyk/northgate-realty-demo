@@ -1597,6 +1597,23 @@ class ProjectToolExecutor:
             track["clips"].append(clip)
             return {"clip_id": clip["id"], "track_id": track["id"]}, True
 
+        if name == "graphics.update_clip":
+            _, clip = self._find_clip(project, args["clip_id"])
+            if clip.get("kind") != "graphic":
+                raise ProjectToolExecutionError("graphics.update_clip requires a native graphic clip.")
+            from graphics import GraphicValidationError, validate_graphic
+            try:
+                clip["graphic"] = validate_graphic(args["graphic"])
+            except GraphicValidationError as exc:
+                raise ProjectToolExecutionError(str(exc)) from exc
+            if "duration_us" in args:
+                clip["duration_us"] = int(args["duration_us"])
+            return {
+                "clip_id": clip["id"],
+                "graphic": deepcopy(clip["graphic"]),
+                "duration_us": clip["duration_us"],
+            }, True
+
         if name == "graphics.add_clip":
             track = self._find_track(project, args["track_id"])
             if track.get("locked", False) or track["type"] != "overlay":
