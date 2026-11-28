@@ -274,6 +274,14 @@ def validate_project(document: Any) -> dict[str, Any]:
         if "://" in storage_key or storage_key.startswith("//") or ".." in storage_key.split("/"):
             raise ProjectValidationError(f"{path}.storage_key must be a safe internal key, not a URL or traversal path.")
         _integer(asset.get("size_bytes"), f"{path}.size_bytes", minimum=1)
+        if "provenance" in asset:
+            if media_type != "image":
+                raise ProjectValidationError(f"{path}.provenance is only valid for image assets.")
+            _string(asset["provenance"], f"{path}.provenance", max_length=200)
+        if "rights_note" in asset:
+            if media_type != "image":
+                raise ProjectValidationError(f"{path}.rights_note is only valid for image assets.")
+            _string(asset["rights_note"], f"{path}.rights_note", max_length=500)
         if "duration_us" in asset:
             _integer(asset["duration_us"], f"{path}.duration_us", minimum=1)
         if "folder" in asset:
