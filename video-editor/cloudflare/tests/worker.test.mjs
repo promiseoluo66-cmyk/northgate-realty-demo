@@ -886,7 +886,7 @@ function pngFixture(width=32,height=24,animated=false,includeEnd=true,includeDat
 }
 
 function jpegFixture(width=32,height=24,includeScan=true,includeEnd=true) {
-  const parts = [new Uint8Array([255,216])];
+  const parts = [new Uint8Array([255,216]), new Uint8Array([255,224,0,6,1,2,3,4])];
   const sof = new Uint8Array([8,(height>>>8)&255,height&255,(width>>>8)&255,width&255,1,1,17,0]);
   parts.push(new Uint8Array([255,192,0,11]), sof);
   if (includeScan) parts.push(new Uint8Array([255,218,0,8,1,1,0,0,63,0,0x11,0x22]));
@@ -977,9 +977,8 @@ test("manual Studio requires approval for destructive clip and track operations"
           headers: { Authorization: "Bearer test-app-token", "Content-Type": "application/json" },
           body: JSON.stringify({
             expected_revision: 3,
-            tool_calls: [{ name, arguments: {
-              clip_id: "main-clip", track_id: "main-track"
-            }}],
+            tool_calls: [{ name, arguments: name === "timeline.remove_track"
+              ? {track_id: "main-track"} : {clip_id: "main-clip"}}],
             confirmed_tools
           })
         }), env
@@ -989,6 +988,86 @@ test("manual Studio requires approval for destructive clip and track operations"
       assert.deepEqual((await blocked.json()).required_confirmations, [name]);
       assert.equal((await request([name])).status, 202);
     }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("media import rejects a file above the per-file limit before storage access", async () => {
+  let databaseTouched = false;
+  let upstreamTouched = false;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: { prepare() { databaseTouched = true; throw new Error("DB must not be reached."); } }
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { upstreamTouched = true; throw new Error("Storage must not be reached."); };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + "b".repeat(32) + "/assets", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer test-app-token",
+          "X-File-Name": "large.mp4",
+          "X-File-Size": String(50 * 1024 * 1024 + 1),
+          "X-Media-Type": "video",
+          "Content-Type": "video/mp4"
+        },
+        body: new Uint8Array([1])
+      }), env
+    );
+    assert.equal(response.status, 413);
+    assert.equal(databaseTouched, false);
+    assert.equal(upstreamTouched, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("media import enforces the project-wide storage limit before upload", async () => {
+  let uploadAttempted = false;
+  const project = {
+    revision: 2,
+    assets: [{id:"existing-media",size_bytes:200 * 1024 * 1024}]
+  };
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /SELECT status,release_id,project_json,project_revision/);
+        return {bind: () => ({first: async () => ({
+          status: "completed", release_id: 123, project_json: JSON.stringify(project),
+          project_revision: 2, history_state_json: JSON.stringify({undo:[],redo:[]}),
+          pending_plan_json: null
+        })})};
+      }
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { uploadAttempted = true; throw new Error("Upload must not be attempted."); };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + "c".repeat(32) + "/assets", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer test-app-token",
+          "X-File-Name": "extra.mp4",
+          "X-File-Size": "1",
+          "X-Media-Type": "video",
+          "Content-Type": "video/mp4"
+        },
+        body: new Uint8Array([1])
+      }), env
+    );
+    assert.equal(response.status, 413);
+    assert.equal(uploadAttempted, false);
   } finally {
     globalThis.fetch = originalFetch;
   }
