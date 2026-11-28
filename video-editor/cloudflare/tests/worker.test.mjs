@@ -894,7 +894,7 @@ function jpegFixture(width=32,height=24,includeScan=true,includeEnd=true) {
   return joinBytes(parts);
 }
 
-function webpFixture(width=32,height=24,animated=false,validRiffSize=true) {
+function webpFixture(width=32,height=24,animated=false,validRiffSize=true,includeFrame=true) {
   const extended = new Uint8Array(30);
   extended.set([82,73,70,70],0); extended.set([87,69,66,80],8); extended.set([86,80,56,88],12);
   new DataView(extended.buffer).setUint32(16, 10, true);
@@ -906,7 +906,7 @@ function webpFixture(width=32,height=24,animated=false,validRiffSize=true) {
   frame.set([86,80,56,76],0); // VP8L
   new DataView(frame.buffer).setUint32(4, 5, true);
   frame[8] = 47; // VP8L signature byte; entropy decoding is performed later by the renderer.
-  const bytes = joinBytes([extended, frame]);
+  const bytes = joinBytes(includeFrame ? [extended, frame] : [extended]);
   new DataView(bytes.buffer).setUint32(4, validRiffSize ? bytes.length - 8 : bytes.length + 10, true);
   return bytes;
 }
@@ -946,7 +946,7 @@ test("sticker validator rejects incomplete JPEG scans and missing end markers", 
 
 test("sticker validator rejects WebP RIFF size mismatches and missing frame data", () => {
   assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,false), ".webp", "image/webp"), /RIFF size/);
-  assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,true).slice(0,30), ".webp", "image/webp"), /frame|image data/);
+  assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,true,false), ".webp", "image/webp"), /frame|image data/);
 });
 
 test("manual Studio requires approval for destructive clip and track operations", async () => {
