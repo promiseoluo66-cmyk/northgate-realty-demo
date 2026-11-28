@@ -530,58 +530,134 @@ function inspectStaticStickerImage(bytes, extension, contentType) {
   const mime = String(contentType || "").split(";")[0].trim().toLowerCase();
   let format = "", width = 0, height = 0;
   const be32 = (i) => bytes[i] * 0x1000000 + (bytes[i+1] << 16) + (bytes[i+2] << 8) + bytes[i+3];
+  const le32 = (i) => bytes[i] + bytes[i+1] * 256 + bytes[i+2] * 65536 + bytes[i+3] * 16777216;
+
   if (bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71 &&
       bytes[4]===13 && bytes[5]===10 && bytes[6]===26 && bytes[7]===10) {
-    format="png";
-    if (be32(8) !== 13 || String.fromCharCode(...bytes.slice(12,16))!=="IHDR") throw new Error("PNG header is invalid.");
-    width=be32(16); height=be32(20);
-    let sawEnd = false;
-    for(let p=8;p+12<=bytes.length;) {
-      const size=be32(p);
-      if(size>bytes.length-p-12) throw new Error("PNG chunk is truncated.");
-      const type=String.fromCharCode(...bytes.slice(p+4,p+8));
-      if(type==="acTL") throw new Error("Animated PNG stickers are not supported.");
-      p+=size+12;
-      if(type==="IEND") { sawEnd = true; break; }
+    format = "png";
+    if (be32(8) !== 13 || String.fromCharCode(...bytes.slice(12,16)) !== "IHDR") {
+      throw new Error("PNG header is invalid.");
     }
-    if(!sawEnd) throw new Error("PNG is missing its final IEND chunk.");
-  } else if(bytes[0]===255 && bytes[1]===216) {
-    format="jpeg";
-    let p=2, found=false;
-    while(p+4<=bytes.length) {
-      if(bytes[p]!==255) throw new Error("JPEG marker stream is invalid.");
-      while(bytes[p]===255) p++;
-      const marker=bytes[p++];
-      if(marker===217 || marker===218) break;
-      if(marker===1 || (marker>=208 && marker<=215)) continue;
-      if(p+2>bytes.length) throw new Error("JPEG segment is truncated.");
-      const size=(bytes[p]<<8)|bytes[p+1];
-      if(size<2 || p+size>bytes.length) throw new Error("JPEG segment length is invalid.");
-      if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)) {
-        if(size<7) throw new Error("JPEG dimensions are truncated.");
-        height=(bytes[p+3]<<8)|bytes[p+4]; width=(bytes[p+5]<<8)|bytes[p+6]; found=true; break;
+    width = be32(16);
+    height = be32(20);
+    let sawHeader = false, sawData = false, sawEnd = false;
+    for (let p = 8; p < bytes.length;) {
+      if (p + 12 > bytes.length) throw new Error("PNG chunk header is truncated.");
+      const size = be32(p);
+      if (!Number.isSafeInteger(size) || size > bytes.length - p - 12) {
+        throw new Error("PNG chunk is truncated.");
       }
-      p+=size;
+      const type = String.fromCharCode(...bytes.slice(p+4,p+8));
+      if (!sawHeader) {
+        if (p !== 8 || type !== "IHDR" || size !== 13) throw new Error("PNG must begin with one valid IHDR chunk.");
+        sawHeader = true;
+      } else if (type === "IHDR") {
+        throw new Error("PNG contains a duplicate IHDR chunk.");
+      }
+      if (type === "acTL") throw new Error("Animated PNG stickers are not supported.");
+      if (type === "IDAT") {
+        if (size < 1) throw new Error("PNG image data (IDAT) is empty.");
+        sawData = true;
+      }
+      if (type === "IEND") {
+        if (size !== 0) throw new Error("PNG IEND chunk must be empty.");
+        if (!sawData) throw new Error("PNG image data (IDAT) is missing.");
+        if (p + 12 !== bytes.length) throw new Error("PNG contains trailing bytes after its final IEND chunk.");
+        sawEnd = true;
+        p += 12;
+        break;
+      }
+      p += size + 12;
     }
-    if(!found) throw new Error("JPEG dimensions could not be read.");
-  } else if(bytes.length>=25 && String.fromCharCode(...bytes.slice(0,4))==="RIFF" &&
-            String.fromCharCode(...bytes.slice(8,12))==="WEBP") {
-    format="webp";
-    const chunk=String.fromCharCode(...bytes.slice(12,16));
-    if(chunk==="VP8X" && bytes.length>=30) {
-      if(bytes[20]&2) throw new Error("Animated WebP stickers are not supported.");
-      width=1+bytes[24]+(bytes[25]<<8)+(bytes[26]<<16);
-      height=1+bytes[27]+(bytes[28]<<8)+(bytes[29]<<16);
-    } else if(chunk==="VP8 " && bytes.length>=30 && bytes[23]===157 && bytes[24]===1 && bytes[25]===42) {
-      width=((bytes[27]&63)<<8)|bytes[26]; height=((bytes[29]&63)<<8)|bytes[28];
-    } else if(chunk==="VP8L" && bytes.length>=25 && bytes[20]===47) {
-      width=1+bytes[21]+((bytes[22]&63)<<8);
-      height=1+(bytes[22]>>6)+(bytes[23]<<2)+((bytes[24]&15)<<10);
-    } else throw new Error("WebP image header is unsupported or truncated.");
-  } else throw new Error("Only static PNG, JPEG and WebP stickers are supported.");
-  const expected={".png":["png","image/png"],".jpg":["jpeg","image/jpeg"],".jpeg":["jpeg","image/jpeg"],".webp":["webp","image/webp"]}[extension];
-  if(!expected || format!==expected[0] || mime!==expected[1]) throw new Error("Image signature, extension and MIME type must match.");
-  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width>8192||height>8192||width*height>40000000) {
+    if (!sawEnd) throw new Error("PNG is missing its final IEND chunk.");
+  } else if (bytes[0]===255 && bytes[1]===216) {
+    format = "jpeg";
+    let p = 2, foundFrame = false, sawScan = false, scanStart = 0;
+    const startOfFrame = new Set([192,193,194,195,197,198,199,201,202,203,205,206,207]);
+    while (p < bytes.length) {
+      if (p + 1 >= bytes.length || bytes[p] !== 255) throw new Error("JPEG marker stream is invalid.");
+      while (p < bytes.length && bytes[p] === 255) p++;
+      if (p >= bytes.length) throw new Error("JPEG marker is truncated.");
+      const marker = bytes[p++];
+      if (marker === 217) break;
+      if (marker === 218) {
+        if (!foundFrame) throw new Error("JPEG scan appears before its frame dimensions.");
+        if (p + 2 > bytes.length) throw new Error("JPEG SOS segment is truncated.");
+        const size = (bytes[p] << 8) | bytes[p+1];
+        if (size < 6 || p + size > bytes.length - 2) throw new Error("JPEG SOS scan header is invalid.");
+        scanStart = p + size;
+        sawScan = true;
+        break;
+      }
+      if (marker === 1 || (marker >= 208 && marker <= 215)) continue;
+      if (p + 2 > bytes.length) throw new Error("JPEG segment is truncated.");
+      const size = (bytes[p] << 8) | bytes[p+1];
+      if (size < 2 || p + size > bytes.length) throw new Error("JPEG segment length is invalid.");
+      if (startOfFrame.has(marker)) {
+        if (size < 8) throw new Error("JPEG dimensions are truncated.");
+        height = (bytes[p+3] << 8) | bytes[p+4];
+        width = (bytes[p+5] << 8) | bytes[p+6];
+        foundFrame = true;
+      }
+      p += size;
+    }
+    if (!foundFrame) throw new Error("JPEG dimensions could not be read.");
+    if (!sawScan) throw new Error("JPEG image scan (SOS) is missing.");
+    if (scanStart >= bytes.length - 2) throw new Error("JPEG image scan contains no data.");
+    if (bytes[bytes.length-2] !== 255 || bytes[bytes.length-1] !== 217) {
+      throw new Error("JPEG end marker (EOI) is missing.");
+    }
+  } else if (bytes.length >= 25 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" &&
+             String.fromCharCode(...bytes.slice(8,12)) === "WEBP") {
+    format = "webp";
+    if (le32(4) !== bytes.length - 8) throw new Error("WebP RIFF size does not match the file length.");
+    let p = 12, foundFrame = false, foundExtendedHeader = false;
+    while (p < bytes.length) {
+      if (p + 8 > bytes.length) throw new Error("WebP chunk header is truncated.");
+      const type = String.fromCharCode(...bytes.slice(p,p+4));
+      const size = le32(p+4);
+      if (!Number.isSafeInteger(size) || size > bytes.length - p - 8) {
+        throw new Error("WebP chunk is truncated.");
+      }
+      const data = p + 8;
+      if (type === "ANIM" || type === "ANMF") throw new Error("Animated WebP stickers are not supported.");
+      if (type === "VP8X") {
+        if (p !== 12 || size !== 10) throw new Error("WebP extended header is invalid.");
+        if (bytes[data] & 2) throw new Error("Animated WebP stickers are not supported.");
+        width = 1 + bytes[data+4] + (bytes[data+5] << 8) + (bytes[data+6] << 16);
+        height = 1 + bytes[data+7] + (bytes[data+8] << 8) + (bytes[data+9] << 16);
+        foundExtendedHeader = true;
+      } else if (type === "VP8 " && size >= 10) {
+        if (bytes[data+3] !== 157 || bytes[data+4] !== 1 || bytes[data+5] !== 42) {
+          throw new Error("WebP VP8 image frame header is invalid.");
+        }
+        if (!foundExtendedHeader) {
+          width = ((bytes[data+7] & 63) << 8) | bytes[data+6];
+          height = ((bytes[data+9] & 63) << 8) | bytes[data+8];
+        }
+        foundFrame = true;
+      } else if (type === "VP8L" && size >= 5) {
+        if (bytes[data] !== 47) throw new Error("WebP VP8L image frame header is invalid.");
+        if (!foundExtendedHeader) {
+          width = 1 + bytes[data+1] + ((bytes[data+2] & 63) << 8);
+          height = 1 + (bytes[data+2] >> 6) + (bytes[data+3] << 2) + ((bytes[data+4] & 15) << 10);
+        }
+        foundFrame = true;
+      }
+      p += 8 + size + (size & 1);
+    }
+    if (p !== bytes.length) throw new Error("WebP container has trailing or incomplete chunk data.");
+    if (!foundFrame) throw new Error("WebP image frame data (VP8/VP8L) is missing.");
+  } else {
+    throw new Error("Only static PNG, JPEG and WebP stickers are supported.");
+  }
+
+  const expected = {".png":["png","image/png"],".jpg":["jpeg","image/jpeg"],".jpeg":["jpeg","image/jpeg"],".webp":["webp","image/webp"]}[extension];
+  if (!expected || format !== expected[0] || mime !== expected[1]) {
+    throw new Error("Image signature, extension and MIME type must match.");
+  }
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
+      width > 8192 || height > 8192 || width * height > 40000000) {
     throw new Error("Image exceeds the 8192-pixel side or 40-megapixel safety limit.");
   }
   return {width,height,format};
