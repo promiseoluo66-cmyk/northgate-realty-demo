@@ -61,7 +61,7 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.6 — Expanded text styling | Offline CI accepted | Recorded in the Stage 2 execution ledger; generated RGBA/ASS renderer tests cover advanced text styling. |
 | 2.7 — Text/caption/word-highlight animation | Offline CI accepted | Run #46078537336: 338 Python, 73 Node, generated-media and D1 migration checks passed. |
 | 2.8 — Editable title templates | Offline CI accepted | Run #46122647203: 368 Python, 74 Node, 0 failures, D1 migrations and decoded static/animated MLT title frames passed. |
-| 2.9 — Editable stickers and graphics | Planned | Not recorded as complete |
+| 2.9 — Editable stickers and graphics | Offline CI accepted | Run #46162416518: 410 Python, 79 Node, 0 failures, D1 migrations and decoded MLT graphic frames passed. Hosted Worker/Android acceptance remains separate. |
 | 2.10 — AI sticker feasibility | Feasibility evidence complete; `gated_optional` | Conditional model licence and no dependable free GPU runtime |
 | 2.11 — Bilingual captions | Planned / provider gated | Keep translation disabled until a free, licensed route is verified |
 | 2.12 — TTS and dubbing | Feasibility evidence complete; `gated_optional` | Voice rights and output-quality acceptance remain unresolved |
@@ -73,7 +73,7 @@ The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the
 
 ## 5. Current objective and stopping point
 
-Task 2.8 is now accepted offline. The next planned implementation task is Stage 2 Task 2.9 (editable stickers and graphics), subject to its required design/plan approval. Continue remaining authorised Stage 2 work, then **stop before Stage 3**.
+Tasks 2.8 and 2.9 are accepted for the offline CI scope. Do not automatically start another Stage 2 task; continue only when the user directs. Stage 3 remains not started.
 
 Do not begin Stage 3 until Stage 2 closeout is supported by evidence and the user explicitly authorises Stage 3.
 
@@ -350,9 +350,9 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - No new text-edit operation, paid dependency/service, Worker endpoint or D1 migration was added. Legacy static text remains supported.
 - Hosted Worker/private-media and Android device acceptance remain outstanding. No deployment, merge, release or Stage 3 work occurred.
 
-**Remaining Stage 2 work:** Task 2.8 editable title templates; 2.9 editable graphics; 2.11 bilingual manual caption tracks; 2.13 mobile transcript review; 2.14 cross-feature reliability/security audit; and 2.15 final Stage 2 verification. Tasks 2.5, 2.10 and 2.12 remain `gated_optional`. Task 2.4 and Task 2.6 remain accepted under their previously recorded evidence.
+**Remaining Stage 2 work:** Task 2.11 bilingual manual caption tracks; 2.13 mobile transcript review; 2.14 cross-feature reliability/security audit; and 2.15 final Stage 2 verification. Tasks 2.5, 2.10 and 2.12 remain `gated_optional`. Task 2.4 still has its separate authorization/status conflict; do not modify it. Task 2.6 remains accepted under its previously recorded evidence.
 
-**Next boundary:** Stop after Task 2.7. Do not start Task 2.8 or Stage 3 until the user requests the next task. Keep all work on `video-editor-lab`; `main` remains untouched.
+**Next boundary:** Task 2.9 is accepted for offline CI. Do not start another task or Stage 3 without the user directing it. Keep all work on `video-editor-lab`; `main` remains untouched.
 
 ## 9. Task 2.8 — editable title templates (offline CI accepted)
 
@@ -366,14 +366,15 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - Hosted Worker/live-media and Android acceptance remain unperformed. No deployment or merge was made.
 
 
-## 21. Stage 2 Task 2.9 — design approved; implementation plan awaiting approval (2026-11-28)
+## 21. Stage 2 Task 2.9 — editable stickers and graphics (offline CI accepted)
 
-- User explicitly approved the Task 2.9 editable stickers and graphics design.
-- Reconfirmed repository identity and working branch. The lab branch compares as 262 commits ahead of main and 0 behind at this check; no changes were made to main.
-- Read the live project handoff, repository instructions, development workflow, specialist review checklist, Stage 2 ledger, project model, private media import route, renderer, Studio source/UI and existing tests.
-- Added implementation plan: docs/superpowers/plans/2026-11-28-stage-2-task-2.9-editable-stickers-graphics.md.
-- Plan commit: 799a2aa9ee0f0a2f67e9d6d4fbc11ed71be91421.
-- Scope: editable native rectangle, ellipse, arrow and frame overlays; static PNG/JPEG/WebP sticker import through the existing private media asset lifecycle; strict geometry/style and file validation; provenance declarations; mobile controls; MLT decoded-frame tests.
-- Explicit exclusions: SVG/HTML/scripts/vector content, animated GIF, AI sticker generation, new runtime dependencies, paid services, deployment, merge, Stage 3 and the unresolved Task 2.4 authorization conflict.
-- No application source or test files have been changed. No implementation tests have been run for Task 2.9.
-- **Current status: awaiting user approval of the exact implementation plan.** Do not modify application source/tests until that plan is approved.
+- Implementation source/test commit: `a5e38503344014f439407eb9e769353b31e43e27` on `video-editor-lab`.
+- GitHub Actions [run #46162416518](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46162416518) passed: **410 Python tests**, **79 Node/Studio/Worker tests**, **0 Node failures**, and all checked-in D1 migrations. Generated MLT output was decoded to verify graphic appearance, position, partial opacity and clip timing boundaries.
+- Native rectangle, ellipse, arrow and frame graphics are validated as editable overlay clips. The project model supports legacy projects without graphic fields; JSON save/reopen, create/update, undo/redo, locked-track rejection and revision-checked operations are covered.
+- Added `graphics.add_clip` and `graphics.update_clip`, bringing the Stage 2 tool registry to 61 operations.
+- Studio exposes mobile controls for shape type, position, size, rotation, fill/stroke, opacity and duration. Existing media import is reused for image stickers.
+- Sticker import/relink reuses authenticated private media storage. Static PNG/JPEG/WebP signatures, MIME/extension agreement and bounded dimensions are checked; animated PNG/WebP, GIF and markup/vector formats are rejected. Optional user-declared provenance and rights notes are stored with image assets; these are not legal verification.
+- Graphics are rasterized with Python's standard library and rendered through the existing FFmpeg/MLT path. No Pillow or other runtime dependency, paid service, D1 migration or billing was added.
+- Hosted Worker/live private-media and Android/browser device acceptance were not performed. No deployment, merge, release or change to `main` occurred.
+- The approved plan and capability catalogue have been updated with the CI evidence.
+
