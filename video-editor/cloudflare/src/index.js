@@ -682,6 +682,15 @@ async function importMediaAsset(request, env, id) {
       folder: "Unsorted",
       tags: []
     };
+    if (mediaType === "image") {
+      let provenance = request.headers.get("x-media-provenance") || "";
+      let rightsNote = request.headers.get("x-media-rights-note") || "";
+      try { provenance = decodeURIComponent(provenance); rightsNote = decodeURIComponent(rightsNote); }
+      catch (_) { throw new Error("Image provenance metadata could not be decoded."); }
+      if (provenance.length > 200 || rightsNote.length > 500) throw new Error("Image provenance or rights note is too long.");
+      if (provenance.trim()) asset.provenance = provenance.trim();
+      if (rightsNote.trim()) asset.rights_note = rightsNote.trim();
+    }
     if (durationUs !== null) asset.duration_us = durationUs;
     project.assets.push(asset);
     project.revision = revision + 1;
