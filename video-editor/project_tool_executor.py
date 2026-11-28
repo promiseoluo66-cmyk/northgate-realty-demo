@@ -1598,7 +1598,9 @@ class ProjectToolExecutor:
             return {"clip_id": clip["id"], "track_id": track["id"]}, True
 
         if name == "graphics.update_clip":
-            _, clip = self._find_clip(project, args["clip_id"])
+            track, clip = self._find_clip(project, args["clip_id"])
+            if track.get("locked", False) or track["type"] != "overlay":
+                raise ProjectToolExecutionError("Native graphics can only be updated on an unlocked overlay track.")
             if clip.get("kind") != "graphic":
                 raise ProjectToolExecutionError("graphics.update_clip requires a native graphic clip.")
             from graphics import GraphicValidationError, validate_graphic
