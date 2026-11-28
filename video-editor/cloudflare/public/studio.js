@@ -1542,6 +1542,33 @@
     if (status) { status.textContent = "Shape added to the overlay timeline."; status.className = "status success"; }
   });
 
+  click("studio-update-graphic", async () => {
+    const item = selected();
+    if (!item || item.clip.kind !== "graphic") throw new Error("Select a native graphic clip on the timeline first.");
+    const number = (id) => Number(byId(id)?.value);
+    const durationSeconds = number("studio-graphic-duration");
+    const x = number("studio-graphic-x") / 100;
+    const y = number("studio-graphic-y") / 100;
+    const width = number("studio-graphic-width") / 100;
+    const height = number("studio-graphic-height") / 100;
+    if (!Number.isFinite(durationSeconds) || durationSeconds < 0.1 || durationSeconds > 600) throw new Error("Shape duration must be between 0.1 and 600 seconds.");
+    if (x + width > 1 || y + height > 1) throw new Error("Shape must fit inside the video frame.");
+    const graphic = {
+      type: byId("studio-graphic-type").value, x, y, width, height,
+      rotation_deg: 0, opacity: number("studio-graphic-opacity") / 100,
+      fill: byId("studio-graphic-fill").value.toUpperCase(),
+      stroke: byId("studio-graphic-stroke").value.toUpperCase(),
+      stroke_width: number("studio-graphic-stroke-width")
+    };
+    if (graphic.type === "arrow") graphic.arrow = {x1:x,y1:y,x2:x+width,y2:y+height};
+    await submitOperations([{
+      name: "graphics.update_clip",
+      arguments: {clip_id:item.clip.id, duration_us:Math.round(durationSeconds*1000000), graphic}
+    }]);
+    const status = byId("studio-graphic-status");
+    if (status) { status.textContent = "Selected shape updated."; status.className = "status success"; }
+  });
+
   click("studio-review-silence", async () => {
     const item = selected();
     if (!item || !["video", "audio"].includes(item.clip.kind)) {
