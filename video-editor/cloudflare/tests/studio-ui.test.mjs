@@ -380,3 +380,25 @@ test("Sticker imports collect declared source and rights notes", () => {
   assert.doesNotMatch(html, /image\/gif/);
   assert.doesNotMatch(html, /IMAGE_EXTENSIONS[^;]*\.gif/);
 });
+
+
+test("Bilingual preview selects two language tracks and applies both or one without touching neutral text tracks", () => {
+  for (const id of [
+    "studio-bilingual-first-track", "studio-bilingual-second-track",
+    "studio-bilingual-preview-mode", "studio-apply-bilingual-preview"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(studioScript, /function refreshBilingualTrackSelectors\(\)/);
+  assert.match(studioScript, /languageTrackIds/);
+  assert.match(studioScript, /studio-bilingual-preview-mode/);
+  assert.match(studioScript, /name:"track\.set_state"/);
+  assert.match(studioScript, /enabled:/);
+  assert.match(studioScript, /Both languages/);
+  assert.match(studioScript, /First language only/);
+  assert.match(studioScript, /Second language only/);
+});
+
+test("Renaming a text track can update its language tag", () => {
+  assert.match(html, /id="rename-track-language"/);
+  assert.match(studioScript, /arguments_\.language = language/);
+  assert.match(studioScript, /track\.rename/);
+});
