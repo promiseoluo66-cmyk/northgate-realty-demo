@@ -308,6 +308,33 @@ TOOL_DEFINITIONS = (
         }, ("track_id", "kind", "media_id", "start_us", "duration_us")),
     ),
     ToolDefinition(
+        "graphics.add_clip", "graphics",
+        "Add a timed editable native shape on an unlocked overlay track.",
+        _schema({
+            "track_id": _field("string", max_length=64),
+            "start_us": _field("integer", minimum=0),
+            "duration_us": _field("integer", minimum=1),
+            "graphic": _field("object", nested={
+                "type": _field("string", choices=("rectangle", "ellipse", "arrow", "frame")),
+                "x": _field("number", minimum=0, maximum=1),
+                "y": _field("number", minimum=0, maximum=1),
+                "width": _field("number", minimum=0.000001, maximum=1),
+                "height": _field("number", minimum=0.000001, maximum=1),
+                "rotation_deg": _field("number", minimum=-360, maximum=360),
+                "opacity": _field("number", minimum=0, maximum=1),
+                "fill": _field("string", max_length=7),
+                "stroke": _field("string", max_length=7),
+                "stroke_width": _field("number", minimum=0, maximum=128),
+                "arrow": _field("object", nested={
+                    "x1": _field("number", minimum=0, maximum=1),
+                    "y1": _field("number", minimum=0, maximum=1),
+                    "x2": _field("number", minimum=0, maximum=1),
+                    "y2": _field("number", minimum=0, maximum=1),
+                }),
+            }, required=("type", "x", "y", "width", "height", "rotation_deg", "opacity", "fill", "stroke", "stroke_width")),
+        }, ("track_id", "start_us", "duration_us", "graphic")),
+    ),
+    ToolDefinition(
         "timeline.add_text_clip", "timeline",
         "Add a timed text, title or caption clip on a text track.",
         _schema({
