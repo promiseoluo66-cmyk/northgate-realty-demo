@@ -792,7 +792,8 @@ async function importStudioSubtitles(){
     const cues=captionIO.parseSubtitleFile(await file.text(),file.name);
     const button=$("studio-import-subtitles");button.disabled=true;
     await window.applyStudioOperations([{name:"captions.import_subtitles",arguments:{track_id:trackId,cues}}]);
-    message("studio-subtitle-status",cues.length+" subtitle cue(s) added to the timeline.","success");
+    const selectedTrack=(await api("/api/v1/jobs/"+activeJobId+"/project")).tracks.find(item=>item.id===trackId);
+    message("studio-subtitle-status",cues.length+" cue(s) imported to "+(selectedTrack?.name||"selected track")+(selectedTrack?.language?" ("+selectedTrack.language+")":" (language unspecified)")+".","success");
     $("studio-subtitle-file").value="";
   }catch(error){message("studio-subtitle-status",error.message,"error");}
   finally{$("studio-import-subtitles").disabled=false;}
