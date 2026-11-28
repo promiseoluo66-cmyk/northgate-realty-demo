@@ -258,8 +258,8 @@ The user explicitly requested completion of all remaining Stage 2 tasks, authori
 ### Remaining Stage 2 scope
 
 - 2.5, 2.10 and 2.12 remain intentionally `gated_optional`; feasibility evidence is complete and those optional AI features must stay disabled.
-- 2.6 remains in progress pending a passing run for `ab5bd3d`.
-- 2.7 text/caption animation, 2.8 editable title templates, 2.9 editable graphics, 2.11 bilingual manual caption tracks, 2.13 mobile transcript review, 2.14 cross-feature reliability/security audit and 2.15 final Stage 2 verification remain to be completed or audited against the approved plan.
+- 2.6 is offline-CI accepted (run #166).
+- 2.7 text/caption animation, 2.8 editable title templates and 2.9 editable graphics are offline-CI accepted. Remaining implementation/audit scope: 2.11 bilingual manual caption tracks, 2.13 mobile transcript review, 2.14 cross-feature reliability/security audit and 2.15 final Stage 2 verification.
 - Stage 3 has not started. `main` remains untouched. No merge, deployment, release or paid service was used.
 
 
@@ -277,7 +277,7 @@ The user explicitly requested completion of all remaining Stage 2 tasks, authori
 
 The user explicitly requested completion of all remaining Stage 2 tasks, authorizing the previously gated Task 2.4 scope. The historical discrepancy is reconciled: run #150 (`c8bb6b2`) is the implementation/integration evidence and run #151 (`6acbade`) is the subsequent full verification. Both completed successfully; Task 2.4 was already implemented and accepted.
 
-**Still open:** 2.7 text/caption animation; 2.8 editable title templates; 2.9 editable graphics; 2.11 bilingual manual caption tracks; 2.13 mobile transcript review; 2.14 cross-feature reliability/security audit; 2.15 final Stage 2 verification. Tasks 2.5, 2.10 and 2.12 remain intentionally `gated_optional` because their cost/licence/runtime gates are not satisfied.
+**Still open:** 2.11 bilingual manual caption tracks; 2.13 mobile transcript review; 2.14 cross-feature reliability/security audit; 2.15 final Stage 2 verification. Tasks 2.5, 2.10 and 2.12 remain intentionally `gated_optional` because their cost/licence/runtime gates are not satisfied.
 
 The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not started. No merge, deployment, release or paid service has occurred.
 
