@@ -75,6 +75,19 @@ class CapabilityCatalogueTests(unittest.TestCase):
             "timeline.remove_marker", "media.create_proxy",
         }.issubset(names))
 
+    def test_tts_candidate_research_does_not_enable_synthesis(self):
+        statuses = {feature_id: status for feature_id, _, status in self.features}
+        self.assertEqual(statuses["tts_dubbing"], "gated_optional")
+        self.assertEqual(statuses["tts_audio"], "gated_optional")
+        evidence = self.catalogue["stage2_task_2_12"]
+        self.assertEqual(evidence["status"], "gated_optional")
+        self.assertFalse(evidence["enabled"])
+        self.assertTrue(evidence["exact_model_card_and_training_chain_required"])
+        self.assertTrue(evidence["candidate_voice_shortlist"])
+        self.assertEqual(evidence["voice_quality_benchmark"], "not_performed")
+        registered_names = [tool["name"].lower() for tool in get_tool_catalog()]
+        self.assertFalse(any("tts" in name or "dubbing" in name for name in registered_names))
+
     def test_six_reference_derived_capabilities_are_present(self):
         ids = {feature[0] for feature in self.features}
         self.assertTrue({
