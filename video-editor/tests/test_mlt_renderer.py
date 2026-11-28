@@ -95,7 +95,7 @@ class CompilePlanTests(unittest.TestCase):
                 "graphic": {
                     "type": "rectangle", "x": 0.25, "y": 0.25,
                     "width": 0.5, "height": 0.5, "rotation_deg": 0,
-                    "opacity": 1, "fill": "#FF0000", "stroke": "#FFFFFF",
+                    "opacity": 0.5, "fill": "#FF0000", "stroke": "#FFFFFF",
                     "stroke_width": 0,
                 },
                 "effects": [], "keyframes": [],
@@ -2063,6 +2063,13 @@ class NativeGraphicMltRenderTests(unittest.TestCase):
         during = centre_rgb(1.0)
         after = centre_rgb(1.75)
         self.assertGreater(before[2], 150, f"Expected blue before shape, got {before}")
-        self.assertGreater(during[0], 150, f"Expected red shape, got {during}")
-        self.assertLess(during[2], 90, f"Expected no blue in shape, got {during}")
+        self.assertGreater(during[0], 80, f"Expected red contribution, got {during}")
+        self.assertGreater(during[2], 80, f"Expected partial blue through translucent shape, got {during}")
+        outside = subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(output),
+            "-ss", "1.0", "-vf", "crop=20:20:10:10,scale=1:1:flags=area,format=rgb24",
+            "-frames:v", "1", "-f", "rawvideo", "-"
+        ], check=True, capture_output=True, timeout=60)
+        outside_rgb = tuple(outside.stdout)
+        self.assertGreater(outside_rgb[2], 150, f"Expected blue outside the shape bounds, got {outside_rgb}")
         self.assertGreater(after[2], 150, f"Expected blue after shape, got {after}")
