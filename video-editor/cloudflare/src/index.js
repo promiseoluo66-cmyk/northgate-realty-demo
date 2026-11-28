@@ -964,14 +964,17 @@ async function queueManualEdit(request, env, id) {
       Array.isArray(call.arguments) || Object.keys(call).some(key => !["name", "arguments"].includes(key)))) {
     return json({ error: "Each operation must contain only a tool name and an arguments object." }, 400);
   }
-  const analysisOnly = calls.length === 1 && calls[0].name === "transcript.review_silence";
+  const analysisOnlyTools = new Set([
+    "transcript.review_silence", "transcript.search", "transcript.propose_cut"
+  ]);
+  const analysisOnly = calls.length === 1 && analysisOnlyTools.has(calls[0].name);
   const readOnly = new Set([
     "project.inspect", "media.list", "quality.inspect_media",
     "audio.analyze_media", "media.detect_scenes", "render.export",
-    "transcript.review_silence"
+    ...analysisOnlyTools
   ]);
   if (calls.some(call => readOnly.has(call.name) &&
-      !(analysisOnly && call.name === "transcript.review_silence"))) {
+      !(analysisOnly && analysisOnlyTools.has(call.name)))) {
     return json({ error: "This endpoint accepts editing operations only; inspection and export are handled separately." }, 400);
   }
   const needsApproval = new Set([
@@ -1002,7 +1005,7 @@ async function queueManualEdit(request, env, id) {
   }
   const pending = {
     mode: "manual",
-    summary: analysisOnly ? "Measure silence for the selected transcript." : "Apply direct Studio editing operations.",
+    summary: analysisOnly ? "Review the selected timed transcript." : "Apply direct Studio editing operations.",
     tool_calls: calls
   };
   const update = await env.DB.prepare(
@@ -1018,7 +1021,7 @@ async function queueManualEdit(request, env, id) {
       .bind("Could not start Studio edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
     return json({ error: "The Studio edit could not be queued. " + error.message }, 502);
   }
-  return json({ job_id: id, status: "queued", message: analysisOnly ? "Silence review queued. The cloud worker will return measured candidates without rendering a new video." : "Studio edit queued. The cloud editor will apply it and save a new project revision." }, 202);
+  return json({ job_id: id, status: "queued", message: analysisOnly ? "Transcript review queued. Results will be returned without rendering a new video." : "Studio edit queued. The cloud editor will apply it and save a new project revision." }, 202);
 }
 
 async function requestAiEdit(request, env, id) {

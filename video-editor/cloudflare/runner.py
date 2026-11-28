@@ -385,15 +385,18 @@ def _load_project(job:dict[str,Any],source:Path)->dict[str,Any]:
     return _build_initial_project(job,**_probe_media(source),size_bytes=source.stat().st_size)
 
 def is_read_only_analysis_plan(pending_plan: Any) -> bool:
-    """Only the single registered silence-review operation may bypass video export."""
+    """Allow one registered, non-mutating transcript review operation without rendering."""
     if not isinstance(pending_plan, dict) or pending_plan.get("mode") != "manual":
         return False
     calls = pending_plan.get("tool_calls")
+    allowed = {
+        "transcript.review_silence", "transcript.search", "transcript.propose_cut",
+    }
     return (
         isinstance(calls, list)
         and len(calls) == 1
         and isinstance(calls[0], dict)
-        and calls[0].get("name") == "transcript.review_silence"
+        and calls[0].get("name") in allowed
     )
 
 
@@ -454,7 +457,7 @@ def main()->int:
             if not os.environ.get("GONKA_ROUTER_API_KEY"):
                 raise RuntimeError("GONKA_ROUTER_API_KEY is missing. Add it to GitHub Actions secrets to enable DeepSeek editing intelligence.")
         callback(worker_url,callback_secret,job_id,"running",
-            "Measuring silence for the selected transcript."
+            "Reviewing the selected timed transcript."
             if analysis_only else
             "Applying your direct Studio editing operation and rendering the updated project."
             if manual_mode else
@@ -508,7 +511,7 @@ def main()->int:
             project_document = executor.get_project()
             callback(
                 worker_url, callback_secret, job_id, "completed",
-                "Measured silence review completed. Inspect each candidate in Studio.",
+                "Transcript review completed. Inspect the result in Studio.",
                 project_json=project_document,
                 project_revision=project_document["revision"],
                 history_state=executor.get_history_state(),

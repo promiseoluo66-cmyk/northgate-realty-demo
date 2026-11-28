@@ -469,21 +469,23 @@ def test_generated_video_proxy_upload_uses_video_mime_and_saves_release_id(tmp_p
     assert proxy["release_asset_id"] == 765432
 
 
-def test_runner_recognises_only_single_read_only_silence_review_jobs():
+def test_runner_recognises_only_single_read_only_transcript_review_jobs():
     from cloudflare.runner import is_read_only_analysis_plan
 
-    assert is_read_only_analysis_plan({
-        "mode": "manual",
-        "tool_calls": [{"name": "transcript.review_silence", "arguments": {}}],
-    })
+    for name in (
+        "transcript.review_silence", "transcript.search", "transcript.propose_cut",
+    ):
+        assert is_read_only_analysis_plan({
+            "mode": "manual", "tool_calls": [{"name": name, "arguments": {}}],
+        })
     assert not is_read_only_analysis_plan({
         "mode": "manual",
         "tool_calls": [
-            {"name": "transcript.review_silence", "arguments": {}},
+            {"name": "transcript.search", "arguments": {}},
             {"name": "text.update_clip", "arguments": {}},
         ],
     })
     assert not is_read_only_analysis_plan({
         "mode": "manual",
-        "tool_calls": [{"name": "text.update_clip", "arguments": {}}],
+        "tool_calls": [{"name": "transcript.update_word", "arguments": {}}],
     })

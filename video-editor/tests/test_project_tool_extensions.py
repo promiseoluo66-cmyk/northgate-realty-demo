@@ -1569,6 +1569,50 @@ class TimedTranscriptTests(unittest.TestCase):
 
 
 
+    def test_word_correction_preserves_timing_and_is_undoable(self):
+        imported = self.import_words()
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        before = self.executor.get_project()["transcripts"][0]["words"][1].copy()
+        result = self.executor.execute(
+            "transcript.update_word",
+            {"transcript_id": transcript_id, "word_index": 1, "text": "blue,"},
+            expected_revision=self.executor.revision,
+        )
+        outcome = result["results"][0]["result"]
+        self.assertEqual(outcome["previous_text"], "red,")
+        self.assertEqual(outcome["text"], "blue,")
+        self.assertTrue(outcome["timing_preserved"])
+        corrected = self.executor.get_project()["transcripts"][0]["words"][1]
+        self.assertEqual(corrected["text"], "blue,")
+        self.assertEqual((corrected["start_us"], corrected["end_us"]),
+                         (before["start_us"], before["end_us"]))
+        self.executor.execute("history.undo", {})
+        self.assertEqual(self.executor.get_project()["transcripts"][0]["words"][1], before)
+        self.executor.execute("history.redo", {})
+        self.assertEqual(self.executor.get_project()["transcripts"][0]["words"][1]["text"], "blue,")
+
+    def test_word_correction_rejects_stale_revision_and_invalid_text_or_index(self):
+        imported = self.import_words()
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        revision = self.executor.revision
+        before = self.executor.get_project()
+        with self.assertRaises(ProjectRevisionConflict):
+            self.executor.execute(
+                "transcript.update_word",
+                {"transcript_id": transcript_id, "word_index": 1, "text": "blue"},
+                expected_revision=revision - 1,
+            )
+        with self.assertRaises(ToolValidationError):
+            validate_tool_call("transcript.update_word", {
+                "transcript_id": transcript_id, "word_index": 1, "text": "   ",
+            })
+        with self.assertRaises(ProjectToolExecutionError):
+            self.executor.execute("transcript.update_word", {
+                "transcript_id": transcript_id, "word_index": 99, "text": "blue",
+            })
+        self.assertEqual(self.executor.get_project(), before)
+
+
 class TranscriptCutProposalTests(unittest.TestCase):
     def setUp(self):
         project = make_project()

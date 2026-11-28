@@ -1686,6 +1686,33 @@ class ProjectToolExecutor:
             track["clips"].append(clip)
             return {"clip_id": clip["id"], "track_id": track["id"], "template_id": template_id}, True
 
+        if name == "transcript.update_word":
+            transcript = next(
+                (item for item in project.get("transcripts", [])
+                 if item["id"] == args["transcript_id"]),
+                None,
+            )
+            if transcript is None:
+                raise ProjectToolExecutionError("The selected transcript does not exist.")
+            word_index = int(args["word_index"])
+            if word_index < 0 or word_index >= len(transcript["words"]):
+                raise ProjectToolExecutionError("The selected transcript word does not exist.")
+            replacement = str(args["text"]).strip()
+            if not replacement or len(replacement) > 100:
+                raise ProjectToolExecutionError("A corrected word must contain 1–100 characters.")
+            word = transcript["words"][word_index]
+            previous_text = word["text"]
+            word["text"] = replacement
+            return {
+                "transcript_id": transcript["id"],
+                "word_index": word_index,
+                "previous_text": previous_text,
+                "text": replacement,
+                "start_us": int(word["start_us"]),
+                "end_us": int(word["end_us"]),
+                "timing_preserved": True,
+            }, True
+
         if name == "transcript.import_words":
             asset = self._asset(project, args["media_id"])
             if asset.get("media_type") not in {"video", "audio"}:

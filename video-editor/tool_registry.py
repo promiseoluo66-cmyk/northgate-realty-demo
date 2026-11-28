@@ -462,6 +462,15 @@ TOOL_DEFINITIONS = (
         requires_confirmation=True,
     ),
     ToolDefinition(
+        "transcript.update_word", "transcript",
+        "Correct one word in a source-linked timed transcript without changing its timestamps or speaker metadata.",
+        _schema({
+            "transcript_id": _field("string", max_length=64),
+            "word_index": _field("integer", minimum=0, maximum=19999),
+            "text": _field("string", max_length=100),
+        }, ("transcript_id", "word_index", "text")),
+    ),
+    ToolDefinition(
         "transcript.import_words", "transcript",
         "Store a source-media transcript supplied as word-level text and timestamps. Timestamps are relative to the original source media; this tool does not perform speech recognition.",
         _schema({
@@ -969,6 +978,8 @@ def validate_tool_call(name: str, arguments: Any) -> dict[str, Any]:
         key in clean for key in ("content", "text_style")
     ):
         raise ToolValidationError("text.update_clip must change content and/or text_style.")
+    if name == "transcript.update_word" and not clean["text"].strip():
+        raise ToolValidationError("A corrected transcript word cannot be empty.")
     return clean
 
 
