@@ -282,6 +282,7 @@ TOOL_DEFINITIONS = (
         _schema({
             "track_type": _field("string", choices=("video", "overlay", "text", "audio")),
             "name": _field("string", max_length=80),
+            "language": _field("string", max_length=35),
             "order": _field("integer", minimum=0),
         }, ("track_type", "name")),
     ),
