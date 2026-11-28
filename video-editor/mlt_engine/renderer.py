@@ -738,7 +738,7 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
 
             allowed_kinds = {
                 "video": {"video"},
-                "overlay": {"video", "image"},
+                "overlay": {"video", "image", "graphic"},
                 "text": {"text"},
                 "audio": {"audio"},
             }[track["type"]]
@@ -768,7 +768,7 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
                     source_dimensions = _probe_media_dimensions(visual_media_path)
             if not 0.05 <= playback_rate <= 16.0:
                 raise MltRenderError("Playback speed must be between 0.05x and 16x.")
-            if clip["kind"] in {"image", "text"} and not math.isclose(
+            if clip["kind"] in {"image", "text", "graphic"} and not math.isclose(
                 playback_rate, 1.0, abs_tol=1e-9
             ):
                 raise MltRenderError("Playback speed applies only to video and audio clips.")
@@ -860,8 +860,10 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
                 speed_segments: list[dict[str, Any]] = []
                 media_id = None
                 media_path = None
-                text_spec = dict(clip["text"])
+                text_spec = dict(clip["text"]) if clip["kind"] == "text" else None
+                graphic_spec = dict(clip["graphic"]) if clip["kind"] == "graphic" else None
             else:
+                graphic_spec = None
                 source_in_us = clip.get("source_in_us", 0)
                 source_in_frame = _frame_at_us(source_in_us, fps_num, fps_den)
                 speed_segments, expected_source_frames = _compile_speed_segments(
@@ -906,6 +908,7 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
                 "media_id": media_id,
                 "path": media_path,
                 "text": text_spec,
+                "graphic": graphic_spec,
                 "start_frame": start_frame,
                 "duration_frames": duration_frames,
                 "source_in_frame": source_in_frame,
@@ -1786,6 +1789,58 @@ def _apply_text_overlay_images_ffmpeg(
 
 
 
+
+
+def _make_graphic_overlay_image(graphic: dict[str, Any], width: int, height: int, destination: Path) -> None:
+    """Rasterize validated native graphic data into a transparent PNG."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError as exc:
+        raise MltRenderError("Pillow is required to render native graphics.") from exc
+    scale_x, scale_y = width, height
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image, "RGBA")
+    alpha = round(float(graphic["opacity"]) * 255)
+    fill_rgb = tuple(bytes.fromhex(graphic["fill"].lstrip("#")))
+    stroke_rgb = tuple(bytes.fromhex(graphic["stroke"].lstrip("#")))
+    fill = (*fill_rgb, alpha)
+    stroke = (*stroke_rgb, alpha)
+    left = round(float(graphic["x"]) * scale_x)
+    top = round(float(graphic["y"]) * scale_y)
+    right = round((float(graphic["x"]) + float(graphic["width"])) * scale_x)
+    bottom = round((float(graphic["y"]) + float(graphic["height"])) * scale_y)
+    line_width = max(1, round(float(graphic["stroke_width"])))
+    kind = graphic["type"]
+    if kind == "rectangle":
+        draw.rectangle((left, top, right, bottom), fill=fill, outline=stroke, width=line_width)
+    elif kind == "ellipse":
+        draw.ellipse((left, top, right, bottom), fill=fill, outline=stroke, width=line_width)
+    elif kind == "frame":
+        draw.rectangle((left, top, right, bottom), fill=(0, 0, 0, 0), outline=stroke, width=line_width)
+    elif kind == "arrow":
+        arrow = graphic["arrow"]
+        x1, y1 = round(arrow["x1"] * width), round(arrow["y1"] * height)
+        x2, y2 = round(arrow["x2"] * width), round(arrow["y2"] * height)
+        draw.line((x1, y1, x2, y2), fill=stroke, width=max(1, line_width * 2))
+        import math as _math
+        angle = _math.atan2(y2 - y1, x2 - x1)
+        head = max(10, line_width * 4)
+        wing = head * 0.55
+        points = [
+            (x2, y2),
+            (x2 - head * _math.cos(angle) + wing * _math.sin(angle),
+             y2 - head * _math.sin(angle) - wing * _math.cos(angle)),
+            (x2 - head * _math.cos(angle) - wing * _math.sin(angle),
+             y2 - head * _math.sin(angle) + wing * _math.cos(angle)),
+        ]
+        draw.polygon(points, fill=stroke)
+    rotation = float(graphic.get("rotation_deg", 0))
+    if rotation:
+        image = image.rotate(-rotation, resample=Image.Resampling.BICUBIC, center=(width / 2, height / 2))
+    image.save(destination, format="PNG")
+
+
+
 def _playlist_hide_flags(track_plan: dict[str, Any]) -> int:
     """Return MLT playlist hide bits: 1=video, 2=audio, 3=both."""
     hide = 1 if track_plan.get("type") == "audio" else (
@@ -1833,6 +1888,7 @@ def render_project(
     audio_track_indexes: list[int] = []
     text_track_clips: list[dict[str, Any]] = []
     image_overlays: list[dict[str, Any]] = []
+    graphic_overlays: list[dict[str, Any]] = []
 
     visible_visual_tracks = [
         track for track in plan["tracks"]
@@ -1852,6 +1908,9 @@ def render_project(
             continue
 
         render_clips = list(track_plan["clips"])
+        for graphic_clip in [item for item in render_clips if item["kind"] == "graphic"]:
+            graphic_overlays.append({**graphic_clip, "track_order": track_plan["order"]})
+        render_clips = [item for item in render_clips if item["kind"] != "graphic"]
         if track_plan["type"] == "overlay" and track_plan["id"] == top_visual_track_id:
             transition_clip_ids = {
                 clip_id
@@ -2045,6 +2104,18 @@ def render_project(
             "duration_frames": text_clip["duration_frames"],
             "track_order": text_clip["track_order"],
             "keyframes": text_clip.get("keyframes", []),
+        })
+    for index, graphic_clip in enumerate(graphic_overlays):
+        graphic_image = text_directory / f"graphic-{index:04d}.png"
+        _make_graphic_overlay_image(
+            graphic_clip["graphic"], plan["width"], plan["height"], graphic_image
+        )
+        visual_overlays.append({
+            "path": graphic_image,
+            "kind": "graphic",
+            "start_frame": graphic_clip["start_frame"],
+            "duration_frames": graphic_clip["duration_frames"],
+            "track_order": graphic_clip["track_order"],
         })
     visual_overlays.sort(key=lambda item: (item["track_order"], item["start_frame"]))
 
