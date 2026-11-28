@@ -599,3 +599,28 @@ def test_provenance_and_rights_notes_are_rejected_on_non_image_assets():
     with pytest.raises(ProjectValidationError, match="only valid for image assets"):
         validate_project(project)
 
+
+
+
+def test_native_graphic_clip_survives_project_json_save_and_reopen():
+    import json
+    project = sample_project()
+    project["tracks"].append({
+        "id":"track-graphics","type":"overlay","name":"Graphics","order":4,
+        "clips":[{
+            "id":"graphic-roundtrip","kind":"graphic","start_us":500_000,
+            "duration_us":1_500_000,
+            "graphic":{"type":"arrow","x":0.1,"y":0.2,"width":0.5,"height":0.4,
+                "rotation_deg":25,"opacity":0.75,"fill":"#336699",
+                "stroke":"#FFFFFF","stroke_width":4,
+                "arrow":{"x1":0.1,"y1":0.2,"x2":0.6,"y2":0.6}},
+            "effects":[],"keyframes":[]
+        }]
+    })
+    saved_json = json.dumps(validate_project(project))
+    reopened = validate_project(json.loads(saved_json))
+    clip = reopened["tracks"][-1]["clips"][0]
+    assert clip["graphic"]["type"] == "arrow"
+    assert clip["graphic"]["arrow"]["x2"] == 0.6
+    assert clip["graphic"]["rotation_deg"] == 25
+
