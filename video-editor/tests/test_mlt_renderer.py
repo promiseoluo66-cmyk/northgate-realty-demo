@@ -1389,13 +1389,13 @@ class EditedCaptionMltRenderTests(unittest.TestCase):
                 track["clips"] = []
         self.project["tracks"].extend([
             {"id": "captions-en", "type": "text", "name": "English", "language": "en", "order": 1, "locked": False, "clips": [{
-                "id": "caption-en", "kind": "text", "start_us": 0, "duration_us": 1_000_000,
-                "text": {"content": "ENGLISH CAPTION", "size": 40, "weight": 700, "fgcolour": "#FFFF00", "x_percent": 5, "y_percent": 35, "width_percent": 90, "height_percent": 30},
+                "id": "caption-en", "kind": "text", "start_us": 0, "duration_us": 1_250_000,
+                "text": {"content": "ENGLISH CAPTION", "size": 40, "weight": 700, "fgcolour": "#FFFF00", "x_percent": 5, "y_percent": 25, "width_percent": 90, "height_percent": 30},
                 "effects": [], "keyframes": [],
             }]},
             {"id": "captions-fr", "type": "text", "name": "French", "language": "fr", "order": 2, "locked": False, "clips": [{
-                "id": "caption-fr", "kind": "text", "start_us": 1_000_000, "duration_us": 1_000_000,
-                "text": {"content": "FRENCH CAPTION", "size": 40, "weight": 700, "fgcolour": "#00FF00", "x_percent": 5, "y_percent": 35, "width_percent": 90, "height_percent": 30},
+                "id": "caption-fr", "kind": "text", "start_us": 750_000, "duration_us": 1_000_000,
+                "text": {"content": "FRENCH CAPTION", "size": 40, "weight": 700, "fgcolour": "#00FF00", "x_percent": 5, "y_percent": 65, "width_percent": 90, "height_percent": 30},
                 "effects": [], "keyframes": [],
             }]},
         ])
@@ -1414,11 +1414,14 @@ class EditedCaptionMltRenderTests(unittest.TestCase):
             return yellow, green
 
         english_frame = colour_counts(0.5)
+        overlapping_frame = colour_counts(1.0)
         french_frame = colour_counts(1.5)
         self.assertGreater(english_frame[0], 20, "English track should render during its own cue window.")
-        self.assertLess(english_frame[1], 5, "French track must not render during the English cue window.")
+        self.assertLess(english_frame[1], 5, "French track must not render before its cue window.")
+        self.assertGreater(overlapping_frame[0], 20, "English track should remain visible during the overlap.")
+        self.assertGreater(overlapping_frame[1], 20, "French track should also render during the overlap.")
         self.assertGreater(french_frame[1], 20, "French track should render during its own cue window.")
-        self.assertLess(french_frame[0], 5, "English track must not render during the French cue window.")
+        self.assertLess(french_frame[0], 5, "English track must not render after its cue window.")
 
 
 class VisualOverlayDiagnosticsTests(unittest.TestCase):

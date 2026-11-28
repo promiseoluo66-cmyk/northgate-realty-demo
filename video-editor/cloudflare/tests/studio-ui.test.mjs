@@ -390,11 +390,11 @@ test("Bilingual preview selects two language tracks and applies both or one with
   assert.match(studioScript, /function refreshBilingualTrackSelectors\(\)/);
   assert.match(studioScript, /languageTrackIds/);
   assert.match(studioScript, /studio-bilingual-preview-mode/);
-  assert.match(studioScript, /name:"track\.set_state"/);
+  assert.match(studioScript, /name:\s*"track\.set_state"/);
   assert.match(studioScript, /enabled:/);
-  assert.match(studioScript, /Both languages/);
-  assert.match(studioScript, /First language only/);
-  assert.match(studioScript, /Second language only/);
+  assert.match(html, /Both languages/);
+  assert.match(html, /First language only/);
+  assert.match(html, /Second language only/);
 });
 
 test("Renaming a text track can update its language tag", () => {
