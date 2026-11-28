@@ -542,7 +542,7 @@ async function importMediaAsset(request, env, id) {
   const allowed = {
     video: new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv"]),
     audio: new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]),
-    image: new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"])
+    image: new Set([".jpg", ".jpeg", ".png", ".webp"])
   };
   if (!allowed[mediaType] || !allowed[mediaType].has(extension)) {
     return json({ error: "Unsupported media type or file extension." }, 415);
@@ -716,7 +716,7 @@ async function relinkMediaAsset(request, env, id, assetId) {
   const allowed = {
     video: new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv"]),
     audio: new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]),
-    image: new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"])
+    image: new Set([".jpg", ".jpeg", ".png", ".webp"])
   };
   if (!allowed[mediaType] || !allowed[mediaType].has(extension)) return json({ error: "Unsupported replacement media type or extension." }, 415);
   const expectedRevision = Number(request.headers.get("x-expected-revision"));
