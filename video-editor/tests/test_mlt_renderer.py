@@ -1365,6 +1365,61 @@ class EditedCaptionMltRenderTests(unittest.TestCase):
             "The edited caption's requested yellow text should be visible in the actual render.",
         )
 
+    @unittest.skipUnless(
+        importlib.util.find_spec("mlt7") is not None
+        and shutil.which("ffmpeg")
+        and shutil.which("ffprobe"),
+        "The real MLT/FFmpeg runtime is not installed.",
+    )
+    def test_two_language_caption_tracks_render_only_during_their_own_cue_windows(self):
+        import subprocess
+        from mlt_engine.renderer import render_project
+
+        source = self.root / "bilingual-source.mp4"
+        output = self.root / "bilingual-output.mp4"
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25:d=2",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
+        ], check=True, capture_output=True, text=True, timeout=120)
+        self.project["assets"][0].update({"size_bytes": source.stat().st_size, "duration_us": 2_000_000})
+        self.project["tracks"][0]["clips"][0].update({"duration_us": 2_000_000, "source_out_us": 2_000_000})
+        for track in self.project["tracks"]:
+            if track["type"] == "text":
+                track["clips"] = []
+        self.project["tracks"].extend([
+            {"id": "captions-en", "type": "text", "name": "English", "language": "en", "order": 1, "locked": False, "clips": [{
+                "id": "caption-en", "kind": "text", "start_us": 0, "duration_us": 1_000_000,
+                "text": {"content": "ENGLISH CAPTION", "size": 40, "weight": 700, "fgcolour": "#FFFF00", "x_percent": 5, "y_percent": 35, "width_percent": 90, "height_percent": 30},
+                "effects": [], "keyframes": [],
+            }]},
+            {"id": "captions-fr", "type": "text", "name": "French", "language": "fr", "order": 2, "locked": False, "clips": [{
+                "id": "caption-fr", "kind": "text", "start_us": 1_000_000, "duration_us": 1_000_000,
+                "text": {"content": "FRENCH CAPTION", "size": 40, "weight": 700, "fgcolour": "#00FF00", "x_percent": 5, "y_percent": 35, "width_percent": 90, "height_percent": 30},
+                "effects": [], "keyframes": [],
+            }]},
+        ])
+        receipt = render_project(self.project, self.root, output, timeout_seconds=120)
+        self.assertTrue(receipt["ok"])
+
+        def colour_counts(timestamp):
+            frame = subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", str(timestamp),
+                "-i", str(output), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+            ], check=True, capture_output=True, timeout=60).stdout
+            self.assertEqual(len(frame), 320 * 240 * 3)
+            pixels = list(zip(frame[0::3], frame[1::3], frame[2::3]))
+            yellow = sum(1 for red, green, blue in pixels if red > 150 and green > 150 and blue < 120)
+            green = sum(1 for red, green, blue in pixels if green > 150 and red < 120 and blue < 120)
+            return yellow, green
+
+        english_frame = colour_counts(0.5)
+        french_frame = colour_counts(1.5)
+        self.assertGreater(english_frame[0], 20, "English track should render during its own cue window.")
+        self.assertLess(english_frame[1], 5, "French track must not render during the English cue window.")
+        self.assertGreater(french_frame[1], 20, "French track should render during its own cue window.")
+        self.assertLess(french_frame[0], 5, "English track must not render during the French cue window.")
+
 
 class VisualOverlayDiagnosticsTests(unittest.TestCase):
     def test_debug_diagnostics_are_structured_and_exclude_private_text(self):
