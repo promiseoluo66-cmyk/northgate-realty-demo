@@ -894,7 +894,7 @@ function jpegFixture(width=32,height=24,includeScan=true,includeEnd=true) {
   return joinBytes(parts);
 }
 
-function webpFixture(width=32,height=24,animated=false,validRiffSize=true,includeFrame=true) {
+function webpFixture(width=32,height=24,animated=false,validRiffSize=true,includeFrame=true,includeFramePayload=true) {
   const extended = new Uint8Array(30);
   extended.set([82,73,70,70],0); extended.set([87,69,66,80],8); extended.set([86,80,56,88],12);
   new DataView(extended.buffer).setUint32(16, 10, true);
@@ -904,8 +904,9 @@ function webpFixture(width=32,height=24,animated=false,validRiffSize=true,includ
   extended[27]=h&255; extended[28]=(h>>>8)&255; extended[29]=(h>>>16)&255;
   const frame = new Uint8Array(14);
   frame.set([86,80,56,76],0); // VP8L
-  new DataView(frame.buffer).setUint32(4, 5, true);
-  frame[8] = 47; // VP8L signature byte; entropy decoding is performed later by the renderer.
+  new DataView(frame.buffer).setUint32(4, includeFramePayload ? 6 : 5, true);
+  frame[8] = 47; // VP8L signature byte.
+  if (includeFramePayload) frame[9] = 1; // Minimal payload byte; full decoding is performed by the renderer.
   const bytes = joinBytes(includeFrame ? [extended, frame] : [extended]);
   new DataView(bytes.buffer).setUint32(4, validRiffSize ? bytes.length - 8 : bytes.length + 10, true);
   return bytes;
@@ -944,9 +945,10 @@ test("sticker validator rejects incomplete JPEG scans and missing end markers", 
   assert.throws(() => inspectStaticStickerImage(jpegFixture(32,24,true,false), ".jpg", "image/jpeg"), /EOI|end marker/);
 });
 
-test("sticker validator rejects WebP RIFF size mismatches and missing frame data", () => {
+test("sticker validator rejects WebP RIFF size mismatches and incomplete frame payloads", () => {
   assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,false), ".webp", "image/webp"), /RIFF size/);
   assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,true,false), ".webp", "image/webp"), /frame|image data/);
+  assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,true,true,false), ".webp", "image/webp"), /frame|image data/);
 });
 
 test("manual Studio requires approval for destructive clip and track operations", async () => {
