@@ -388,3 +388,12 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - Hosted Worker/live private-media and Android/browser device acceptance were not performed. No deployment, merge, release or change to `main` occurred.
 - The approved plan and capability catalogue have been updated with the CI evidence.
 
+## 13. Task 2.11 resumption — bilingual manual caption tracks (2026-11-28)
+
+- User approved the Task 2.11 design. The exact implementation plan is committed at `docs/superpowers/plans/2026-11-28-stage-2-task-2.11-bilingual-captions.md` (plan commit `a0ab4a12521ee2e2a1b4e96a0bed0ec9feb0b729`).
+- The plan is awaiting explicit user approval before production-code implementation, as required by `docs/superpowers/WORKFLOW.md`.
+- Proposed implementation extends optional language metadata on existing text tracks and existing add/rename operations; reuses subtitle import/export and track-state operations. It does not add translation, ASR, TTS, paid APIs, dependencies, Worker routes or D1 migrations.
+- Plan acceptance tests cover language-tag validation/backward compatibility, independent track editing/import/export, matching and unaligned timings, visibility selection, locks, stale revisions, undo/redo, save/reopen and decoded MLT frames.
+- Live branch was verified during this resumption. A contents-API write initially conflicted because the branch advanced concurrently; no write was forced. The branch ref was re-read and the plan was committed against the then-current head. Always re-check the branch before the next write.
+- No production source or test files have been changed for Task 2.11 yet. No Actions run was triggered. Task 2.10 remains `gated_optional` and deferred by user instruction. Task 2.4 remains untouched.
+
