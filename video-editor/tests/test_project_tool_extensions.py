@@ -2188,3 +2188,42 @@ class EditableTitleTemplateTests(unittest.TestCase):
             for clip in track["clips"] if clip["id"] == clip_id
         )
         self.assertEqual(restored["text"]["content"], "Undo me")
+
+
+    def test_track_rename_can_update_language_without_changing_caption_cues(self):
+        track_id = self.run_tool("timeline.add_track", {
+            "track_type": "text", "name": "Captions", "language": "en",
+        })["results"][0]["result"]["track_id"]
+        self.run_tool("captions.import_subtitles", {
+            "track_id": track_id,
+            "cues": [{"text": "Hello", "start_us": 0, "end_us": 500_000}],
+        })
+        self.run_tool("track.rename", {
+            "track_id": track_id, "name": "French captions", "language": "fr",
+        })
+        track = next(item for item in self.executor.get_project()["tracks"] if item["id"] == track_id)
+        self.assertEqual(track["name"], "French captions")
+        self.assertEqual(track["language"], "fr")
+        self.assertEqual(track["clips"][0]["text"]["content"], "Hello")
+        self.assertEqual(track["clips"][0]["start_us"], 0)
+        self.executor.execute("history.undo", {})
+        restored = next(item for item in self.executor.get_project()["tracks"] if item["id"] == track_id)
+        self.assertEqual(restored["name"], "Captions")
+        self.assertEqual(restored["language"], "en")
+        self.assertEqual(restored["clips"][0]["text"]["content"], "Hello")
+        self.executor.execute("history.redo", {})
+        redone = next(item for item in self.executor.get_project()["tracks"] if item["id"] == track_id)
+        self.assertEqual(redone["language"], "fr")
+
+    def test_invalid_language_update_is_atomic(self):
+        track_id = self.run_tool("timeline.add_track", {
+            "track_type": "text", "name": "Captions", "language": "en",
+        })["results"][0]["result"]["track_id"]
+        before = self.executor.get_project()
+        revision = self.executor.revision
+        with self.assertRaises((ProjectValidationError, ToolValidationError)):
+            self.run_tool("track.rename", {
+                "track_id": track_id, "name": "Invalid", "language": "en--US",
+            })
+        self.assertEqual(self.executor.revision, revision)
+        self.assertEqual(self.executor.get_project(), before)
