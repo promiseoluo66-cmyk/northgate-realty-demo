@@ -213,6 +213,16 @@ START by reporting: current branch head, what is complete, what remains, the nex
 - Task 2.4 remains blocked by the conflicting authorization/status records. Its CI run-number discrepancy is now explicitly recorded above. No Task 2.4 code or status was changed.
 - No application source, tests, CI configuration, deployment, or `main` branch was changed by this audit.
 
+## 13. Task 2.11 design and implementation-plan approval — 2026-11-28
+
+- User approved the Task 2.11 bilingual manual caption-track design.
+- Re-read the live Task 2.11 ledger and detailed Stage 2 plan. The agreed scope is two independent editable text tracks with language tags and existing caption timing; no automatic translation is implied.
+- Created implementation plan: `docs/superpowers/plans/2026-11-28-task-2.11-bilingual-captions.md`.
+- Plan commit: `f665d695162d9ff347f7e8f6ea05542e805060e4` on `video-editor-lab`.
+- The plan covers backward-compatible language-tag validation, independent import/edit/export, mobile Studio selection, generated MLT frame verification, undo/redo, persistence, and strict $0/provider-free exclusions.
+- **Current status:** implementation plan is awaiting the user's explicit approval. No Task 2.11 application source or test files have been changed; no tests or CI runs were triggered.
+- Next permitted action: after plan approval, write failing tests first and implement only the approved Task 2.11 scope. Task 2.10 remains gated optional for later review. Task 2.4's separate authorization conflict remains untouched.
+
 ## 12. Resumption audit — 2026-11-27 (current session)
 
 - Read this handoff first, then re-read `AGENTS.md`, `docs/superpowers/WORKFLOW.md`, `docs/superpowers/REVIEW_CHECKLIST.md`, the approved GPT-controlled workflow design, the Stage 2 completion plan and the Stage 2 capability ledger from `video-editor-lab`.
