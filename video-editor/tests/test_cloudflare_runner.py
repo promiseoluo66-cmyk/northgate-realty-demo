@@ -489,3 +489,24 @@ def test_runner_recognises_only_single_read_only_transcript_review_jobs():
         "mode": "manual",
         "tool_calls": [{"name": "transcript.update_word", "arguments": {}}],
     })
+
+
+def test_transcript_search_and_cut_preview_are_read_only_analysis_plans():
+    from cloudflare.runner import is_read_only_analysis_plan
+
+    for name in ("transcript.review_silence", "transcript.search", "transcript.propose_cut"):
+        assert is_read_only_analysis_plan({
+            "mode": "manual",
+            "tool_calls": [{"name": name, "arguments": {}}],
+        }), name
+    assert not is_read_only_analysis_plan({
+        "mode": "manual",
+        "tool_calls": [
+            {"name": "transcript.search", "arguments": {}},
+            {"name": "transcript.propose_cut", "arguments": {}},
+        ],
+    })
+    assert not is_read_only_analysis_plan({
+        "mode": "manual",
+        "tool_calls": [{"name": "timeline.move_clip", "arguments": {}}],
+    })

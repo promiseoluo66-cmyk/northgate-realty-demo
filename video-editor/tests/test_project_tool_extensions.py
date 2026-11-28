@@ -2271,3 +2271,91 @@ class EditableTitleTemplateTests(unittest.TestCase):
             })
         self.assertEqual(self.executor.revision, revision)
         self.assertEqual(self.executor.get_project(), before)
+
+
+class TimedTranscriptCorrectionTests(TimedTranscriptTests):
+    def test_correction_replaces_selected_words_without_changing_timing_or_metadata(self):
+        imported = self.import_words([
+            {"text": "hello", "start_us": 100_000, "end_us": 250_000,
+             "speaker_id": "speaker-a", "confidence": 0.91},
+            {"text": "world", "start_us": 300_000, "end_us": 500_000,
+             "speaker_id": "speaker-b", "confidence": 0.82},
+            {"text": "again", "start_us": 600_000, "end_us": 800_000},
+        ])
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        before = self.executor.get_project()["transcripts"][0]["words"]
+        result = self.executor.execute("transcript.update_words", {
+            "transcript_id": transcript_id, "word_start_index": 0,
+            "word_end_index": 1, "text": "Hello, world!",
+        }, expected_revision=self.executor.revision)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["revision"], 3)
+        words = self.executor.get_project()["transcripts"][0]["words"]
+        self.assertEqual([item["text"] for item in words], ["Hello,", "world!", "again"])
+        for index in range(2):
+            self.assertEqual(
+                {key: value for key, value in words[index].items() if key != "text"},
+                {key: value for key, value in before[index].items() if key != "text"},
+            )
+        self.assertEqual(words[2], before[2])
+
+    def test_correction_is_undoable_and_redoable(self):
+        imported = self.import_words()
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        original = self.executor.get_project()["transcripts"][0]["words"]
+        self.executor.execute("transcript.update_words", {
+            "transcript_id": transcript_id, "word_start_index": 1,
+            "word_end_index": 2, "text": "crimson fox",
+        })
+        self.executor.execute("history.undo", {})
+        self.assertEqual(self.executor.get_project()["transcripts"][0]["words"], original)
+        self.executor.execute("history.redo", {})
+        self.assertEqual(
+            [item["text"] for item in self.executor.get_project()["transcripts"][0]["words"][1:3]],
+            ["crimson", "fox"],
+        )
+
+    def test_correction_rejects_mismatched_empty_invalid_and_oversized_ranges_atomically(self):
+        imported = self.import_words()
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        before = self.executor.get_project()
+        revision = self.executor.revision
+        invalid = [
+            {"word_start_index": 0, "word_end_index": 1, "text": "only-one"},
+            {"word_start_index": 0, "word_end_index": 0, "text": "   "},
+            {"word_start_index": 0, "word_end_index": 0, "text": "x" * 101},
+            {"word_start_index": 0, "word_end_index": 0, "text": "!!!"},
+            {"word_start_index": 0, "word_end_index": 2, "text": "a b c"},
+        ]
+        for values in invalid:
+            with self.subTest(values=values):
+                with self.assertRaises((ProjectToolExecutionError, ProjectValidationError)):
+                    self.executor.execute("transcript.update_words", {
+                        "transcript_id": transcript_id, **values,
+                    })
+                self.assertEqual(self.executor.get_project(), before)
+                self.assertEqual(self.executor.revision, revision)
+
+    def test_correction_rejects_missing_transcript_bad_indexes_and_stale_revision(self):
+        imported = self.import_words()
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        with self.assertRaises(ProjectToolExecutionError):
+            self.executor.execute("transcript.update_words", {
+                "transcript_id": "missing", "word_start_index": 0,
+                "word_end_index": 0, "text": "hello",
+            })
+        with self.assertRaises((ProjectToolExecutionError, ProjectValidationError)):
+            self.executor.execute("transcript.update_words", {
+                "transcript_id": transcript_id, "word_start_index": 3,
+                "word_end_index": 99, "text": "hello",
+            })
+        before = self.executor.get_project()
+        with self.assertRaises(ProjectRevisionConflict):
+            self.executor.execute("transcript.update_words", {
+                "transcript_id": transcript_id, "word_start_index": 0,
+                "word_end_index": 0, "text": "Hello",
+            }, expected_revision=1)
+        self.assertEqual(self.executor.get_project(), before)
+
+    def test_correction_is_not_a_destructive_confirmation_gated_operation(self):
+        self.assertFalse(tool_requires_confirmation("transcript.update_words"))

@@ -797,6 +797,60 @@ test("job status returns the saved analysis result to Studio", async () => {
   assert.deepEqual((await response.json()).analysis_result, analysis);
 });
 
+
+test("manual Studio queues transcript search and range previews as read-only analysis calls", async () => {
+  const originalFetch = globalThis.fetch;
+  const env = {
+    APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner", GITHUB_REPO: "repo", GITHUB_WORKFLOW: "render.yml",
+    GITHUB_REF: "video-editor-lab",
+    DB: {
+      prepare(sql) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+          return { bind: () => ({ first: async () => ({
+            status: "completed", project_json: JSON.stringify({ revision: 3 }),
+            project_revision: 3, pending_plan_json: null
+          }) }) };
+        }
+        return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+      }
+    }
+  };
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  try {
+    for (const name of ["transcript.search", "transcript.propose_cut"]) {
+      let updateSql = "";
+      env.DB.prepare = (sql) => {
+        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+          return { bind: () => ({ first: async () => ({
+            status: "completed", project_json: JSON.stringify({ revision: 3 }),
+            project_revision: 3, pending_plan_json: null
+          }) }) };
+        }
+        updateSql = sql;
+        return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+      };
+      const response = await worker.fetch(
+        new Request("https://studio.test/api/v1/jobs/" + "5".repeat(32) + "/manual-edit", {
+          method: "POST",
+          headers: { Authorization: "Bearer test-app-token", "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expected_revision: 3,
+            tool_calls: [{ name, arguments: {
+              transcript_id: "transcript-1", query: "hello",
+              word_start_index: 1, word_end_index: 2, clip_id: "main-clip"
+            }}]
+          })
+        }), env
+      );
+      assert.equal(response.status, 202, name + " should run as read-only analysis");
+      assert.match(updateSql, /analysis_result_json=NULL/);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 function pngFixture(width=32,height=24,animated=false,includeEnd=true) {
   const bytes = new Uint8Array(includeEnd ? 45 : 33);
   bytes.set([137,80,78,71,13,10,26,10],0);

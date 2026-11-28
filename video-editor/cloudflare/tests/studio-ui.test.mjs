@@ -402,3 +402,25 @@ test("Renaming a text track can update its language tag", () => {
   assert.match(studioScript, /arguments_\.language = language/);
   assert.match(studioScript, /track\.rename/);
 });
+
+
+test("Mobile Studio exposes bounded transcript search, range review and safe correction controls", () => {
+  for (const id of [
+    "studio-transcript-review", "studio-transcript-select", "studio-transcript-search",
+    "studio-transcript-search-button", "studio-transcript-status",
+    "studio-transcript-matches", "studio-transcript-words",
+    "studio-transcript-previous-page", "studio-transcript-next-page",
+    "studio-transcript-selection", "studio-transcript-correction",
+    "studio-transcript-save-correction", "studio-transcript-preview-cut",
+    "studio-transcript-cut-review"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(studioScript, /transcript\.search/);
+  assert.match(studioScript, /transcript\.update_words/);
+  assert.match(studioScript, /transcript\.propose_cut/);
+  assert.match(studioScript, /transcript\.apply_cut/);
+  assert.match(studioScript, /TRANSCRIPT_PAGE_SIZE\s*=\s*50/);
+  assert.match(studioScript, /window\.confirm/);
+  assert.match(studioScript, /word_start_index/);
+  assert.match(html, /word timestamps are preserved/);
+  assert.doesNotMatch(studioScript, /\.innerHTML\s*=/);
+});
