@@ -722,7 +722,7 @@
       label.append(
         element("strong", "", track.name || "Untitled track"),
         element("span", "track-type", String(track.type || "track").toUpperCase() +
-          (track.locked ? " · LOCKED" : ""))
+          (track.language ? " · " + track.language : "") + (track.locked ? " · LOCKED" : ""))
       );
       const lane = element("div", "timeline-lane");
       lane.dataset.trackId = track.id;
