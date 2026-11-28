@@ -389,6 +389,12 @@ def validate_project(document: Any) -> dict[str, Any]:
         for flag in ("enabled", "locked", "muted", "solo", "visible"):
             if flag in track and not isinstance(track[flag], bool):
                 raise ProjectValidationError(f"{track_path}.{flag} must be true or false.")
+        if "language" in track:
+            if track_type != "text":
+                raise ProjectValidationError(f"{track_path}.language is only valid on text tracks.")
+            language = _string(track["language"], f"{track_path}.language", max_length=35)
+            if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", language):
+                raise ProjectValidationError(f"{track_path}.language must be a valid BCP 47-style language tag.")
         if track_type == "text" and any(key in track for key in ("audio_gain_db", "audio_pan")):
             raise ProjectValidationError(f"{track_path} text tracks cannot carry audio routing settings.")
         _number(track.get("audio_gain_db", 0), f"{track_path}.audio_gain_db", minimum=-96, maximum=24)
