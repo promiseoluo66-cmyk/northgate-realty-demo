@@ -804,7 +804,8 @@
       subtitleTrack.replaceChildren();
       (currentProject.tracks || []).filter((track) => track.type === "text" && track.locked !== true)
         .sort((a,b) => Number(a.order || 0) - Number(b.order || 0)).forEach((track) => {
-          const option = element("option", "", track.name || "Text track");
+          const languageLabel = track.language ? " · " + track.language : " · language unspecified";
+          const option = element("option", "", (track.name || "Text track") + languageLabel);
           option.value = track.id;
           subtitleTrack.append(option);
         });
