@@ -85,6 +85,28 @@ class CompilePlanTests(unittest.TestCase):
     def compile(self):
         return compile_render_plan(self.project, self.root)
 
+
+    def test_compiles_native_graphic_overlay_clip(self):
+        self.project["tracks"].append({
+            "id": "graphics", "type": "overlay", "name": "Graphics", "order": 1,
+            "clips": [{
+                "id": "shape-one", "kind": "graphic", "start_us": 500_000,
+                "duration_us": 1_000_000,
+                "graphic": {
+                    "type": "rectangle", "x": 0.25, "y": 0.25,
+                    "width": 0.5, "height": 0.5, "rotation_deg": 0,
+                    "opacity": 1, "fill": "#FF0000", "stroke": "#FFFFFF",
+                    "stroke_width": 0,
+                },
+                "effects": [], "keyframes": [],
+            }],
+        })
+        plan = self.compile()
+        graphic_clip = plan["tracks"][1]["clips"][0]
+        self.assertEqual(graphic_clip["kind"], "graphic")
+        self.assertEqual(graphic_clip["graphic"]["fill"], "#FF0000")
+        self.assertIsNone(graphic_clip["path"])
+
     def test_compiles_basic_video_project(self):
         plan = self.compile()
         self.assertEqual(plan["project_id"], "mlt-test-project")
@@ -1974,3 +1996,73 @@ class AdvancedTextOverlayTests(unittest.TestCase):
         self.assertGreater(red, 180)
         self.assertLess(green, 60)
         self.assertLess(blue, 60)
+
+
+class NativeGraphicMltRenderTests(unittest.TestCase):
+    """Inspect real decoded frames to prove a native shape is timed correctly."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.project = make_project(self.root)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("mlt7") is not None
+        and shutil.which("ffmpeg") and shutil.which("ffprobe"),
+        "The real MLT/FFmpeg runtime is not installed.",
+    )
+    def test_native_rectangle_is_visible_only_during_its_clip(self):
+        import subprocess
+        from project_tool_executor import ProjectToolExecutor
+        from mlt_engine.renderer import render_project
+
+        source = self.root / "source.mp4"
+        output = self.root / "graphic-overlay.mp4"
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25:d=2",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
+        ], check=True, capture_output=True, text=True, timeout=120)
+        self.project["assets"][0].update({
+            "size_bytes": source.stat().st_size, "duration_us": 2_000_000,
+        })
+        self.project["tracks"][0]["clips"][0].update({
+            "duration_us": 2_000_000, "source_out_us": 2_000_000,
+        })
+        self.project["tracks"].append({
+            "id": "graphics", "type": "overlay", "name": "Graphics",
+            "order": 1, "locked": False, "clips": [],
+        })
+        executor = ProjectToolExecutor(self.project, asset_root=self.root)
+        executor.execute("graphics.add_clip", {
+            "track_id": "graphics", "start_us": 500_000, "duration_us": 1_000_000,
+            "graphic": {
+                "type": "rectangle", "x": 0.25, "y": 0.25,
+                "width": 0.5, "height": 0.5, "rotation_deg": 0,
+                "opacity": 1, "fill": "#FF0000", "stroke": "#FFFFFF",
+                "stroke_width": 0,
+            },
+        })
+        receipt = render_project(executor.get_project(), self.root, output, timeout_seconds=120)
+        self.assertTrue(receipt["ok"])
+
+        def centre_rgb(timestamp):
+            decoded = subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(output),
+                "-ss", f"{timestamp:.3f}",
+                "-vf", "crop=20:20:150:110,scale=1:1:flags=area,format=rgb24",
+                "-frames:v", "1", "-f", "rawvideo", "-",
+            ], check=True, capture_output=True, timeout=60)
+            self.assertEqual(len(decoded.stdout), 3)
+            return tuple(decoded.stdout)
+
+        before = centre_rgb(0.25)
+        during = centre_rgb(1.0)
+        after = centre_rgb(1.75)
+        self.assertGreater(before[2], 150, f"Expected blue before shape, got {before}")
+        self.assertGreater(during[0], 150, f"Expected red shape, got {during}")
+        self.assertLess(during[2], 90, f"Expected no blue in shape, got {during}")
+        self.assertGreater(after[2], 150, f"Expected blue after shape, got {after}")
