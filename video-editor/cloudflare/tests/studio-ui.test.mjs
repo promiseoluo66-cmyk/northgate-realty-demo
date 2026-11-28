@@ -350,3 +350,17 @@ test("Task 2.8 exposes safe built-in title-template insertion controls", () => {
   assert.match(studioScript, /durationSeconds < 0\.1 \|\| durationSeconds > 600/);
   assert.match(studioScript, /Enter title wording before inserting the template/);
 });
+
+test("Editable native graphics are available in the mobile Studio", () => {
+  for (const id of [
+    "studio-graphic-track", "studio-graphic-type", "studio-graphic-duration",
+    "studio-graphic-x", "studio-graphic-y", "studio-graphic-width",
+    "studio-graphic-height", "studio-graphic-fill", "studio-graphic-stroke",
+    "studio-graphic-opacity", "studio-graphic-stroke-width",
+    "studio-insert-graphic", "studio-graphic-status"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(html, /value="arrow">Arrow/);
+  assert.match(studioScript, /refreshGraphicTracks/);
+  assert.match(studioScript, /graphics\.add_clip/);
+  assert.match(studioScript, /graphic\.arrow =/);
+});
