@@ -461,6 +461,7 @@
     }
 
     const selected = findSelectedClip();
+    if (byId("studio-update-graphic")) byId("studio-update-graphic").disabled = !selected || selected.clip.kind !== "graphic";
     const textControlIds = [
       "studio-text-content", "studio-text-family", "studio-text-size",
       "studio-text-fgcolour", "studio-text-highlight-colour", "studio-text-olcolour", "studio-text-outline",
@@ -543,6 +544,19 @@
     host.append(grid);
 
     const setValue = (id, value) => { if (byId(id) && value !== undefined && value !== null) byId(id).value = String(value); };
+    if (clip.kind === "graphic" && clip.graphic) {
+      const graphic = clip.graphic;
+      setValue("studio-graphic-type", graphic.type);
+      setValue("studio-graphic-duration", Number(clip.duration_us || 0) / 1000000);
+      setValue("studio-graphic-x", Number(graphic.x) * 100);
+      setValue("studio-graphic-y", Number(graphic.y) * 100);
+      setValue("studio-graphic-width", Number(graphic.width) * 100);
+      setValue("studio-graphic-height", Number(graphic.height) * 100);
+      setValue("studio-graphic-fill", graphic.fill);
+      setValue("studio-graphic-stroke", graphic.stroke);
+      setValue("studio-graphic-opacity", Number(graphic.opacity) * 100);
+      setValue("studio-graphic-stroke-width", graphic.stroke_width);
+    }
     setValue("clip-start-seconds", Number(clip.start_us || 0) / 1000000);
     setValue("clip-speed", Number(clip.playback_rate || 1));
     setValue("clip-source-in", Number(clip.source_in_us || 0) / 1000000);
