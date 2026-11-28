@@ -306,8 +306,8 @@
         ],
         [
           "bilingual_captions",
-          "Bilingual captions and translation",
-          "gated_optional"
+          "Two independently editable manual language-tagged text tracks with separate SRT/VTT import/export and selectable both/first/second track visibility; generated MLT frames verify independent cue windows and overlapping bilingual captions. Automatic translation remains excluded.",
+          "prototype_verified"
         ],
         [
           "caption_animations",

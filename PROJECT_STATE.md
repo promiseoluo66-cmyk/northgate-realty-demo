@@ -63,7 +63,7 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.8 — Editable title templates | Offline CI accepted | Run #46122647203: 368 Python, 74 Node, 0 failures, D1 migrations and decoded static/animated MLT title frames passed. |
 | 2.9 — Editable stickers and graphics | Offline CI accepted | Run #46162416518: 410 Python, 79 Node, 0 failures, D1 migrations and decoded MLT graphic frames passed. Hosted Worker/Android acceptance remains separate. |
 | 2.10 — AI sticker feasibility | Feasibility evidence complete; `gated_optional` | Conditional model licence and no dependable free GPU runtime |
-| 2.11 — Bilingual captions | Planned / provider gated | Keep translation disabled until a free, licensed route is verified |
+| 2.11 — Bilingual manual caption tracks | Offline CI accepted | Run #46184078496: 423 Python, 82 Node, D1 migrations and decoded overlapping bilingual MLT frames passed; automatic translation remains excluded |
 | 2.12 — TTS and dubbing | Feasibility evidence complete; `gated_optional` | Voice rights and output-quality acceptance remain unresolved |
 | 2.13 — Mobile transcript/caption review interface | Planned | Not recorded as complete |
 | 2.14 — Cross-feature reliability and security audit | Planned | Not recorded as complete |
@@ -73,7 +73,7 @@ The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the
 
 ## 5. Current objective and stopping point
 
-Tasks 2.8 and 2.9 are accepted for the offline CI scope. Do not automatically start another Stage 2 task; continue only when the user directs. Stage 3 remains not started.
+Tasks 2.8, 2.9 and 2.11 are accepted for the offline CI scope. Do not automatically start another Stage 2 task; continue only when the user directs. Stage 3 remains not started.
 
 Do not begin Stage 3 until Stage 2 closeout is supported by evidence and the user explicitly authorises Stage 3.
 
@@ -220,8 +220,8 @@ START by reporting: current branch head, what is complete, what remains, the nex
 - Created implementation plan: `docs/superpowers/plans/2026-11-28-task-2.11-bilingual-captions.md`.
 - Plan commit: `f665d695162d9ff347f7e8f6ea05542e805060e4` on `video-editor-lab`.
 - The plan covers backward-compatible language-tag validation, independent import/edit/export, mobile Studio selection, generated MLT frame verification, undo/redo, persistence, and strict $0/provider-free exclusions.
-- **Current status:** implementation plan is awaiting the user's explicit approval. No Task 2.11 application source or test files have been changed; no tests or CI runs were triggered.
-- Next permitted action: after plan approval, write failing tests first and implement only the approved Task 2.11 scope. Task 2.10 remains gated optional for later review. Task 2.4's separate authorization conflict remains untouched.
+- **Historical status superseded:** the earlier plan approval gate was superseded by the user's approval of `docs/superpowers/plans/2026-11-28-stage-2-task-2.11-bilingual-captions.md` and subsequent implementation.
+- Verified implementation and test evidence is recorded in the later Task 2.11 completion section below. Task 2.10 remains gated optional for later review. Task 2.4's separate authorization conflict remains untouched.
 
 ## 12. Resumption audit — 2026-11-27 (current session)
 
@@ -391,9 +391,20 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 ## 13. Task 2.11 resumption — bilingual manual caption tracks (2026-11-28)
 
 - User approved the Task 2.11 design. The exact implementation plan is committed at `docs/superpowers/plans/2026-11-28-stage-2-task-2.11-bilingual-captions.md` (plan commit `a0ab4a12521ee2e2a1b4e96a0bed0ec9feb0b729`).
-- The plan is awaiting explicit user approval before production-code implementation, as required by `docs/superpowers/WORKFLOW.md`.
-- Proposed implementation extends optional language metadata on existing text tracks and existing add/rename operations; reuses subtitle import/export and track-state operations. It does not add translation, ASR, TTS, paid APIs, dependencies, Worker routes or D1 migrations.
-- Plan acceptance tests cover language-tag validation/backward compatibility, independent track editing/import/export, matching and unaligned timings, visibility selection, locks, stale revisions, undo/redo, save/reopen and decoded MLT frames.
-- Live branch was verified during this resumption. A contents-API write initially conflicted because the branch advanced concurrently; no write was forced. The branch ref was re-read and the plan was committed against the then-current head. Always re-check the branch before the next write.
-- No production source or test files have been changed for Task 2.11 yet. No Actions run was triggered. Task 2.10 remains `gated_optional` and deferred by user instruction. Task 2.4 remains untouched.
+- The user subsequently approved the implementation plan and implementation was completed; see the Task 2.11 completion evidence below.
+- The implementation extends optional language metadata on existing text tracks and existing add/rename operations; it reuses subtitle import/export and track-state operations. No translation, ASR, TTS, paid APIs, dependencies, Worker routes or D1 migrations were added.
+- Task 2.10 remains `gated_optional` and deferred by user instruction. Task 2.4 remains untouched.
 
+
+
+## 14. Task 2.11 — bilingual manual caption tracks (offline CI accepted, 2026-11-28)
+
+- User approved the design and the detailed implementation plan. Canonical plan: `docs/superpowers/plans/2026-11-28-stage-2-task-2.11-bilingual-captions.md`. The earlier `2026-11-28-task-2.11-bilingual-captions.md` plan is retained as a superseded historical plan.
+- Implementation commit: `5375a5a96aed12a34def2c3217172a6404637654`; test-strengthening commit: `8d47d5fc2571177acb3e9970b6cd73a2b84882cc`.
+- Final offline CI: [run #46184078496](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46184078496), success — 423 Python tests, 82 Node tests, 0 failures; all checked-in D1 migrations passed in-memory SQLite validation.
+- Existing language-tagged text track creation and model validation were retained. Existing `track.rename` now optionally updates language metadata; it rejects language tags on non-text tracks. The executor's candidate-project validation keeps invalid changes atomic and undoable.
+- Studio supports two explicit language-track selectors and both/first/second visibility modes through existing revision-checked `track.set_state` calls. Only the selected pair is changed; other tracks are untouched. Existing manual SRT/VTT import and single-track export are reused.
+- MLT decoded-frame test verifies English-only, overlapping English/French, and French-only time windows. Cue timing remains independent; no translation or automatic alignment is provided.
+- No new operation, runtime dependency, D1 migration, paid service, billing, Worker route or secret. No deployment, merge, release or `main` modification.
+- Specialist perspectives (architecture, research, implementation, debugging, testing, security/cost and final QA) were completed by this same ChatGPT session, not independent agents. Review outcome: PASS for offline CI scope; no Critical or Important findings.
+- Hosted Worker and real Android-device acceptance remain unperformed. Task 2.10 remains gated optional; Task 2.4 remains untouched. Do not start another task until the user directs.
