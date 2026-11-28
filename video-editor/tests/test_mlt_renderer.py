@@ -1375,7 +1375,7 @@ class EditedCaptionMltRenderTests(unittest.TestCase):
         import subprocess
         from mlt_engine.renderer import render_project
 
-        source = self.root / "bilingual-source.mp4"
+        source = self.root / "source.mp4"
         output = self.root / "bilingual-output.mp4"
         subprocess.run([
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
