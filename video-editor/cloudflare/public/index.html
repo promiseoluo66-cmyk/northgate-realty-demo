@@ -747,6 +747,12 @@ async function importStudioMedia(){
           "X-File-Size":String(file.size),
           "X-Media-Type":mediaType
         };
+        if (mediaType === "image") {
+          const provenance = $("studio-media-provenance").value.trim();
+          const rightsNote = $("studio-media-rights").value.trim();
+          if (provenance) headers["X-Media-Provenance"] = encodeURIComponent(provenance);
+          if (rightsNote) headers["X-Media-Rights-Note"] = encodeURIComponent(rightsNote);
+        }
         if(duration)headers["X-Media-Duration-Us"]=String(duration);
         const result=await api("/api/v1/jobs/"+activeJobId+"/assets",{
           method:"POST",headers,body:file
