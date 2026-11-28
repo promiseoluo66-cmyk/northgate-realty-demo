@@ -2042,7 +2042,7 @@ class NativeGraphicMltRenderTests(unittest.TestCase):
             "graphic": {
                 "type": "rectangle", "x": 0.25, "y": 0.25,
                 "width": 0.5, "height": 0.5, "rotation_deg": 0,
-                "opacity": 1, "fill": "#FF0000", "stroke": "#FFFFFF",
+                "opacity": 0.5, "fill": "#FF0000", "stroke": "#FFFFFF",
                 "stroke_width": 0,
             },
         })
