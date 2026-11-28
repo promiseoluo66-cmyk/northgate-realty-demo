@@ -1064,7 +1064,7 @@
             ? ["mp4","mov","m4v","webm","mkv"]
             : asset.media_type === "audio"
               ? ["mp3","wav","m4a","aac","ogg","flac"]
-              : ["jpg","jpeg","png","webp","gif"];
+              : ["jpg","jpeg","png","webp"];
           if (!supported.includes(extension)) throw new Error("Choose a supported " + asset.media_type + " file.");
           if (file.size < 1 || file.size > 50 * 1024 * 1024) throw new Error("The replacement must be 1 byte to 50 MB.");
           const jobId = window.getActiveStudioJobId();
