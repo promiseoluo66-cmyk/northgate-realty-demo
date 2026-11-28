@@ -555,6 +555,7 @@
       setValue("studio-graphic-fill", graphic.fill);
       setValue("studio-graphic-stroke", graphic.stroke);
       setValue("studio-graphic-opacity", Number(graphic.opacity) * 100);
+      setValue("studio-graphic-rotation", Number(graphic.rotation_deg || 0));
       setValue("studio-graphic-stroke-width", graphic.stroke_width);
     }
     setValue("clip-start-seconds", Number(clip.start_us || 0) / 1000000);
@@ -1536,7 +1537,7 @@
     if (x + width > 1 || y + height > 1) throw new Error("Shape must fit inside the video frame.");
     const graphic = {
       type: byId("studio-graphic-type").value, x, y, width, height,
-      rotation_deg: 0, opacity,
+      rotation_deg: number("studio-graphic-rotation"), opacity,
       fill: byId("studio-graphic-fill").value.toUpperCase(),
       stroke: byId("studio-graphic-stroke").value.toUpperCase(),
       stroke_width: strokeWidth
@@ -1569,7 +1570,7 @@
     if (x + width > 1 || y + height > 1) throw new Error("Shape must fit inside the video frame.");
     const graphic = {
       type: byId("studio-graphic-type").value, x, y, width, height,
-      rotation_deg: 0, opacity: number("studio-graphic-opacity") / 100,
+      rotation_deg: number("studio-graphic-rotation"), opacity: number("studio-graphic-opacity") / 100,
       fill: byId("studio-graphic-fill").value.toUpperCase(),
       stroke: byId("studio-graphic-stroke").value.toUpperCase(),
       stroke_width: number("studio-graphic-stroke-width")
