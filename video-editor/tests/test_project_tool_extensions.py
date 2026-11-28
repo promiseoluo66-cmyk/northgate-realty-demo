@@ -144,6 +144,35 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.executor.execute("history.redo",{})
         self.assertTrue(any(item["id"] == clip_id for track in self.executor.get_project()["tracks"] for item in track["clips"]))
 
+
+    def test_native_graphic_properties_update_and_history_are_atomic(self):
+        project = self.executor.get_project()
+        project["tracks"].append({"id":"graphics-track","type":"overlay","name":"Graphics","order":5,"locked":False,"clips":[]})
+        self.executor = ProjectToolExecutor(project)
+        created = self.run_tool("graphics.add_clip", {
+            "track_id":"graphics-track","start_us":0,"duration_us":2_000_000,
+            "graphic":{"type":"rectangle","x":0.1,"y":0.1,"width":0.3,"height":0.3,
+                "rotation_deg":0,"opacity":1,"fill":"#FF0000","stroke":"#FFFFFF","stroke_width":2}
+        })
+        clip_id = created["results"][0]["result"]["clip_id"]
+        updated = self.run_tool("graphics.update_clip", {
+            "clip_id":clip_id,"duration_us":3_000_000,
+            "graphic":{"type":"ellipse","x":0.2,"y":0.2,"width":0.4,"height":0.4,
+                "rotation_deg":15,"opacity":0.5,"fill":"#00FF00","stroke":"#000000","stroke_width":3}
+        })
+        self.assertTrue(updated["changed"])
+        clip = next(item for track in self.executor.get_project()["tracks"] for item in track["clips"] if item["id"] == clip_id)
+        self.assertEqual(clip["graphic"]["type"],"ellipse")
+        self.assertEqual(clip["duration_us"],3_000_000)
+        self.executor.execute("history.undo",{})
+        restored = next(item for track in self.executor.get_project()["tracks"] for item in track["clips"] if item["id"] == clip_id)
+        self.assertEqual(restored["graphic"]["type"],"rectangle")
+        self.assertEqual(restored["duration_us"],2_000_000)
+        self.executor.execute("history.redo",{})
+        redone = next(item for track in self.executor.get_project()["tracks"] for item in track["clips"] if item["id"] == clip_id)
+        self.assertEqual(redone["graphic"]["type"],"ellipse")
+        self.assertEqual(redone["duration_us"],3_000_000)
+
     def test_new_tools_are_exposed_to_the_ai_catalogue(self):
         names = {item["name"] for item in get_tool_catalog()}
         self.assertTrue({
