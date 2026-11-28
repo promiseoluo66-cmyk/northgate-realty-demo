@@ -577,3 +577,25 @@ def test_native_graphics_are_rejected_on_non_overlay_tracks():
     with pytest.raises(ProjectValidationError, match="cannot be placed"):
         validate_project(project)
 
+
+
+def test_image_assets_preserve_user_declared_provenance_and_rights_notes():
+    project = sample_project()
+    project["assets"].append({
+        "id": "asset-sticker", "media_type": "image",
+        "file_name": "sticker.png", "storage_key": "private/sticker.png",
+        "size_bytes": 256, "provenance": "Created by the user",
+        "rights_note": "Original artwork; user confirms usage rights",
+    })
+    validated = validate_project(project)
+    image_asset = next(item for item in validated["assets"] if item["id"] == "asset-sticker")
+    assert image_asset["provenance"] == "Created by the user"
+    assert image_asset["rights_note"] == "Original artwork; user confirms usage rights"
+
+
+def test_provenance_and_rights_notes_are_rejected_on_non_image_assets():
+    project = sample_project()
+    project["assets"][0]["provenance"] = "Not an image"
+    with pytest.raises(ProjectValidationError, match="only valid for image assets"):
+        validate_project(project)
+
