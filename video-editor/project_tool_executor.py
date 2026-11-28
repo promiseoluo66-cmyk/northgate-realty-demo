@@ -1686,7 +1686,7 @@ class ProjectToolExecutor:
             track["clips"].append(clip)
             return {"clip_id": clip["id"], "track_id": track["id"], "template_id": template_id}, True
 
-        if name == "transcript.update_word":
+        if name == "transcript.update_words":
             transcript = next(
                 (item for item in project.get("transcripts", [])
                  if item["id"] == args["transcript_id"]),
@@ -1694,23 +1694,32 @@ class ProjectToolExecutor:
             )
             if transcript is None:
                 raise ProjectToolExecutionError("The selected transcript does not exist.")
-            word_index = int(args["word_index"])
-            if word_index < 0 or word_index >= len(transcript["words"]):
-                raise ProjectToolExecutionError("The selected transcript word does not exist.")
-            replacement = str(args["text"]).strip()
-            if not replacement or len(replacement) > 100:
-                raise ProjectToolExecutionError("A corrected word must contain 1–100 characters.")
-            word = transcript["words"][word_index]
-            previous_text = word["text"]
-            word["text"] = replacement
+            first = int(args["word_start_index"])
+            last = int(args["word_end_index"])
+            words = transcript["words"]
+            if first < 0 or last < first or last >= len(words):
+                raise ProjectToolExecutionError("Select a valid inclusive transcript word range.")
+            replacements = str(args["text"]).split()
+            selected_count = last - first + 1
+            if len(replacements) != selected_count:
+                raise ProjectToolExecutionError("Correction text must contain exactly one word for each selected transcript word.")
+            if any(
+                not replacement or len(replacement) > 100 or not _transcript_terms(replacement)
+                for replacement in replacements
+            ):
+                raise ProjectToolExecutionError("Each corrected word must contain a letter or number and be no longer than 100 characters.")
+            previous_text = [word["text"] for word in words[first:last + 1]]
+            for word, replacement in zip(words[first:last + 1], replacements):
+                word["text"] = replacement
             return {
                 "transcript_id": transcript["id"],
-                "word_index": word_index,
+                "word_start_index": first,
+                "word_end_index": last,
                 "previous_text": previous_text,
-                "text": replacement,
-                "start_us": int(word["start_us"]),
-                "end_us": int(word["end_us"]),
+                "text": replacements,
+                "word_count": selected_count,
                 "timing_preserved": True,
+                "metadata_preserved": True,
             }, True
 
         if name == "transcript.import_words":

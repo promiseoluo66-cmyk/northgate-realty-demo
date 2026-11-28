@@ -462,13 +462,14 @@ TOOL_DEFINITIONS = (
         requires_confirmation=True,
     ),
     ToolDefinition(
-        "transcript.update_word", "transcript",
-        "Correct one word in a source-linked timed transcript without changing its timestamps or speaker metadata.",
+        "transcript.update_words", "transcript",
+        "Correct the text of an inclusive timed word range while preserving each word's timestamps, speaker and confidence metadata.",
         _schema({
             "transcript_id": _field("string", max_length=64),
-            "word_index": _field("integer", minimum=0, maximum=19999),
-            "text": _field("string", max_length=100),
-        }, ("transcript_id", "word_index", "text")),
+            "word_start_index": _field("integer", minimum=0, maximum=19999),
+            "word_end_index": _field("integer", minimum=0, maximum=19999),
+            "text": _field("string", max_length=2000),
+        }, ("transcript_id", "word_start_index", "word_end_index", "text")),
     ),
     ToolDefinition(
         "transcript.import_words", "transcript",
@@ -978,8 +979,12 @@ def validate_tool_call(name: str, arguments: Any) -> dict[str, Any]:
         key in clean for key in ("content", "text_style")
     ):
         raise ToolValidationError("text.update_clip must change content and/or text_style.")
-    if name == "transcript.update_word" and not clean["text"].strip():
-        raise ToolValidationError("A corrected transcript word cannot be empty.")
+    if name == "transcript.update_words":
+        parts = clean["text"].split()
+        if not parts or len(parts) != clean["word_end_index"] - clean["word_start_index"] + 1:
+            raise ToolValidationError("Correction text must contain exactly one word for each selected transcript word.")
+        if any(len(part) > 100 or not re.search(r"[^\\W_]", part, flags=re.UNICODE) for part in parts):
+            raise ToolValidationError("Each corrected word must contain a letter or number and be no longer than 100 characters.")
     return clean
 
 
