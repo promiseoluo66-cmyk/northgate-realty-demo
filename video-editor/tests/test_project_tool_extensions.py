@@ -9,7 +9,7 @@ from project_tool_executor import (
     ProjectToolExecutor,
     ToolConfirmationRequired,
 )
-from tool_registry import ToolValidationError, get_tool_catalog, validate_tool_call
+from tool_registry import ToolValidationError, get_tool_catalog, tool_requires_confirmation, validate_tool_call
 
 
 def make_project():

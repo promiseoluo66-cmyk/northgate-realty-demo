@@ -979,12 +979,6 @@ def validate_tool_call(name: str, arguments: Any) -> dict[str, Any]:
         key in clean for key in ("content", "text_style")
     ):
         raise ToolValidationError("text.update_clip must change content and/or text_style.")
-    if name == "transcript.update_words":
-        parts = clean["text"].split()
-        if not parts or len(parts) != clean["word_end_index"] - clean["word_start_index"] + 1:
-            raise ToolValidationError("Correction text must contain exactly one word for each selected transcript word.")
-        if any(len(part) > 100 or not re.search(r"[^\\W_]", part, flags=re.UNICODE) for part in parts):
-            raise ToolValidationError("Each corrected word must contain a letter or number and be no longer than 100 characters.")
     return clean
 
 

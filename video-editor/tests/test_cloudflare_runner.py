@@ -487,7 +487,7 @@ def test_runner_recognises_only_single_read_only_transcript_review_jobs():
     })
     assert not is_read_only_analysis_plan({
         "mode": "manual",
-        "tool_calls": [{"name": "transcript.update_word", "arguments": {}}],
+        "tool_calls": [{"name": "transcript.update_words", "arguments": {}}],
     })
 
 
