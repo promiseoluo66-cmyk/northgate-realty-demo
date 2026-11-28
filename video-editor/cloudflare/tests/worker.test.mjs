@@ -851,32 +851,63 @@ test("manual Studio queues transcript search and range previews as read-only ana
   }
 });
 
-function pngFixture(width=32,height=24,animated=false,includeEnd=true) {
-  const bytes = new Uint8Array(includeEnd ? 45 : 33);
-  bytes.set([137,80,78,71,13,10,26,10],0);
-  bytes.set([0,0,0,13,73,72,68,82],8);
-  bytes[16]=(width>>>24)&255; bytes[17]=(width>>>16)&255; bytes[18]=(width>>>8)&255; bytes[19]=width&255;
-  bytes[20]=(height>>>24)&255; bytes[21]=(height>>>16)&255; bytes[22]=(height>>>8)&255; bytes[23]=height&255;
-  if(includeEnd) {
-    bytes.set([0,0,0,0],33);
-    bytes.set(animated ? [97,99,84,76] : [73,69,78,68],37);
-  }
+function pngChunk(type, data) {
+  const bytes = new Uint8Array(12 + data.length);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, data.length);
+  bytes.set([...type].map(character => character.charCodeAt(0)), 4);
+  bytes.set(data, 8);
   return bytes;
 }
 
-function jpegFixture(width=32,height=24) {
-  const bytes = new Uint8Array(24);
-  bytes.set([255,216,255,192,0,8,8,(height>>>8)&255,height&255,(width>>>8)&255,width&255],0);
-  return bytes;
+function joinBytes(parts) {
+  const output = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+  for (const part of parts) { output.set(part, offset); offset += part.length; }
+  return output;
 }
 
-function webpFixture(width=32,height=24,animated=false) {
-  const bytes = new Uint8Array(30);
-  bytes.set([82,73,70,70],0); bytes.set([87,69,66,80],8); bytes.set([86,80,56,88],12);
-  bytes[20] = animated ? 2 : 0;
+function pngFixture(width=32,height=24,animated=false,includeEnd=true,includeData=true) {
+  const ihdr = new Uint8Array(13);
+  const view = new DataView(ihdr.buffer);
+  view.setUint32(0, width);
+  view.setUint32(4, height);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const parts = [
+    new Uint8Array([137,80,78,71,13,10,26,10]),
+    pngChunk("IHDR", ihdr)
+  ];
+  if (animated) parts.push(pngChunk("acTL", new Uint8Array(8)));
+  if (includeData) parts.push(pngChunk("IDAT", new Uint8Array([0x78,0x9c,0x03,0x00])));
+  if (includeEnd) parts.push(pngChunk("IEND", new Uint8Array(0)));
+  // CRC validation and decompression are deliberately left to the renderer;
+  // this fixture exercises the Worker-side bounded container preflight.
+  return joinBytes(parts);
+}
+
+function jpegFixture(width=32,height=24,includeScan=true,includeEnd=true) {
+  const parts = [new Uint8Array([255,216])];
+  const sof = new Uint8Array([8,(height>>>8)&255,height&255,(width>>>8)&255,width&255,1,1,17,0]);
+  parts.push(new Uint8Array([255,192,0,11]), sof);
+  if (includeScan) parts.push(new Uint8Array([255,218,0,8,1,1,0,0,63,0,0x11,0x22]));
+  if (includeEnd) parts.push(new Uint8Array([255,217]));
+  return joinBytes(parts);
+}
+
+function webpFixture(width=32,height=24,animated=false,validRiffSize=true) {
+  const extended = new Uint8Array(30);
+  extended.set([82,73,70,70],0); extended.set([87,69,66,80],8); extended.set([86,80,56,88],12);
+  new DataView(extended.buffer).setUint32(16, 10, true);
+  extended[20] = animated ? 2 : 0;
   const w=width-1,h=height-1;
-  bytes[24]=w&255; bytes[25]=(w>>>8)&255; bytes[26]=(w>>>16)&255;
-  bytes[27]=h&255; bytes[28]=(h>>>8)&255; bytes[29]=(h>>>16)&255;
+  extended[24]=w&255; extended[25]=(w>>>8)&255; extended[26]=(w>>>16)&255;
+  extended[27]=h&255; extended[28]=(h>>>8)&255; extended[29]=(h>>>16)&255;
+  const frame = new Uint8Array(14);
+  frame.set([86,80,56,76],0); // VP8L
+  new DataView(frame.buffer).setUint32(4, 5, true);
+  frame[8] = 47; // VP8L signature byte; entropy decoding is performed later by the renderer.
+  const bytes = joinBytes([extended, frame]);
+  new DataView(bytes.buffer).setUint32(4, validRiffSize ? bytes.length - 8 : bytes.length + 10, true);
   return bytes;
 }
 
@@ -900,3 +931,65 @@ test("sticker validator rejects animated formats and unsafe dimensions", () => {
   assert.throws(() => inspectStaticStickerImage(pngFixture(8192,8192), ".png", "image/png"), /40-megapixel/);
 });
 
+
+
+test("sticker validator rejects PNG containers without image data or with trailing bytes", () => {
+  assert.throws(() => inspectStaticStickerImage(pngFixture(32,24,false,true,false), ".png", "image/png"), /IDAT/);
+  const trailing = new Uint8Array([...pngFixture(), 0]);
+  assert.throws(() => inspectStaticStickerImage(trailing, ".png", "image/png"), /final IEND|trailing/);
+});
+
+test("sticker validator rejects incomplete JPEG scans and missing end markers", () => {
+  assert.throws(() => inspectStaticStickerImage(jpegFixture(32,24,false,true), ".jpg", "image/jpeg"), /scan|SOS/);
+  assert.throws(() => inspectStaticStickerImage(jpegFixture(32,24,true,false), ".jpg", "image/jpeg"), /EOI|end marker/);
+});
+
+test("sticker validator rejects WebP RIFF size mismatches and missing frame data", () => {
+  assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,false), ".webp", "image/webp"), /RIFF size/);
+  assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,false,true).slice(0,30), ".webp", "image/webp"), /frame|image data/);
+});
+
+test("manual Studio requires approval for destructive clip and track operations", async () => {
+  const originalFetch = globalThis.fetch;
+  const jobId = "a".repeat(32);
+  const env = {
+    APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner", GITHUB_REPO: "repo", GITHUB_WORKFLOW: "render.yml",
+    GITHUB_REF: "video-editor-lab",
+    DB: {
+      prepare(sql) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+          return { bind: () => ({ first: async () => ({
+            status: "completed", project_json: JSON.stringify({ revision: 3 }),
+            project_revision: 3, pending_plan_json: null
+          }) }) };
+        }
+        return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+      }
+    }
+  };
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  try {
+    for (const name of ["timeline.delete_clip", "timeline.ripple_delete_clip", "timeline.remove_track"]) {
+      const request = (confirmed_tools = []) => worker.fetch(
+        new Request("https://studio.test/api/v1/jobs/" + jobId + "/manual-edit", {
+          method: "POST",
+          headers: { Authorization: "Bearer test-app-token", "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expected_revision: 3,
+            tool_calls: [{ name, arguments: {
+              clip_id: "main-clip", track_id: "main-track"
+            }}],
+            confirmed_tools
+          })
+        }), env
+      );
+      const blocked = await request();
+      assert.equal(blocked.status, 409, name + " must require explicit approval");
+      assert.deepEqual((await blocked.json()).required_confirmations, [name]);
+      assert.equal((await request([name])).status, 202);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
