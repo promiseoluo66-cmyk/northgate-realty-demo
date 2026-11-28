@@ -122,6 +122,14 @@ test("Task 3 linked groups, cross-track ripple, markers and snapping are wired",
   assert.match(studioScript, /snapStart/);
 });
 
+test("Bilingual caption tracks expose explicit language tags and selected import/export destinations", () => {
+  assert.match(html, /id="new-track-language"/);
+  assert.match(studioScript, /arguments_\.language = language/);
+  assert.match(studioScript, /track\.language/);
+  assert.match(studioScript, /language unspecified/);
+  assert.match(studioScript, /track\.language\.toLowerCase\(\)/);
+});
+
 test("Track reorder is wired to a registered editor operation", () => {
   assert.match(html, /id="studio-reorder-track"/);
   assert.match(studioScript, /track\.reorder/);
