@@ -1527,6 +1527,9 @@
       stroke: byId("studio-graphic-stroke").value.toUpperCase(),
       stroke_width: strokeWidth
     };
+    if (graphic.type === "arrow") {
+      graphic.arrow = {x1: x, y1: y, x2: x + width, y2: y + height};
+    }
     const status = byId("studio-graphic-status");
     if (status) { status.textContent = "Adding editable shape…"; status.className = "hint"; }
     await submitOperations([{
