@@ -201,6 +201,17 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
     <p class="hint">Import an existing .SRT or .VTT subtitle file. This uses its existing timestamps; it does not transcribe audio.</p>
     <input id="studio-subtitle-file" type="file" accept=".srt,.vtt,text/plain,text/vtt">
     <label for="studio-subtitle-track" class="hint">Destination text track<select id="studio-subtitle-track"></select></label>
+    <div class="edit-grid" aria-label="Bilingual caption preview">
+      <label for="studio-bilingual-first-track" class="hint">First language track<select id="studio-bilingual-first-track"></select></label>
+      <label for="studio-bilingual-second-track" class="hint">Second language track<select id="studio-bilingual-second-track"></select></label>
+      <label for="studio-bilingual-preview-mode" class="hint">Preview mode<select id="studio-bilingual-preview-mode">
+        <option value="both">Both languages</option>
+        <option value="first">First language only</option>
+        <option value="second">Second language only</option>
+      </select></label>
+    </div>
+    <div class="edit-actions"><button class="btn secondary" id="studio-apply-bilingual-preview" type="button">Apply language preview</button></div>
+    <p class="hint">This controls the enabled state of the two selected language tracks. Caption text and cue timing are not changed; other tracks are left alone.</p>
     <div class="edit-actions"><button class="btn secondary" id="studio-import-subtitles" type="button">Import subtitle cues</button></div>
     <label for="studio-subtitle-format" class="hint">Export format<select id="studio-subtitle-format"><option value="srt">SubRip (.SRT)</option><option value="vtt">WebVTT (.VTT)</option></select></label>
     <div class="edit-actions"><button class="btn secondary" id="studio-export-subtitles" type="button">Export selected text track</button></div>
@@ -419,6 +430,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="new-track-language">Text track language (optional)<input id="new-track-language" maxlength="35" placeholder="en, fr, pt-BR"></label>
       <label for="manage-track">Manage track<select id="manage-track"></select></label>
       <label for="rename-track">Rename track<input id="rename-track" maxlength="80"></label>
+      <label for="rename-track-language">Text track language (optional)<input id="rename-track-language" maxlength="35" placeholder="en, fr, pt-BR"></label>
       <label for="track-order">Track position (top to bottom)<input id="track-order" type="number" min="0" step="1" value="0"></label>
       <label for="track-audio-gain">Track audio gain (dB)<input id="track-audio-gain" type="number" min="-96" max="24" step="0.5" value="0"></label>
       <label for="track-audio-pan">Track audio pan (-1 left, +1 right)<input id="track-audio-pan" type="number" min="-1" max="1" step="0.05" value="0"></label>

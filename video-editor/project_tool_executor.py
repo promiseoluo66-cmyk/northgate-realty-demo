@@ -2258,7 +2258,14 @@ class ProjectToolExecutor:
         if name == "track.rename":
             track = self._find_track(project, args["track_id"])
             track["name"] = args["name"]
-            return {"track_id": track["id"], "name": track["name"]}, True
+            if "language" in args:
+                if track["type"] != "text":
+                    raise ProjectToolExecutionError("Language tags can only be assigned to text tracks.")
+                track["language"] = args["language"]
+            result = {"track_id": track["id"], "name": track["name"]}
+            if "language" in args:
+                result["language"] = track["language"]
+            return result, True
 
         if name == "track.reorder":
             track = self._find_track(project, args["track_id"])

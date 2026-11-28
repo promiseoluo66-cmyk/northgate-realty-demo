@@ -102,6 +102,34 @@
     return window.applyStudioOperations(toolCalls, confirmedTools);
   }
 
+  function refreshBilingualTrackSelectors() {
+    if (!currentProject) return;
+    const languageTrackIds = (currentProject.tracks || [])
+      .filter((track) => track.type === "text" && Boolean(track.language))
+      .slice().sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+    const first = byId("studio-bilingual-first-track");
+    const second = byId("studio-bilingual-second-track");
+    if (!first || !second) return;
+    const previousFirst = first.value;
+    const previousSecond = second.value;
+    const populate = (select) => {
+      select.replaceChildren();
+      languageTrackIds.forEach((track) => {
+        const option = element("option", "", (track.name || "Text track") + " · " + track.language);
+        option.value = track.id;
+        select.append(option);
+      });
+      select.disabled = languageTrackIds.length < 2;
+    };
+    populate(first);
+    populate(second);
+    const valid = (id) => languageTrackIds.some((track) => track.id === id);
+    first.value = valid(previousFirst) ? previousFirst : (languageTrackIds[0]?.id || "");
+    const fallbackSecond = languageTrackIds.find((track) => track.id !== first.value)?.id || "";
+    second.value = valid(previousSecond) && previousSecond !== first.value
+      ? previousSecond : fallbackSecond;
+  }
+
   function fillTrackSelector() {
     const select = byId("manage-track");
     if (!select || !currentProject) return;
@@ -798,6 +826,7 @@
     const seek = byId("timeline-seek");
     if (seek) seek.max = String(Math.max(1000000, endUs));
     fillTrackSelector();
+    refreshBilingualTrackSelectors();
     const subtitleTrack = byId("studio-subtitle-track");
     if (subtitleTrack) {
       const prior = subtitleTrack.value;
@@ -1661,6 +1690,30 @@
     }]);
   });
 
+  click("studio-apply-bilingual-preview", () => {
+    const firstId = byId("studio-bilingual-first-track")?.value || "";
+    const secondId = byId("studio-bilingual-second-track")?.value || "";
+    if (!firstId || !secondId) throw new Error("Create two language-tagged text tracks first.");
+    if (firstId === secondId) throw new Error("Choose two different language tracks.");
+    const mode = byId("studio-bilingual-preview-mode")?.value || "both";
+    if (!["both", "first", "second"].includes(mode)) throw new Error("Choose a supported bilingual preview mode.");
+    const enabledById = {
+      [firstId]: mode === "both" || mode === "first",
+      [secondId]: mode === "both" || mode === "second"
+    };
+    const calls = Object.entries(enabledById).map(([track_id, enabled]) => ({
+      name: "track.set_state", arguments: {track_id, enabled}
+    }));
+    return run(calls).then((result) => {
+      message("studio-subtitle-status",
+        mode === "both" ? "Both selected language tracks are enabled." :
+          mode === "first" ? "Only the first selected language track is enabled." :
+            "Only the second selected language track is enabled.",
+        "success");
+      return result;
+    });
+  });
+
   click("studio-export-subtitles", () => {
     const trackId = byId("studio-subtitle-track")?.value;
     const track = (currentProject?.tracks || []).find((item) => item.id === trackId);
@@ -1944,7 +1997,11 @@
     const track = selectedTrack(); if (!track) throw new Error("Select a track.");
     const name = byId("rename-track").value.trim();
     if (!name) throw new Error("Enter the new track name.");
-    return run([{name:"track.rename",arguments:{track_id:track.id,name}}]);
+    const arguments_ = {track_id:track.id,name};
+    const language = byId("rename-track-language")?.value.trim() || "";
+    if (language && track.type === "text") arguments_.language = language;
+    if (language && track.type !== "text") throw new Error("A language tag can only be assigned to a text track.");
+    return run([{name:"track.rename",arguments:arguments_}]);
   });
   click("studio-reorder-track", () => {
     const track = selectedTrack(); if (!track) throw new Error("Select a track.");
@@ -2005,6 +2062,7 @@
   if (trackSelector) trackSelector.addEventListener("change", () => {
     const track = selectedTrack();
     if (track && byId("rename-track")) byId("rename-track").value = track.name;
+    if (byId("rename-track-language")) byId("rename-track-language").value = track?.type === "text" ? (track.language || "") : "";
     if (track && byId("track-order")) byId("track-order").value = String(track.order);
     if (byId("track-audio-gain")) byId("track-audio-gain").value = String(track?.audio_gain_db ?? 0);
     if (byId("track-audio-pan")) byId("track-audio-pan").value = String(track?.audio_pan ?? 0);

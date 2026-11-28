@@ -613,10 +613,11 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "track.rename", "timeline",
-        "Rename an existing timeline track without changing its clips.",
+        "Rename an existing timeline track and optionally update a text track's language tag without changing its clips.",
         _schema({
             "track_id": _field("string", max_length=64),
             "name": _field("string", max_length=80),
+            "language": _field("string", max_length=35),
         }, ("track_id", "name")),
     ),
     ToolDefinition(
