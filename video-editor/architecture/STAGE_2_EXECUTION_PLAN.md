@@ -26,7 +26,7 @@ A feature is complete only after its data contract, permission and validation ru
 | 2.10 | `ai_stickers` | Research only after model licence, zero-cost quota, privacy and runtime are verified. | **Feasibility evidence complete — gated_optional**; the model licence is conditional and no dependable free GPU runtime is available. |
 | 2.11 | `bilingual_captions` | Two independent editable language-tagged text tracks; independent manual SRT/VTT import/export; both/first/second language visibility controls; matching and offset cue timings; undo/redo and decoded MLT overlap/boundary verification. Automatic translation remains excluded. | **Offline CI accepted** — run #46184078496 (423 Python, 82 Node, 0 failures; D1 migrations and generated bilingual MLT frames passed). |
 | 2.12 | `tts_dubbing` | Evaluate free, locally runnable voice options and exact commercial-use training chains; keep TTS disabled pending human audio-quality acceptance. | **Feasibility assessment complete — gated_optional**; official Piper shortlist and 2026 retraining/version warning documented. No voice selected or bundled. |
-| 2.13 | Supports Tasks 2.2–2.4 | Mobile transcript search, 50-word paging, inclusive range selection/correction, read-only source/timeline previews and explicit approval-gated cuts. Preserve timing/speaker/confidence, project revisions, undo/redo and JSON save/reopen. | **Offline CI accepted** — final regression verification to be recorded in the next run. Hosted Worker/Android acceptance remains separate. |
+| 2.13 | Supports Tasks 2.2–2.4 | Mobile transcript search, 50-word paging, inclusive range selection/correction, read-only source/timeline previews and explicit approval-gated cuts. Preserve timing/speaker/confidence, project revisions, undo/redo and JSON save/reopen. | **Offline CI accepted** — run #46186889077 on commit `a85b5c5f5b4d9fe892de8b32a5d511495d5c6682` (445 Python, 84 Node, 0 failures; all D1 migrations passed). Hosted Worker/Android acceptance remains separate. |
 | 2.14 | All Stage 2 IDs | Test stale revisions, atomic rollback, confirmation gates, source preservation, malformed inputs, limits and undo/redo. | Planned |
 | 2.15 | All Stage 2 IDs | Run Python, Node/Worker, D1 and generated-media suites; verify rendered output and project save/reopen; update catalogue/status totals. | Planned |
 
@@ -171,3 +171,17 @@ Sources:
 - Generated MLT output was decoded and checked before, during and after the graphic clip; the test also verifies position and partial opacity. The full suite passed: **410 Python tests**, **79 Node/Studio/Worker tests**, **0 Node failures**, and all checked-in D1 migrations. No new D1 migration, runtime dependency, paid service or billing was introduced.
 - This is offline CI acceptance only. Hosted Worker/live private-media and Android/browser device acceptance were not performed. No deployment, merge, release or change to `main` was made.
 
+
+
+## Task 2.13 — mobile transcript review (offline CI accepted)
+
+**Implementation and verification commit:** `a85b5c5f5b4d9fe892de8b32a5d511495d5c6682`  
+**GitHub Actions:** [run #46186889077](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46186889077) — success.
+
+- Studio provides a mobile-oriented transcript review panel, exact phrase search, timeline match information and 50-word pages with previous/next navigation.
+- Users can select inclusive word ranges and correct one replacement token per selected word. The new `transcript.update_words` operation preserves per-word start/end timestamps, speaker ID and confidence metadata; uses the current expected project revision; validates the full candidate before commit; and supports undo/redo.
+- Corrected transcript records survive canonical project JSON serialization and reload. The save/reopen regression checks corrected text plus timing, speaker and confidence values.
+- Cut review uses a read-only source/timeline proposal. A separate explicit confirmation is still required before the existing cut operation can mutate the selected clip. Unsupported mappings/clip configurations remain blocked.
+- Search and preview are single-operation read-only analysis jobs; they do not invoke a video render. Correction uses the existing revision-checked manual edit route.
+- Verification: **445 Python tests passed**, **84 Node/Studio/Worker tests passed**, **0 Node failures**, and all checked-in D1 migrations applied successfully to in-memory SQLite. No D1 migration or runtime dependency was added.
+- Task 2.13 is accepted for offline CI scope. Hosted Worker/private-media integration and real Android-device acceptance remain unperformed; no deployment, merge or release occurred.
