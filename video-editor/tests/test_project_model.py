@@ -672,3 +672,11 @@ def test_asset_storage_keys_accept_project_relative_private_keys():
     project["assets"][0]["storage_key"] = "private/projects/project-demo/source.mp4"
     validated = validate_project(project)
     assert validated["assets"][0]["storage_key"] == "private/projects/project-demo/source.mp4"
+
+
+@pytest.mark.parametrize("control_code", [0, 31, 127])
+def test_asset_storage_keys_reject_ascii_control_characters(control_code):
+    project = sample_project()
+    project["assets"][0]["storage_key"] = "private/" + chr(control_code) + "asset.png"
+    with pytest.raises(ProjectValidationError, match="storage_key"):
+        validate_project(project)
