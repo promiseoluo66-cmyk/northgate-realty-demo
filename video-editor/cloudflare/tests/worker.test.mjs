@@ -812,7 +812,7 @@ function pngFixture(width=32,height=24,animated=false,includeEnd=true) {
 
 function jpegFixture(width=32,height=24) {
   const bytes = new Uint8Array(24);
-  bytes.set([255,216,255,192,0,8,8,0,(height>>>8)&255,height&255,(width>>>8)&255,width&255],0);
+  bytes.set([255,216,255,192,0,8,8,(height>>>8)&255,height&255,(width>>>8)&255,width&255],0);
   return bytes;
 }
 
@@ -842,7 +842,7 @@ test("sticker validator rejects mismatched MIME, extension and file signatures",
 test("sticker validator rejects animated formats and unsafe dimensions", () => {
   assert.throws(() => inspectStaticStickerImage(pngFixture(32,24,true), ".png", "image/png"), /Animated PNG/);
   assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,true), ".webp", "image/webp"), /Animated WebP/);
-  assert.throws(() => inspectStaticStickerImage(pngFixture(8193,24), ".png", "image/png"), /dimensions/);
+  assert.throws(() => inspectStaticStickerImage(pngFixture(8193,24), ".png", "image/png"), /8192-pixel side/);
   assert.throws(() => inspectStaticStickerImage(pngFixture(8192,8192), ".png", "image/png"), /40-megapixel/);
 });
 
