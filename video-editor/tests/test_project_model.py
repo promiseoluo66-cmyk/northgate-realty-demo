@@ -651,3 +651,24 @@ def test_native_graphic_clip_survives_project_json_save_and_reopen():
     assert clip["graphic"]["arrow"]["x2"] == 0.6
     assert clip["graphic"]["rotation_deg"] == 25
 
+
+
+@pytest.mark.parametrize("storage_key", [
+    "/etc/passwd",
+    r"C:\\Windows\\system32\\asset.png",
+    r"private\\..\\outside.png",
+    "private/\\x00asset.png",
+    "private/\\x1fasset.png",
+])
+def test_asset_storage_keys_reject_absolute_windows_and_control_character_paths(storage_key):
+    project = sample_project()
+    project["assets"][0]["storage_key"] = storage_key
+    with pytest.raises(ProjectValidationError, match="storage_key"):
+        validate_project(project)
+
+
+def test_asset_storage_keys_accept_project_relative_private_keys():
+    project = sample_project()
+    project["assets"][0]["storage_key"] = "private/projects/project-demo/source.mp4"
+    validated = validate_project(project)
+    assert validated["assets"][0]["storage_key"] == "private/projects/project-demo/source.mp4"
