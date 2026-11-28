@@ -364,3 +364,11 @@ test("Editable native graphics are available in the mobile Studio", () => {
   assert.match(studioScript, /graphics\.add_clip/);
   assert.match(studioScript, /graphic\.arrow =/);
 });
+
+test("Sticker imports collect declared source and rights notes", () => {
+  assert.match(html, /id="studio-media-provenance"/);
+  assert.match(html, /id="studio-media-rights"/);
+  assert.match(html, /user-declared records, not legal verification/);
+  assert.doesNotMatch(html, /image\/gif/);
+  assert.doesNotMatch(html, /IMAGE_EXTENSIONS[^;]*\.gif/);
+});
