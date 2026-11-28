@@ -1194,11 +1194,35 @@
     }
   }
 
+  function refreshGraphicTracks() {
+    const select = byId("studio-graphic-track");
+    const button = byId("studio-insert-graphic");
+    if (!select || !currentProject) { if (button) button.disabled = true; return; }
+    const previous = select.value;
+    select.replaceChildren();
+    const placeholder = element("option", "", "Choose an unlocked overlay track");
+    placeholder.value = "";
+    select.append(placeholder);
+    (currentProject.tracks || [])
+      .filter((track) => track.type === "overlay" && track.locked !== true)
+      .slice().sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+      .forEach((track) => {
+        const option = element("option", "", track.name || "Overlay track");
+        option.value = track.id;
+        select.append(option);
+      });
+    if ((currentProject.tracks || []).some((track) => track.id === previous && track.type === "overlay" && track.locked !== true)) select.value = previous;
+    if (button) button.disabled = !select.value;
+    const status = byId("studio-graphic-status");
+    if (status && select.options.length === 1) status.textContent = "Add an unlocked overlay track before inserting a shape.";
+  }
+
   function renderProject(project, revision) {
     if (!project || typeof project !== "object" || !Array.isArray(project.tracks)) return;
     currentProject = project;
     currentRevision = revision || project.revision || 1;
     refreshTitleTemplateTracks();
+    refreshGraphicTracks();
     const liveIds = new Set(flattenClips(project).map(({clip}) => clip.id));
     selectedClipIds = new Set([...selectedClipIds].filter((id) => liveIds.has(id)));
     if (!liveIds.has(selectedClipId)) selectedClipId = "";
@@ -1480,6 +1504,39 @@
       status.textContent = "Title insertion queued. Once the project refreshes, select the new text clip to edit its wording, styling and animation.";
       status.className = "status success";
     }
+  });
+
+  click("studio-insert-graphic", async () => {
+    const trackId = byId("studio-graphic-track")?.value;
+    const track = (currentProject?.tracks || []).find((item) => item.id === trackId);
+    if (!track || track.type !== "overlay" || track.locked === true) throw new Error("Choose an unlocked overlay track first.");
+    const number = (id) => Number(byId(id)?.value);
+    const durationSeconds = number("studio-graphic-duration");
+    const x = number("studio-graphic-x") / 100;
+    const y = number("studio-graphic-y") / 100;
+    const width = number("studio-graphic-width") / 100;
+    const height = number("studio-graphic-height") / 100;
+    const opacity = number("studio-graphic-opacity") / 100;
+    const strokeWidth = number("studio-graphic-stroke-width");
+    if (!Number.isFinite(durationSeconds) || durationSeconds < 0.1 || durationSeconds > 600) throw new Error("Shape duration must be between 0.1 and 600 seconds.");
+    if (x + width > 1 || y + height > 1) throw new Error("Shape must fit inside the video frame.");
+    const graphic = {
+      type: byId("studio-graphic-type").value, x, y, width, height,
+      rotation_deg: 0, opacity,
+      fill: byId("studio-graphic-fill").value.toUpperCase(),
+      stroke: byId("studio-graphic-stroke").value.toUpperCase(),
+      stroke_width: strokeWidth
+    };
+    const status = byId("studio-graphic-status");
+    if (status) { status.textContent = "Adding editable shape…"; status.className = "hint"; }
+    await submitOperations([{
+      name: "graphics.add_clip",
+      arguments: {
+        track_id: trackId, start_us: Math.max(0, Math.round(playheadUs)),
+        duration_us: Math.round(durationSeconds * 1000000), graphic
+      }
+    }]);
+    if (status) { status.textContent = "Shape added to the overlay timeline."; status.className = "status success"; }
   });
 
   click("studio-review-silence", async () => {
