@@ -65,7 +65,7 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.10 — AI sticker feasibility | Feasibility evidence complete; `gated_optional` | Conditional model licence and no dependable free GPU runtime |
 | 2.11 — Bilingual manual caption tracks | Offline CI accepted | Run #46184078496: 423 Python, 82 Node, D1 migrations and decoded overlapping bilingual MLT frames passed; automatic translation remains excluded |
 | 2.12 — TTS and dubbing | Feasibility assessment complete; `gated_optional` | Piper public-domain/CC0 candidate shortlist documented; exact model-card rights and quality audition still required. TTS stays disabled. |
-| 2.13 — Mobile transcript/caption review interface | Offline CI accepted | Run #46186889077 passed (445 Python, 84 Node, 0 Node failures, all D1 migrations). JSON save/reopen, timestamp and speaker/confidence preservation are tested. Hosted/Android acceptance remains outstanding. |
+| 2.13 — Mobile transcript/caption review interface | Offline CI accepted | Final regression run #46187014520, attempt 3, passed: 446 Python, 84 Node, 0 failures; all D1 migrations passed. JSON save/reopen and the TTS-disabled guard are tested. Hosted/Android acceptance remains outstanding. |
 | 2.14 — Cross-feature reliability and security audit | Planned | Not recorded as complete |
 | 2.15 — Final Stage 2 verification and closeout | Planned | Must be completed before Stage 3 |
 
@@ -73,7 +73,7 @@ The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the
 
 ## 5. Current objective and stopping point
 
-Tasks 2.8, 2.9 and 2.11 are accepted for the offline CI scope. Do not automatically start another Stage 2 task; continue only when the user directs. Stage 3 remains not started.
+Tasks 2.8, 2.9, 2.11 and 2.13 are accepted for the offline CI scope. Task 2.12 feasibility research is complete, but TTS remains disabled and gated_optional. The next Stage 2 work is Task 2.14 reliability/security audit and Task 2.15 final verification; neither has been started. Task 2.10 remains deferred. Do not begin further Stage 2 tasks or Stage 3 without the user's direction.
 
 Do not begin Stage 3 until Stage 2 closeout is supported by evidence and the user explicitly authorises Stage 3.
 
@@ -416,5 +416,5 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - Task 2.13 adds a mobile transcript review panel with exact phrase search, paged display of 50 words, inclusive range selection, multiword correction, and source/timeline cut preview followed by explicit human confirmation.
 - The new `transcript.update_words` operation corrects exactly one word per selected index. It preserves timestamps, speaker and confidence metadata, checks the expected project revision, rejects malformed or stale requests atomically, and supports undo/redo. Search and cut preview use the existing read-only analysis route; the cut operation itself remains confirmation-gated.
 - Correction data is covered by a canonical project JSON save/reopen round-trip test.
-- Final offline CI: [run #46186889077](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46186889077) — **445 Python tests passed, 84 Node/Studio/Worker tests passed, 0 Node failures**, and all checked-in D1 migrations passed in-memory SQLite validation. The save/reopen regression preserves corrected text, original timing, speaker IDs and confidence values. Hosted Worker and actual Android-device acceptance remain outstanding; no deployment, merge or release occurred.
+- Final offline CI: [run #46187014520](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46187014520), attempt 3, on test commit `ad321751b29917f9df140449163d9ef4245d86e8` — **446 Python tests passed, 84 Node/Studio/Worker tests passed, 0 failures**, and all checked-in D1 migrations passed in-memory SQLite validation. The save/reopen regression preserves corrected text, original timing, speaker IDs and confidence values; the TTS-disabled feasibility guard also passed. Hosted Worker and actual Android-device acceptance remain outstanding; no deployment, merge or release occurred.
 - `main`, Task 2.10, and the separately governed Task 2.4 were not modified. Tasks 2.14 and 2.15 remain planned and were not started.

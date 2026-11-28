@@ -924,7 +924,8 @@
     "voice_quality_benchmark": "not_performed",
     "enabled": false,
     "runtime_dependencies_added": 0,
-    "paid_services_added": 0
+    "paid_services_added": 0,
+    "gating_regression_test": "passed"
   },
   "stage2_task_2_9": {
     "status": "offline_ci_passed",
@@ -944,10 +945,10 @@
   },
   "stage2_task_2_13": {
     "status": "offline_ci_passed",
-    "workflow_run_id": 46186889077,
-    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46186889077",
-    "commit": "a85b5c5f5b4d9fe892de8b32a5d511495d5c6682",
-    "python_tests_passed": 445,
+    "workflow_run_id": 46187014520,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46187014520",
+    "commit": "ad321751b29917f9df140449163d9ef4245d86e8",
+    "python_tests_passed": 446,
     "node_tests_passed": 84,
     "node_tests_failed": 0,
     "d1_migrations": "passed",
@@ -961,6 +962,8 @@
     "hosted_worker_and_android_acceptance": "not_performed",
     "new_registered_operations": 1,
     "new_d1_migrations": 0,
-    "new_runtime_dependencies": 0
+    "new_runtime_dependencies": 0,
+    "workflow_attempt": 3,
+    "tts_optional_gate_regression": "passed"
   }
 }
