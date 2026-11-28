@@ -344,7 +344,7 @@ TOOL_DEFINITIONS = (
             "track_id": _field("string", max_length=64),
             "start_us": _field("integer", minimum=0),
             "duration_us": _field("integer", minimum=1),
-            "graphic": _field("object", nested=_GRAPHIC_SCHEMA),),
+            "graphic": _field("object", nested=_GRAPHIC_SCHEMA),
         }, ("track_id", "start_us", "duration_us", "graphic")),
     ),
     ToolDefinition(
