@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker from "../src/index.js";
+import worker, { inspectStaticStickerImage } from "../src/index.js";
 
 
 test("health endpoint is public", async () => {
@@ -796,3 +796,53 @@ test("job status returns the saved analysis result to Studio", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).analysis_result, analysis);
 });
+
+function pngFixture(width=32,height=24,animated=false,includeEnd=true) {
+  const bytes = new Uint8Array(includeEnd ? 45 : 33);
+  bytes.set([137,80,78,71,13,10,26,10],0);
+  bytes.set([0,0,0,13,73,72,68,82],8);
+  bytes[16]=(width>>>24)&255; bytes[17]=(width>>>16)&255; bytes[18]=(width>>>8)&255; bytes[19]=width&255;
+  bytes[20]=(height>>>24)&255; bytes[21]=(height>>>16)&255; bytes[22]=(height>>>8)&255; bytes[23]=height&255;
+  if(includeEnd) {
+    bytes.set([0,0,0,0],33);
+    bytes.set(animated ? [97,99,84,76] : [73,69,78,68],37);
+  }
+  return bytes;
+}
+
+function jpegFixture(width=32,height=24) {
+  const bytes = new Uint8Array(24);
+  bytes.set([255,216,255,192,0,8,8,0,(height>>>8)&255,height&255,(width>>>8)&255,width&255],0);
+  return bytes;
+}
+
+function webpFixture(width=32,height=24,animated=false) {
+  const bytes = new Uint8Array(30);
+  bytes.set([82,73,70,70],0); bytes.set([87,69,66,80],8); bytes.set([86,80,56,88],12);
+  bytes[20] = animated ? 2 : 0;
+  const w=width-1,h=height-1;
+  bytes[24]=w&255; bytes[25]=(w>>>8)&255; bytes[26]=(w>>>16)&255;
+  bytes[27]=h&255; bytes[28]=(h>>>8)&255; bytes[29]=(h>>>16)&255;
+  return bytes;
+}
+
+test("static PNG, JPEG and WebP sticker signatures and dimensions are accepted", () => {
+  assert.deepEqual(inspectStaticStickerImage(pngFixture(), ".png", "image/png"), {width:32,height:24,format:"png"});
+  assert.deepEqual(inspectStaticStickerImage(jpegFixture(), ".jpg", "image/jpeg"), {width:32,height:24,format:"jpeg"});
+  assert.deepEqual(inspectStaticStickerImage(webpFixture(), ".webp", "image/webp"), {width:32,height:24,format:"webp"});
+});
+
+test("sticker validator rejects mismatched MIME, extension and file signatures", () => {
+  assert.throws(() => inspectStaticStickerImage(pngFixture(), ".png", "image/jpeg"), /signature, extension and MIME/);
+  assert.throws(() => inspectStaticStickerImage(jpegFixture(), ".png", "image/png"), /signature, extension and MIME/);
+  assert.throws(() => inspectStaticStickerImage(new Uint8Array(32), ".png", "image/png"), /Only static PNG/);
+  assert.throws(() => inspectStaticStickerImage(pngFixture(32,24,false,false), ".png", "image/png"), /IEND/);
+});
+
+test("sticker validator rejects animated formats and unsafe dimensions", () => {
+  assert.throws(() => inspectStaticStickerImage(pngFixture(32,24,true), ".png", "image/png"), /Animated PNG/);
+  assert.throws(() => inspectStaticStickerImage(webpFixture(32,24,true), ".webp", "image/webp"), /Animated WebP/);
+  assert.throws(() => inspectStaticStickerImage(pngFixture(8193,24), ".png", "image/png"), /dimensions/);
+  assert.throws(() => inspectStaticStickerImage(pngFixture(8192,8192), ".png", "image/png"), /40-megapixel/);
+});
+
