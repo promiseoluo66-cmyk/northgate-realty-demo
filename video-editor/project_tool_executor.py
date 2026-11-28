@@ -1597,6 +1597,29 @@ class ProjectToolExecutor:
             track["clips"].append(clip)
             return {"clip_id": clip["id"], "track_id": track["id"]}, True
 
+        if name == "graphics.add_clip":
+            track = self._find_track(project, args["track_id"])
+            if track.get("locked", False) or track["type"] != "overlay":
+                raise ProjectToolExecutionError(
+                    "Native graphics must be placed on an unlocked overlay track."
+                )
+            from graphics import GraphicValidationError, validate_graphic
+            try:
+                graphic = validate_graphic(args["graphic"])
+            except GraphicValidationError as exc:
+                raise ProjectToolExecutionError(str(exc)) from exc
+            clip = {
+                "id": _new_id("graphic"),
+                "kind": "graphic",
+                "start_us": int(args["start_us"]),
+                "duration_us": int(args["duration_us"]),
+                "graphic": graphic,
+                "effects": [],
+                "keyframes": [],
+            }
+            track["clips"].append(clip)
+            return {"clip_id": clip["id"], "track_id": track["id"], "graphic": deepcopy(graphic)}, True
+
         if name == "timeline.add_text_clip":
             track = self._find_track(project, args["track_id"])
             if track.get("locked", False) or track["type"] != "text":
