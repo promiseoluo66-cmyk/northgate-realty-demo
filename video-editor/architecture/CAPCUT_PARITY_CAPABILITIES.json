@@ -842,6 +842,30 @@
       "new_registered_operations": 1,
       "new_d1_migrations": 0,
       "hosted_worker_and_android_acceptance": "not_performed"
+    },
+    "stage2_task_2_9_added_operations": [
+      "graphics.add_clip",
+      "graphics.update_clip"
+    ],
+    "stage2_task_2_9": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 46162416518,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46162416518",
+      "commit": "a5e38503344014f439407eb9e769353b31e43e27",
+      "python_tests_passed": 410,
+      "node_tests_passed": 79,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "native_graphic_decoded_frame_render": "passed",
+      "graphic_opacity_position_and_clip_boundary_checks": "passed",
+      "graphic_project_save_reopen_undo_redo": "passed",
+      "static_sticker_signature_mime_extension_dimension_and_animation_validation": "passed",
+      "mobile_graphic_controls": "passed",
+      "provenance_and_rights_metadata_validation": "passed",
+      "new_registered_operations": 2,
+      "new_d1_migrations": 0,
+      "new_runtime_dependencies": 0,
+      "hosted_worker_and_android_acceptance": "not_performed"
     }
   },
   "stage2_task_2_4": {
@@ -885,5 +909,21 @@
     "engine_license": "GPL-3.0-or-later",
     "voice_license": "Per-model and full training-chain review required",
     "reason": "No exact voice model, commercial rights review and rendered speech-quality acceptance completed."
+  },
+  "stage2_task_2_9": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46162416518,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46162416518",
+    "commit": "a5e38503344014f439407eb9e769353b31e43e27",
+    "python_tests_passed": 410,
+    "node_tests_passed": 79,
+    "node_tests_failed": 0,
+    "d1_migrations": "passed",
+    "native_graphic_decoded_frame_render": "passed",
+    "sticker_security_validation": "passed",
+    "hosted_worker_and_android_acceptance": "not_performed",
+    "new_registered_operations": 2,
+    "new_d1_migrations": 0,
+    "new_runtime_dependencies": 0
   }
 }
