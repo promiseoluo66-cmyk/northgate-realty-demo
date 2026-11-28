@@ -111,7 +111,7 @@
       .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
       .forEach((track) => {
         const option = element("option", "",
-          track.name + " · " + track.type +
+          track.name + " · " + track.type + (track.language ? " · " + track.language : "") +
           (track.solo ? " · SOLO" : "") +
           (track.visible === false ? " · HIDDEN" : "") +
           (track.muted ? " · MUTED" : "") +
