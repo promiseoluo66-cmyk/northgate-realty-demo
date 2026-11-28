@@ -639,7 +639,7 @@ async function loadProject(showRaw=false){
 }
 const VIDEO_EXTENSIONS=new Set(["mp4","mov","m4v","webm","mkv"]);
 const AUDIO_EXTENSIONS=new Set(["mp3","wav","m4a","aac","ogg","flac"]);
-const IMAGE_EXTENSIONS=new Set(["jpg","jpeg","png","webp","gif"]);
+const IMAGE_EXTENSIONS=new Set(["jpg","jpeg","png","webp"]);
 async function readBrowserMediaDuration(file,mediaType){
   if(mediaType==="image")return null;
   const url=URL.createObjectURL(file);
