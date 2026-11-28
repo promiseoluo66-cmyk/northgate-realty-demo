@@ -925,7 +925,53 @@
     "enabled": false,
     "runtime_dependencies_added": 0,
     "paid_services_added": 0,
-    "gating_regression_test": "passed"
+    "gating_regression_test": "passed",
+    "candidate_engines": [
+      {
+        "name": "Piper",
+        "engine_license": "GPL-3.0-or-later",
+        "voice_license_check": "exact model card and full training chain"
+      },
+      {
+        "name": "Kokoro-82M",
+        "weights_license": "Apache-2.0",
+        "parameters": 82000000,
+        "official_v1_languages": 8,
+        "official_v1_voices": 54,
+        "training_data_attribution": [
+          "Koniwa CC BY 3.0",
+          "SIWIS CC BY 4.0"
+        ]
+      },
+      {
+        "name": "MeloTTS",
+        "library_license": "MIT",
+        "supported_languages": [
+          "English accents",
+          "Spanish",
+          "French",
+          "Chinese",
+          "Japanese",
+          "Korean"
+        ],
+        "cpu_claim": "maintainer says CPU real-time; not independently benchmarked",
+        "third_party_model_and_training_rights": "not cleared; review required"
+      },
+      {
+        "name": "OpenVoice V2",
+        "license": "MIT",
+        "supported_languages": [
+          "English",
+          "Spanish",
+          "French",
+          "Chinese",
+          "Japanese",
+          "Korean"
+        ],
+        "special_risk": "reference-speaker voice cloning requires explicit consent; not in current scope"
+      }
+    ],
+    "screening_recommendation": "Piper and Kokoro for first controlled voice audition; MeloTTS pending upstream/data rights review; OpenVoice only for separately approved consent-based voice transfer."
   },
   "stage2_task_2_9": {
     "status": "offline_ci_passed",

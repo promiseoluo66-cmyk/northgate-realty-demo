@@ -64,7 +64,7 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.9 — Editable stickers and graphics | Offline CI accepted | Run #46162416518: 410 Python, 79 Node, 0 failures, D1 migrations and decoded MLT graphic frames passed. Hosted Worker/Android acceptance remains separate. |
 | 2.10 — AI sticker feasibility | Feasibility evidence complete; `gated_optional` | Conditional model licence and no dependable free GPU runtime |
 | 2.11 — Bilingual manual caption tracks | Offline CI accepted | Run #46184078496: 423 Python, 82 Node, D1 migrations and decoded overlapping bilingual MLT frames passed; automatic translation remains excluded |
-| 2.12 — TTS and dubbing | Feasibility assessment complete; `gated_optional` | Piper public-domain/CC0 candidate shortlist documented; exact model-card rights and quality audition still required. TTS stays disabled. |
+| 2.12 — TTS and dubbing | Feasibility assessment complete; `gated_optional` | Piper, Kokoro-82M and MeloTTS screened; OpenVoice V2 flagged as consent-sensitive. Exact voice/model-data rights and audio audition still required. TTS stays disabled. |
 | 2.13 — Mobile transcript/caption review interface | Offline CI accepted | Final regression run #46187014520, attempt 3, passed: 446 Python, 84 Node, 0 failures; all D1 migrations passed. JSON save/reopen and the TTS-disabled guard are tested. Hosted/Android acceptance remains outstanding. |
 | 2.14 — Cross-feature reliability and security audit | Planned | Not recorded as complete |
 | 2.15 — Final Stage 2 verification and closeout | Planned | Must be completed before Stage 3 |
@@ -412,7 +412,7 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 
 ## 15. Tasks 2.12 and 2.13 — feasibility and mobile transcript review (2026-11-28)
 
-- Task 2.12 feasibility is complete, but TTS/dubbing remains `gated_optional`. The evidence file now records Piper's GPL engine licence, voice-specific model-card/training-chain conditions, late-2026 same-name retraining caveat, a candidate shortlist (Public Domain/CC0 plus clearly attributed CC BY options), free compute limits and the required rights/quality/privacy gates. No voice model, TTS runtime, paid API, billing or synthesis feature was enabled.
+- Task 2.12 feasibility is complete, but TTS/dubbing remains `gated_optional`. The evidence file now compares Piper, Kokoro-82M, MeloTTS and OpenVoice V2; records Piper voice-specific model-card/training-chain conditions and its 2026 same-name retraining caveat; identifies Kokoro's CC BY training-data attribution; and flags MeloTTS's upstream model/data review and OpenVoice's speaker-consent requirement. Free compute limits and the required rights/quality/privacy gates remain documented. No voice model, TTS runtime, paid API, billing or synthesis feature was enabled.
 - Task 2.13 adds a mobile transcript review panel with exact phrase search, paged display of 50 words, inclusive range selection, multiword correction, and source/timeline cut preview followed by explicit human confirmation.
 - The new `transcript.update_words` operation corrects exactly one word per selected index. It preserves timestamps, speaker and confidence metadata, checks the expected project revision, rejects malformed or stale requests atomically, and supports undo/redo. Search and cut preview use the existing read-only analysis route; the cut operation itself remains confirmation-gated.
 - Correction data is covered by a canonical project JSON save/reopen round-trip test.

@@ -32,6 +32,20 @@ CC BY candidates need attribution; CC BY-SA may add share-alike questions; Apach
 
 Reject voices that are Lessac- or ryan-derived, non-commercial, undocumented, have unclear recording ownership, or have an undocumented base chain. A listed commercial-use training chain is a screening result, not legal advice or a blanket rights grant.
 
+## Other local TTS routes screened
+
+Piper is not the only local option. The following alternatives were screened to make the feasibility decision comparative rather than engine-specific:
+
+| Route | Officially stated licence/capability | Unresolved rights or runtime checks |
+|---|---|---|
+| **Kokoro-82M** | Apache-2.0 model weights; 82 million parameters. The official v1.0 card describes eight languages and 54 voices. | The v1.0 training card explicitly lists Koniwa audio (CC BY 3.0) and SIWIS audio (CC BY 4.0). Attribution must be preserved. Check the exact model revision, language/voice files, package dependencies and model card before use. No local benchmark or human audition has been performed. |
+| **MeloTTS** | Official MyShell repository is MIT-licensed and documents multilingual English variants, Spanish, French, Chinese, Japanese and Korean. Its install guide says CPU is sufficient for real-time inference. | This is the library maintainer's CPU claim, not a benchmark here. The repository acknowledges TTS/VITS/VITS2/Bert-VITS2-derived components; each bundled checkpoint, dependency and training-data licence/consent chain needs separate review. The MIT library licence alone does not clear all model/data rights. |
+| **OpenVoice V2** | Official repository says V1/V2 are MIT-licensed and lists native English, Spanish, French, Chinese, Japanese and Korean. | Its distinctive workflow includes reference-based voice cloning/tone-colour transfer. This is not a default TTS candidate: only a separately approved, consent-based use of a speaker's reference recording could be considered. No cloning is in scope here. |
+
+**Screening recommendation:** keep Piper and Kokoro-82M as the first candidates for a controlled sample comparison; keep MeloTTS as a multilingual CPU candidate pending upstream-component and training-data review. OpenVoice V2 is a separate consent-sensitive voice-transfer option, not the default dubbing engine. These are research candidates only: no model or voice has been selected, downloaded, benchmarked or enabled.
+
+
+
 ## $0 compute and hosting assessment
 
 - Cloudflare Workers Free currently allows 10 ms CPU per request and 128 MB memory. It is not a suitable place to run neural speech synthesis.
@@ -58,5 +72,9 @@ Task 2.12 is **complete as a feasibility assessment only**. `tts_dubbing` remain
 - [Piper commercial-use list — voice candidates, model-card version check and full-chain requirements](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md)
 - [Piper voice licensing — GPL engine, model cards, base-chain and redistribution obligations](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md)
 - [Piper repository](https://github.com/OHF-Voice/piper1-gpl)
+- [Kokoro-82M official model card](https://huggingface.co/hexgrad/Kokoro-82M)
+- [MeloTTS official repository](https://github.com/myshell-ai/MeloTTS)
+- [MeloTTS official CPU install guide](https://github.com/myshell-ai/MeloTTS/blob/main/docs/install.md)
+- [OpenVoice V2 official repository and MIT licence](https://github.com/OpenVoice-AI/OpenVoice)
 - [Cloudflare Workers limits — Free CPU and memory](https://developers.cloudflare.com/workers/platform/limits/)
 - [GitHub-hosted runners — public repository free runner limits](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
