@@ -3,9 +3,6 @@
 These tests are intentionally added before the implementation. The public
 validator contract is validate_graphic(value) -> normalized dict.
 """
-import copy
-import math
-
 import pytest
 
 from graphics import (
