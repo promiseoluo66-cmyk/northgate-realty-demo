@@ -271,8 +271,20 @@ def validate_project(document: Any) -> dict[str, Any]:
             raise ProjectValidationError(f"{path}.media_type is unsupported.")
         _string(asset.get("file_name"), f"{path}.file_name", max_length=255)
         storage_key = _string(asset.get("storage_key"), f"{path}.storage_key", max_length=512)
-        if "://" in storage_key or storage_key.startswith("//") or ".." in storage_key.split("/"):
-            raise ProjectValidationError(f"{path}.storage_key must be a safe internal key, not a URL or traversal path.")
+        storage_segments = storage_key.split("/")
+        has_control_character = any(ord(character) < 32 or ord(character) == 127 for character in storage_key)
+        if (
+            "://" in storage_key
+            or storage_key.startswith("/")
+            or re.match(r"^[A-Za-z]:", storage_key)
+            or "\\" in storage_key
+            or has_control_character
+            or any(segment in {"", ".", ".."} for segment in storage_segments)
+        ):
+            raise ProjectValidationError(
+                f"{path}.storage_key must be a safe project-relative key without traversal, "
+                "absolute-path separators or control characters."
+            )
         _integer(asset.get("size_bytes"), f"{path}.size_bytes", minimum=1)
         if "provenance" in asset:
             if media_type != "image":
