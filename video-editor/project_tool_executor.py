@@ -1377,8 +1377,12 @@ class ProjectToolExecutor:
                 "visible": True,
                 "clips": [],
             }
+            if "language" in args:
+                if args["track_type"] != "text":
+                    raise ProjectToolExecutionError("Language tags can only be assigned to text tracks.")
+                track["language"] = args["language"]
             project["tracks"].append(track)
-            return {"track_id": track["id"], "order": order}, True
+            return {"track_id": track["id"], "order": order, "language": track.get("language")}, True
 
         if name == "timeline.remove_track":
             track = self._find_track(project, args["track_id"])
