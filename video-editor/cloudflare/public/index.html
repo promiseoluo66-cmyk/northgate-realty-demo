@@ -189,7 +189,10 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   <div class="edit-panel">
     <h3>Import media into this project</h3>
     <p class="hint">Choose multiple video, audio or image files. Each file is limited to 50 MB and the project media library to 200 MB total. Imports are stored privately with this project.</p>
-    <input id="studio-media-files" type="file" multiple accept="video/mp4,video/quicktime,video/webm,video/x-matroska,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg,audio/flac,image/jpeg,image/png,image/webp,image/gif">
+    <input id="studio-media-files" type="file" multiple accept="video/mp4,video/quicktime,video/webm,video/x-matroska,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg,audio/flac,image/jpeg,image/png,image/webp">
+    <label for="studio-media-provenance">Image source / provenance (optional)<input id="studio-media-provenance" maxlength="200" placeholder="Where the image came from"></label>
+    <label for="studio-media-rights">Usage rights / permission note (optional)<input id="studio-media-rights" maxlength="500" placeholder="Your declared licence or permission"></label>
+    <p class="hint">These notes are user-declared records, not legal verification. They are saved with imported image assets.</p>
     <div class="edit-actions"><button class="btn secondary" id="studio-import-media" type="button">Import selected media</button></div>
     <p id="studio-import-status" class="hint" aria-live="polite">No files selected.</p>
   </div>
