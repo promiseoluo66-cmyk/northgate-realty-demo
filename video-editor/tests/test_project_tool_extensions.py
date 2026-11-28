@@ -173,6 +173,29 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.assertEqual(redone["graphic"]["type"],"ellipse")
         self.assertEqual(redone["duration_us"],3_000_000)
 
+
+    def test_graphic_update_rejects_locked_overlay_track_without_mutation(self):
+        project = self.executor.get_project()
+        project["tracks"].append({
+            "id":"locked-graphics","type":"overlay","name":"Locked graphics",
+            "order":5,"locked":True,"clips":[{
+                "id":"locked-shape","kind":"graphic","start_us":0,"duration_us":1_000_000,
+                "graphic":{"type":"rectangle","x":0.1,"y":0.1,"width":0.2,"height":0.2,
+                    "rotation_deg":0,"opacity":1,"fill":"#FF0000","stroke":"#FFFFFF","stroke_width":1},
+                "effects":[],"keyframes":[]
+            }]
+        })
+        self.executor = ProjectToolExecutor(project)
+        before = self.executor.get_project()
+        with self.assertRaises(ProjectToolExecutionError):
+            self.executor.execute("graphics.update_clip", {
+                "clip_id":"locked-shape","graphic":{
+                    "type":"ellipse","x":0.1,"y":0.1,"width":0.2,"height":0.2,
+                    "rotation_deg":0,"opacity":1,"fill":"#00FF00","stroke":"#FFFFFF","stroke_width":1
+                }
+            })
+        self.assertEqual(self.executor.get_project(), before)
+
     def test_new_tools_are_exposed_to_the_ai_catalogue(self):
         names = {item["name"] for item in get_tool_catalog()}
         self.assertTrue({
@@ -183,6 +206,8 @@ class EditorToolExpansionTests(unittest.TestCase):
             "track.set_locked",
             "effect.set_enabled",
             "text.update_clip",
+            "graphics.add_clip",
+            "graphics.update_clip",
         }.issubset(names))
 
     def test_text_clips_accept_visual_transform_keyframes(self):
