@@ -49,6 +49,36 @@ class OperationInventoryAuditTests(unittest.TestCase):
                     with self.assertRaises(ToolValidationError):
                         validate_tool_call(item["name"], arguments)
 
+    def test_every_declared_property_rejects_null_and_wrong_types(self):
+        wrong_type = {
+            "string": True,
+            "integer": "not-an-integer",
+            "number": "not-a-number",
+            "boolean": 1,
+            "object": [],
+            "array": {},
+        }
+
+        def walk(schema, path):
+            if not isinstance(schema, dict):
+                return
+            kind = schema.get("type")
+            with self.subTest(path=path, value=None):
+                with self.assertRaises(ToolValidationError):
+                    _validate_value(None, schema, path)
+            if kind in wrong_type:
+                with self.subTest(path=path, wrong_type=wrong_type[kind]):
+                    with self.assertRaises(ToolValidationError):
+                        _validate_value(wrong_type[kind], schema, path)
+            for key, child in schema.get("properties", {}).items():
+                walk(child, path + "." + key)
+            items = schema.get("items")
+            if isinstance(items, dict):
+                walk(items, path + "[]")
+
+        for item in get_tool_catalog():
+            walk(item["input_schema"], item["name"])
+
     def test_all_declared_numeric_bounds_reject_values_outside_the_contract(self):
         def walk(schema, path):
             if not isinstance(schema, dict):
@@ -187,7 +217,7 @@ class OperationInventoryAuditTests(unittest.TestCase):
         self.assertEqual(len(executor.get_project()["tracks"]), 2)
         self.assertEqual(executor.revision, 4)
 
-    def test_only_the_five_destructive_or_export_operations_require_confirmation(self):
+    def test_only_the_six_destructive_or_export_operations_require_confirmation(self):
         expected = {
             "timeline.remove_track",
             "timeline.delete_clip",
