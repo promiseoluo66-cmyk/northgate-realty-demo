@@ -148,7 +148,9 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.assertEqual(tracks[second]["clips"][0]["text"]["content"], "Bonjour")
         self.assertEqual(tracks[second]["clips"][0]["start_us"], 250_000)
         self.executor.execute("history.undo", {})
-        self.assertEqual(len(tracks[second]["clips"]), 1)
+        after_undo = {track["id"]: track for track in self.executor.get_project()["tracks"]}
+        self.assertEqual(len(after_undo[first]["clips"]), 1)
+        self.assertEqual(len(after_undo[second]["clips"]), 0)
 
     def test_language_tag_cannot_be_assigned_to_non_text_track(self):
         with self.assertRaisesRegex(ProjectToolExecutionError, "only be assigned to text"):
