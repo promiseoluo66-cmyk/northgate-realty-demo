@@ -852,7 +852,7 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
                     "between the two clips on the timeline."
                 )
 
-            if clip["kind"] == "text":
+            if clip["kind"] in {"text", "graphic"}:
                 source_in_frame = 0
                 source_out_frame = duration_frames - 1
                 render_in_frame = 0
