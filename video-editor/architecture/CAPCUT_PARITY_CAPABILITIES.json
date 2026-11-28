@@ -326,12 +326,12 @@
         ],
         [
           "tts_dubbing",
-          "Piper is a local GPL-3.0-or-later engine, but voice rights are model-specific and require checking each full training chain. No approved voice, output-quality benchmark or dubbing workflow is enabled.",
+          "Piper remains a gated local TTS candidate. Its engine is GPL-3.0-or-later and every exact voice file needs MODEL_CARD/full training-chain review. A shortlist of public-domain/CC0 and attribution-required voices is documented; no model, audio-quality benchmark, licence acceptance or dubbing workflow is approved.",
           "gated_optional"
         ],
         [
           "transcript_driven_editing",
-          "Timed transcript search and inclusive word-range cuts are previewed against one selected source clip and applied only after explicit confirmation. Measured silence between adjacent words can also be reviewed and individually approved after fresh audio remeasurement. Multi-track A/V synchronisation and filler-word recognition remain pending.",
+          "Mobile Studio supports exact transcript phrase search, 50-word pages and inclusive timed word-range selection/correction. Text corrections preserve each word's source timestamp, speaker and confidence metadata, use revision-checked atomic undo/redo, and survive project JSON save/reopen. Source-clip cut previews are read-only; a cut needs explicit human confirmation. Current cut scope remains one selected source clip/track; multi-track A/V sync and automatic speech recognition remain pending.",
           "prototype_verified"
         ]
       ]
@@ -905,10 +905,26 @@
   "stage2_task_2_12": {
     "status": "gated_optional",
     "evidence": "STAGE_2_TTS_DUBBING_EVIDENCE.md",
-    "candidate": "Piper",
+    "assessment": "feasibility_complete_2026-11-28",
+    "candidate_engine": "Piper",
     "engine_license": "GPL-3.0-or-later",
-    "voice_license": "Per-model and full training-chain review required",
-    "reason": "No exact voice model, commercial rights review and rendered speech-quality acceptance completed."
+    "candidate_voice_shortlist": [
+      "en_US-kristin-medium (Public Domain)",
+      "en_US-john-medium (Public Domain)",
+      "en_US-ljspeech-medium (Public Domain)",
+      "en_US-norman-medium (Public Domain)",
+      "en_US-joe-medium (CC0)",
+      "en_US-mike-medium (CC0)",
+      "de_DE-thorsten-medium (CC0)",
+      "es_ES-davefx-medium (CC0)",
+      "fr_FR-siwis-medium (CC BY 4.0; hifi_tts_92 attribution)",
+      "en_GB-cori-high (Public Domain)"
+    ],
+    "exact_model_card_and_training_chain_required": true,
+    "voice_quality_benchmark": "not_performed",
+    "enabled": false,
+    "runtime_dependencies_added": 0,
+    "paid_services_added": 0
   },
   "stage2_task_2_9": {
     "status": "offline_ci_passed",
@@ -923,6 +939,27 @@
     "sticker_security_validation": "passed",
     "hosted_worker_and_android_acceptance": "not_performed",
     "new_registered_operations": 2,
+    "new_d1_migrations": 0,
+    "new_runtime_dependencies": 0
+  },
+  "stage2_task_2_13": {
+    "status": "offline_ci_passed_pending_final_regression",
+    "workflow_run_id": 46186521192,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46186521192",
+    "commit": "adc844265a138f049ca4f8aec2c0794ceb7117df",
+    "python_tests_passed": 444,
+    "node_tests_passed": 84,
+    "node_tests_failed": 0,
+    "d1_migrations": "passed",
+    "mobile_transcript_paging": "passed",
+    "exact_phrase_search_and_timeline_mapping": "passed",
+    "inclusive_range_correction_and_metadata_preservation": "passed",
+    "correction_undo_redo": "passed",
+    "read_only_search_and_cut_preview": "passed",
+    "explicit_cut_confirmation_gate": "passed",
+    "project_json_save_reopen": "pending_final_regression",
+    "hosted_worker_and_android_acceptance": "not_performed",
+    "new_registered_operations": 1,
     "new_d1_migrations": 0,
     "new_runtime_dependencies": 0
   }

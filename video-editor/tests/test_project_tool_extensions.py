@@ -1,5 +1,6 @@
 """Regression tests for the first editor-tool expansion batch."""
 
+import json
 import unittest
 
 from project_model import ProjectValidationError
@@ -2321,6 +2322,29 @@ class TimedTranscriptCorrectionTests(TimedTranscriptTests):
         self.assertEqual(
             [item["text"] for item in self.executor.get_project()["transcripts"][0]["words"][1:3]],
             ["crimson", "fox"],
+        )
+
+    def test_corrected_words_survive_project_json_save_and_reopen(self):
+        imported = self.import_words([
+            {"text": "hello", "start_us": 100_000, "end_us": 250_000,
+             "speaker_id": "speaker-a", "confidence": 0.91},
+            {"text": "world", "start_us": 300_000, "end_us": 500_000,
+             "speaker_id": "speaker-b", "confidence": 0.82},
+        ])
+        transcript_id = imported["results"][0]["result"]["transcript_id"]
+        self.executor.execute("transcript.update_words", {
+            "transcript_id": transcript_id, "word_start_index": 0,
+            "word_end_index": 1, "text": "Hello, world!",
+        }, expected_revision=self.executor.revision)
+        saved_json = json.dumps(self.executor.get_project())
+        reopened = ProjectToolExecutor(json.loads(saved_json))
+        words = reopened.get_project()["transcripts"][0]["words"]
+        self.assertEqual([word["text"] for word in words], ["Hello,", "world!"])
+        self.assertEqual(
+            [(word["start_us"], word["end_us"], word["speaker_id"], word["confidence"])
+             for word in words],
+            [(100_000, 250_000, "speaker-a", 0.91),
+             (300_000, 500_000, "speaker-b", 0.82)],
         )
 
     def test_correction_rejects_mismatched_empty_invalid_and_oversized_ranges_atomically(self):

@@ -37,7 +37,7 @@ Build on the existing components; do not replace them without an approved design
 - `video-editor/cloudflare/` — Worker, D1 migrations, browser Studio UI and supporting JavaScript.
 - `video-editor/tests/` and `video-editor/cloudflare/tests/` — Python and Node/Worker acceptance tests.
 
-The Stage 1 baseline had 52 registered editing operations. The current Stage 2 registry has 59 unique operations after adding the read-only title-template catalogue operation. The product capability catalogue remains a separate 118-entry inventory.
+The Stage 1 baseline had 52 registered editing operations. The current Stage 2 registry has 62 unique operations, including range-based timed transcript correction. The product capability catalogue remains a separate 118-entry inventory.
 
 ## 4. What is already recorded as done
 
@@ -64,8 +64,8 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.9 — Editable stickers and graphics | Offline CI accepted | Run #46162416518: 410 Python, 79 Node, 0 failures, D1 migrations and decoded MLT graphic frames passed. Hosted Worker/Android acceptance remains separate. |
 | 2.10 — AI sticker feasibility | Feasibility evidence complete; `gated_optional` | Conditional model licence and no dependable free GPU runtime |
 | 2.11 — Bilingual manual caption tracks | Offline CI accepted | Run #46184078496: 423 Python, 82 Node, D1 migrations and decoded overlapping bilingual MLT frames passed; automatic translation remains excluded |
-| 2.12 — TTS and dubbing | Feasibility evidence complete; `gated_optional` | Voice rights and output-quality acceptance remain unresolved |
-| 2.13 — Mobile transcript/caption review interface | Planned | Not recorded as complete |
+| 2.12 — TTS and dubbing | Feasibility assessment complete; `gated_optional` | Piper public-domain/CC0 candidate shortlist documented; exact model-card rights and quality audition still required. TTS stays disabled. |
+| 2.13 — Mobile transcript/caption review interface | Offline CI accepted | Run #46186521192 passed (444 Python, 84 Node, D1 migrations). Final JSON save/reopen regression is included in the follow-up run. Hosted/Android acceptance remains outstanding. |
 | 2.14 — Cross-feature reliability and security audit | Planned | Not recorded as complete |
 | 2.15 — Final Stage 2 verification and closeout | Planned | Must be completed before Stage 3 |
 
@@ -267,9 +267,9 @@ The user explicitly requested completion of all remaining Stage 2 tasks, authori
 
 ### Remaining Stage 2 scope
 
-- 2.5, 2.10 and 2.12 remain intentionally `gated_optional`; feasibility evidence is complete and those optional AI features must stay disabled.
-- 2.6 is offline-CI accepted (run #166).
-- 2.7 text/caption animation, 2.8 editable title templates and 2.9 editable graphics are offline-CI accepted. Remaining implementation/audit scope: 2.11 bilingual manual caption tracks, 2.13 mobile transcript review, 2.14 cross-feature reliability/security audit and 2.15 final Stage 2 verification.
+- 2.5, 2.10 and 2.12 remain intentionally `gated_optional`; their feasibility assessments do not enable optional AI features. Task 2.12's Piper shortlist is documented, but no voice is approved or bundled.
+- 2.6–2.9 and 2.11 are offline-CI accepted.
+- Task 2.13 mobile transcript review is offline-CI accepted; see the completion record below. Remaining Stage 2 work is 2.14 cross-feature reliability/security audit and 2.15 final verification.
 - Stage 3 has not started. `main` remains untouched. No merge, deployment, release or paid service was used.
 
 
@@ -408,3 +408,13 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - No new operation, runtime dependency, D1 migration, paid service, billing, Worker route or secret. No deployment, merge, release or `main` modification.
 - Specialist perspectives (architecture, research, implementation, debugging, testing, security/cost and final QA) were completed by this same ChatGPT session, not independent agents. Review outcome: PASS for offline CI scope; no Critical or Important findings.
 - Hosted Worker and real Android-device acceptance remain unperformed. Task 2.10 remains gated optional; Task 2.4 remains untouched. Do not start another task until the user directs.
+
+
+## 15. Tasks 2.12 and 2.13 — feasibility and mobile transcript review (2026-11-28)
+
+- Task 2.12 feasibility is complete, but TTS/dubbing remains `gated_optional`. The evidence file now records Piper's GPL engine licence, voice-specific model-card/training-chain conditions, late-2026 same-name retraining caveat, a candidate shortlist (Public Domain/CC0 plus clearly attributed CC BY options), free compute limits and the required rights/quality/privacy gates. No voice model, TTS runtime, paid API, billing or synthesis feature was enabled.
+- Task 2.13 adds a mobile transcript review panel with exact phrase search, paged display of 50 words, inclusive range selection, multiword correction, and source/timeline cut preview followed by explicit human confirmation.
+- The new `transcript.update_words` operation corrects exactly one word per selected index. It preserves timestamps, speaker and confidence metadata, checks the expected project revision, rejects malformed or stale requests atomically, and supports undo/redo. Search and cut preview use the existing read-only analysis route; the cut operation itself remains confirmation-gated.
+- Correction data is covered by a canonical project JSON save/reopen round-trip test.
+- The full offline verification and final Actions run are recorded in the Stage 2 ledger and capability catalogue after the follow-up regression completes. Hosted Worker and actual Android-device acceptance remain outstanding; no deployment, merge or release occurred.
+- `main`, Task 2.10, and the separately governed Task 2.4 were not modified. Tasks 2.14 and 2.15 remain planned and were not started.

@@ -1375,18 +1375,17 @@
     const transcript = getSelectedTranscript();
     const words = transcript?.words || [];
     if (!Number.isInteger(first) || !Number.isInteger(last) ||
-        first < 0 || last < first || last >= words.length) {
+        first < 0 || last < 0 || first >= words.length || last >= words.length) {
       transcriptSelection = null;
     } else {
-      transcriptSelection = {start: first, end: last};
+      const start = Math.min(first, last);
+      const end = Math.max(first, last);
+      transcriptSelection = {start, end};
       byId("studio-transcript-correction").value =
-        words.slice(first, last + 1).map((word) => word.text).join(" ");
-      const firstPage = Math.floor(first / TRANSCRIPT_PAGE_SIZE);
-      const lastPage = Math.floor(last / TRANSCRIPT_PAGE_SIZE);
-      transcriptPage = firstPage;
-      if (lastPage !== firstPage) {
-        transcriptPage = lastPage;
-      }
+        words.slice(start, end + 1).map((word) => word.text).join(" ");
+      const firstPage = Math.floor(start / TRANSCRIPT_PAGE_SIZE);
+      const lastPage = Math.floor(end / TRANSCRIPT_PAGE_SIZE);
+      transcriptPage = lastPage !== firstPage ? lastPage : firstPage;
     }
     const selection = byId("studio-transcript-selection");
     if (selection) selection.textContent = transcriptSelection
@@ -1848,7 +1847,7 @@
     if (!transcript || !transcriptSelection) throw new Error("Select a transcript word range first.");
     const words = correction.trim().split(/\\s+/);
     const expected = transcriptSelection.end - transcriptSelection.start + 1;
-    if (!correction.trim() || words.length !== expected || words.some((word) => !word || word.length > 100 || !/[a-z0-9]/i.test(word))) {
+    if (!correction.trim() || words.length !== expected || words.some((word) => !word || word.length > 100 || !/[\p{L}\p{N}]/u.test(word))) {
       throw new Error("Enter exactly " + expected + " corrected word(s), each containing letters or numbers and no more than 100 characters.");
     }
     await submitOperations([{
@@ -1888,6 +1887,9 @@
   if (transcriptSelect) transcriptSelect.addEventListener("change", () => {
     transcriptPage = 0;
     transcriptSelection = null;
+    pendingTranscriptCut = null;
+    byId("studio-transcript-matches")?.replaceChildren();
+    byId("studio-transcript-cut-review")?.replaceChildren();
     const correction = byId("studio-transcript-correction");
     if (correction) correction.value = "";
     renderTranscriptReview();
