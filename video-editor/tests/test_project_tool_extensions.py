@@ -125,6 +125,25 @@ class EditorToolExpansionTests(unittest.TestCase):
         })
         self.executor = ProjectToolExecutor(project)
 
+
+    def test_native_graphic_clip_is_added_as_an_undoable_overlay(self):
+        project = self.executor.get_project()
+        project["tracks"].append({"id":"graphics-track","type":"overlay","name":"Graphics","order":5,"locked":False,"clips":[]})
+        self.executor = ProjectToolExecutor(project)
+        result = self.run_tool("graphics.add_clip", {
+            "track_id":"graphics-track","start_us":250_000,"duration_us":1_000_000,
+            "graphic":{"type":"ellipse","x":0.1,"y":0.1,"width":0.3,"height":0.3,
+                "rotation_deg":0,"opacity":0.8,"fill":"#336699","stroke":"#FFFFFF","stroke_width":2}
+        })
+        clip_id = result["results"][0]["result"]["clip_id"]
+        clip = next(item for track in self.executor.get_project()["tracks"] for item in track["clips"] if item["id"] == clip_id)
+        self.assertEqual(clip["kind"],"graphic")
+        self.assertEqual(clip["graphic"]["type"],"ellipse")
+        self.executor.execute("history.undo",{})
+        self.assertFalse(any(item["id"] == clip_id for track in self.executor.get_project()["tracks"] for item in track["clips"]))
+        self.executor.execute("history.redo",{})
+        self.assertTrue(any(item["id"] == clip_id for track in self.executor.get_project()["tracks"] for item in track["clips"]))
+
     def test_new_tools_are_exposed_to_the_ai_catalogue(self):
         names = {item["name"] for item in get_tool_catalog()}
         self.assertTrue({
