@@ -1677,7 +1677,7 @@
     const safeName = String(currentProject?.name || "captions")
       .toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "captions";
     anchor.href = url;
-    anchor.download = safeName + "." + format;
+    anchor.download = safeName + (track.language ? "-" + track.language.toLowerCase() : "") + "." + format;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
