@@ -2333,7 +2333,7 @@ class TimedTranscriptCorrectionTests(TimedTranscriptTests):
             {"word_start_index": 0, "word_end_index": 0, "text": "   "},
             {"word_start_index": 0, "word_end_index": 0, "text": "x" * 101},
             {"word_start_index": 0, "word_end_index": 0, "text": "!!!"},
-            {"word_start_index": 0, "word_end_index": 2, "text": "a b c"},
+            {"word_start_index": 0, "word_end_index": 2, "text": "a b"},
         ]
         for values in invalid:
             with self.subTest(values=values):
