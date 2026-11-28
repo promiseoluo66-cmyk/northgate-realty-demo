@@ -1792,53 +1792,100 @@ def _apply_text_overlay_images_ffmpeg(
 
 
 def _make_graphic_overlay_image(graphic: dict[str, Any], width: int, height: int, destination: Path) -> None:
-    """Rasterize validated native graphic data into a transparent PNG."""
-    try:
-        from PIL import Image, ImageDraw
-    except ImportError as exc:
-        raise MltRenderError("Pillow is required to render native graphics.") from exc
-    scale_x, scale_y = width, height
-    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image, "RGBA")
-    alpha = round(float(graphic["opacity"]) * 255)
-    fill_rgb = tuple(bytes.fromhex(graphic["fill"].lstrip("#")))
-    stroke_rgb = tuple(bytes.fromhex(graphic["stroke"].lstrip("#")))
-    fill = (*fill_rgb, alpha)
-    stroke = (*stroke_rgb, alpha)
-    left = round(float(graphic["x"]) * scale_x)
-    top = round(float(graphic["y"]) * scale_y)
-    right = round((float(graphic["x"]) + float(graphic["width"])) * scale_x)
-    bottom = round((float(graphic["y"]) + float(graphic["height"])) * scale_y)
-    line_width = max(1, round(float(graphic["stroke_width"])))
-    kind = graphic["type"]
-    if kind == "rectangle":
-        draw.rectangle((left, top, right, bottom), fill=fill, outline=stroke, width=line_width)
-    elif kind == "ellipse":
-        draw.ellipse((left, top, right, bottom), fill=fill, outline=stroke, width=line_width)
-    elif kind == "frame":
-        draw.rectangle((left, top, right, bottom), fill=(0, 0, 0, 0), outline=stroke, width=line_width)
-    elif kind == "arrow":
-        arrow = graphic["arrow"]
-        x1, y1 = round(arrow["x1"] * width), round(arrow["y1"] * height)
-        x2, y2 = round(arrow["x2"] * width), round(arrow["y2"] * height)
-        draw.line((x1, y1, x2, y2), fill=stroke, width=max(1, line_width * 2))
-        import math as _math
-        angle = _math.atan2(y2 - y1, x2 - x1)
-        head = max(10, line_width * 4)
-        wing = head * 0.55
-        points = [
-            (x2, y2),
-            (x2 - head * _math.cos(angle) + wing * _math.sin(angle),
-             y2 - head * _math.sin(angle) - wing * _math.cos(angle)),
-            (x2 - head * _math.cos(angle) - wing * _math.sin(angle),
-             y2 - head * _math.sin(angle) + wing * _math.cos(angle)),
-        ]
-        draw.polygon(points, fill=stroke)
-    rotation = float(graphic.get("rotation_deg", 0))
-    if rotation:
-        image = image.rotate(-rotation, resample=Image.Resampling.BICUBIC, center=(width / 2, height / 2))
-    image.save(destination, format="PNG")
+    """Rasterize validated native graphics to PNG using only Python's standard library."""
+    import math
+    import struct
+    import zlib
 
+    if width < 1 or height < 1 or width * height > 40_000_000:
+        raise MltRenderError("Graphic overlay raster size exceeds the 40-megapixel safety limit.")
+    pixels = bytearray(width * height * 4)
+    opacity = round(float(graphic["opacity"]) * 255)
+    fill = bytes.fromhex(graphic["fill"].lstrip("#")) + bytes((opacity,))
+    stroke = bytes.fromhex(graphic["stroke"].lstrip("#")) + bytes((opacity,))
+    kind = graphic["type"]
+    left = float(graphic["x"]) * width
+    top = float(graphic["y"]) * height
+    right = (float(graphic["x"]) + float(graphic["width"])) * width
+    bottom = (float(graphic["y"]) + float(graphic["height"])) * height
+    cx, cy = (left + right) / 2, (top + bottom) / 2
+    rx, ry = (right - left) / 2, (bottom - top) / 2
+    angle = math.radians(float(graphic.get("rotation_deg", 0)))
+    cosine, sine = math.cos(angle), math.sin(angle)
+    stroke_width = float(graphic["stroke_width"])
+
+    if kind == "arrow":
+        arrow = graphic["arrow"]
+        points = [(float(arrow["x1"]) * width, float(arrow["y1"]) * height),
+                  (float(arrow["x2"]) * width, float(arrow["y2"]) * height)]
+        points = [(cx + (x-cx)*cosine - (y-cy)*sine,
+                   cy + (x-cx)*sine + (y-cy)*cosine) for x, y in points]
+        (x1, y1), (x2, y2) = points
+        margin = max(12, stroke_width * 5)
+        min_x = max(0, int(min(x1, x2) - margin)); max_x = min(width, int(max(x1, x2) + margin + 1))
+        min_y = max(0, int(min(y1, y2) - margin)); max_y = min(height, int(max(y1, y2) + margin + 1))
+        dx, dy = x2-x1, y2-y1
+        length_sq = max(1e-12, dx*dx + dy*dy)
+        head_len = max(10.0, stroke_width * 4.0)
+        head_w = head_len * 0.58
+        ux, uy = dx / math.sqrt(length_sq), dy / math.sqrt(length_sq)
+        base_x, base_y = x2 - ux*head_len, y2 - uy*head_len
+        for py in range(min_y, max_y):
+            for px in range(min_x, max_x):
+                t = max(0.0, min(1.0, ((px+0.5-x1)*dx + (py+0.5-y1)*dy) / length_sq))
+                dist = math.hypot(px+0.5-(x1+t*dx), py+0.5-(y1+t*dy))
+                side = abs((px+0.5-base_x)*(-uy) + (py+0.5-base_y)*ux)
+                along = (px+0.5-base_x)*ux + (py+0.5-base_y)*uy
+                in_head = 0 <= along <= head_len and side <= head_w*(1-along/head_len)
+                if dist <= max(1.0, stroke_width) / 2 or in_head:
+                    offset = (py*width+px)*4
+                    pixels[offset:offset+4] = stroke
+    else:
+        # Rasterize only the rotated bounding box; inverse rotation keeps edges crisp.
+        corners = []
+        for x, y in ((left,top),(right,top),(right,bottom),(left,bottom)):
+            corners.append((cx+(x-cx)*cosine-(y-cy)*sine, cy+(x-cx)*sine+(y-cy)*cosine))
+        margin = max(1.0, stroke_width) + 1
+        min_x = max(0, int(min(p[0] for p in corners)-margin))
+        max_x = min(width, int(max(p[0] for p in corners)+margin+1))
+        min_y = max(0, int(min(p[1] for p in corners)-margin))
+        max_y = min(height, int(max(p[1] for p in corners)+margin+1))
+        for py in range(min_y, max_y):
+            for px in range(min_x, max_x):
+                dx, dy = px+0.5-cx, py+0.5-cy
+                lx = dx*cosine + dy*sine + cx
+                ly = -dx*sine + dy*cosine + cy
+                if kind == "ellipse":
+                    nx = (lx-cx)/max(rx, 1e-9); ny = (ly-cy)/max(ry, 1e-9)
+                    radius = math.sqrt(nx*nx + ny*ny)
+                    inside = radius <= 1
+                    edge = stroke_width > 0 and radius >= max(0, 1 - stroke_width/max(1, min(rx,ry)))
+                else:
+                    inside = left <= lx <= right and top <= ly <= bottom
+                    edge = stroke_width > 0 and inside and (
+                        min(lx-left, right-lx, ly-top, bottom-ly) <= stroke_width
+                    )
+                if inside:
+                    colour = stroke if edge or kind == "frame" else fill
+                    if kind == "frame" and not edge:
+                        continue
+                    offset = (py*width+px)*4
+                    pixels[offset:offset+4] = colour
+
+    def chunk(kind_bytes: bytes, payload: bytes) -> bytes:
+        body = kind_bytes + payload
+        return struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+
+    raw = bytearray()
+    stride = width * 4
+    for row in range(height):
+        raw.append(0)
+        raw.extend(pixels[row*stride:(row+1)*stride])
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 6, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(bytes(raw), 6))
+           + chunk(b"IEND", b""))
+    destination.write_bytes(png)
 
 
 def _playlist_hide_flags(track_plan: dict[str, Any]) -> int:
