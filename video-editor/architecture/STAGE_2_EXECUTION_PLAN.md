@@ -22,7 +22,7 @@ A feature is complete only after its data contract, permission and validation ru
 | 2.6 | `text_style` | Add validated typography, background, shadow and spacing settings; render generated frame fixtures for every supported control. | **Offline CI accepted** — run #166: 319 Python tests, 71 Node/Studio/Worker tests and all checked-in D1 migrations passed; generated RGBA/ASS render tests cover advanced routing, font weight, letter/line spacing, background alpha and shadow blur. |
 | 2.7 | `text_animation`, `caption_animations`, `karaoke_lyrics` | Canonical text keyframes, fade/loop presets, timed ASS karaoke highlighting and decoded-frame boundary tests. | Offline CI accepted |
 | 2.8 | `title_templates` | Four built-in, versioned editable title templates; strict schema validation; copied styles and clip-local animation; mobile insertion; actual MLT decoded-frame, save/reopen, undo/redo and compatibility tests. | **Offline CI accepted** — run #46122647203 (368 Python, 74 Node, 0 failures, D1 migrations and generated MLT title frames passed). |
-| 2.9 | `stickers_graphics` | Build editable shapes, arrows, frames and imported image overlays; validate dimensions and retain asset provenance/licence. | Planned |
+| 2.9 | `stickers_graphics` | Build editable shapes, arrows, frames and imported image overlays; validate dimensions and retain asset provenance/licence. | **Offline CI accepted** — run #46162416518 (410 Python, 79 Node, 0 failures, D1 migrations and decoded MLT graphic frames passed). Hosted Worker/Android acceptance remains separate. |
 | 2.10 | `ai_stickers` | Research only after model licence, zero-cost quota, privacy and runtime are verified. | **Feasibility evidence complete — gated_optional**; the model licence is conditional and no dependable free GPU runtime is available. |
 | 2.11 | `bilingual_captions` | Support two manually supplied language tracks first; translation remains disabled until a free/licensed route is verified. | Planned / provider gated |
 | 2.12 | `tts_dubbing` | Evaluate only free, licensed local voice routes; keep disabled until voice rights, language coverage and output quality pass. | **Feasibility evidence complete — gated_optional**; Piper voice rights are model-specific and no voice/output-quality acceptance has been completed. |
@@ -155,4 +155,19 @@ Sources:
 - Added actual MLT integration coverage: generated a base video, rendered static and animated template clips, decoded output frames and checked title visibility, animation change and clip-boundary disappearance. The reopened project contains ordinary text clips without template IDs.
 - CI evidence: 368 Python tests passed; 74 Studio/Worker Node tests passed; 0 Node failures; all checked-in D1 migrations passed. No new runtime dependencies or D1 migrations were added. One read-only registered operation was added, bringing the Stage 2 registry to 59 operations.
 - Hosted Worker/live-media and Android device acceptance were not performed. No deployment, merge, release or change to main was made.
+
+
+
+## Task 2.9 — editable stickers and graphics
+
+**Status: Offline CI accepted.** Implementation commit `a5e38503344014f439407eb9e769353b31e43e27`; GitHub Actions [run #46162416518](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46162416518) passed on `video-editor-lab`.
+
+- Added `video-editor/graphics.py` with closed-schema validation for rectangle, ellipse, arrow and frame graphics; normalized geometry, finite numeric values, bounded rotation/opacity/stroke, literal hex colours and arrow endpoints are checked.
+- Extended the canonical project model with editable graphic clips on overlay tracks. Existing projects without graphics remain valid. Image assets preserve the original safe filename plus optional user-declared provenance and rights notes; these declarations are not legal verification.
+- Registered `graphics.add_clip` and `graphics.update_clip`. Both use the existing revision-checked executor; graphics require unlocked overlay tracks. Invalid/locked edits do not mutate the saved project. Create/update undo and redo plus JSON save/reopen round-trip are tested.
+- The renderer draws native graphics to transparent PNG using Python's standard library only, then composites them as timed overlays through the existing FFmpeg/MLT path. No Pillow or other runtime dependency was added.
+- Image stickers reuse the authenticated existing private `/assets` import/relink lifecycle. Static PNG/JPEG/WebP are supported; signature, extension and MIME must agree. Header dimensions are bounded to 8192 pixels per side and 40 megapixels. GIF, APNG, animated WebP, SVG, HTML and script/vector markup are rejected. Existing 50 MiB per-file and 200 MiB project limits and upload rollback behaviour are retained.
+- Studio now exposes mobile controls to add and update selected shapes, including type, position, size, rotation, fill, stroke, opacity and duration. Existing media import and image-to-overlay timeline workflow is reused for image stickers.
+- Generated MLT output was decoded and checked before, during and after the graphic clip; the test also verifies position and partial opacity. The full suite passed: **410 Python tests**, **79 Node/Studio/Worker tests**, **0 Node failures**, and all checked-in D1 migrations. No new D1 migration, runtime dependency, paid service or billing was introduced.
+- This is offline CI acceptance only. Hosted Worker/live private-media and Android/browser device acceptance were not performed. No deployment, merge, release or change to `main` was made.
 
