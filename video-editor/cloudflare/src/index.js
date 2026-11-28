@@ -524,6 +524,67 @@ async function getProject(request, env, id) {
   return json({ project: JSON.parse(row.project_json), revision: row.project_revision || 1, updated_at: row.updated_at });
 }
 
+
+function inspectStaticStickerImage(bytes, extension, contentType) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 24) throw new Error("Image file is truncated.");
+  const mime = String(contentType || "").split(";")[0].trim().toLowerCase();
+  let format = "", width = 0, height = 0;
+  const be32 = (i) => bytes[i] * 0x1000000 + (bytes[i+1] << 16) + (bytes[i+2] << 8) + bytes[i+3];
+  if (bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71 &&
+      bytes[4]===13 && bytes[5]===10 && bytes[6]===26 && bytes[7]===10) {
+    format="png";
+    if (String.fromCharCode(...bytes.slice(12,16))!=="IHDR") throw new Error("PNG header is invalid.");
+    width=be32(16); height=be32(20);
+    for(let p=8;p+12<=bytes.length;) {
+      const size=be32(p);
+      if(size>bytes.length-p-12) throw new Error("PNG chunk is truncated.");
+      const type=String.fromCharCode(...bytes.slice(p+4,p+8));
+      if(type==="acTL") throw new Error("Animated PNG stickers are not supported.");
+      p+=size+12;
+      if(type==="IEND") break;
+    }
+  } else if(bytes[0]===255 && bytes[1]===216) {
+    format="jpeg";
+    let p=2, found=false;
+    while(p+4<=bytes.length) {
+      if(bytes[p]!==255) throw new Error("JPEG marker stream is invalid.");
+      while(bytes[p]===255) p++;
+      const marker=bytes[p++];
+      if(marker===217 || marker===218) break;
+      if(marker===1 || (marker>=208 && marker<=215)) continue;
+      if(p+2>bytes.length) throw new Error("JPEG segment is truncated.");
+      const size=(bytes[p]<<8)|bytes[p+1];
+      if(size<2 || p+size>bytes.length) throw new Error("JPEG segment length is invalid.");
+      if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)) {
+        if(size<7) throw new Error("JPEG dimensions are truncated.");
+        height=(bytes[p+3]<<8)|bytes[p+4]; width=(bytes[p+5]<<8)|bytes[p+6]; found=true; break;
+      }
+      p+=size;
+    }
+    if(!found) throw new Error("JPEG dimensions could not be read.");
+  } else if(bytes.length>=25 && String.fromCharCode(...bytes.slice(0,4))==="RIFF" &&
+            String.fromCharCode(...bytes.slice(8,12))==="WEBP") {
+    format="webp";
+    const chunk=String.fromCharCode(...bytes.slice(12,16));
+    if(chunk==="VP8X" && bytes.length>=30) {
+      if(bytes[20]&2) throw new Error("Animated WebP stickers are not supported.");
+      width=1+bytes[24]+(bytes[25]<<8)+(bytes[26]<<16);
+      height=1+bytes[27]+(bytes[28]<<8)+(bytes[29]<<16);
+    } else if(chunk==="VP8 " && bytes.length>=30 && bytes[23]===157 && bytes[24]===1 && bytes[25]===42) {
+      width=((bytes[27]&63)<<8)|bytes[26]; height=((bytes[29]&63)<<8)|bytes[28];
+    } else if(chunk==="VP8L" && bytes.length>=25 && bytes[20]===47) {
+      width=1+bytes[21]+((bytes[22]&63)<<8);
+      height=1+(bytes[22]>>6)+(bytes[23]<<2)+((bytes[24]&15)<<10);
+    } else throw new Error("WebP image header is unsupported or truncated.");
+  } else throw new Error("Only static PNG, JPEG and WebP stickers are supported.");
+  const expected={".png":["png","image/png"],".jpg":["jpeg","image/jpeg"],".jpeg":["jpeg","image/jpeg"],".webp":["webp","image/webp"]}[extension];
+  if(!expected || format!==expected[0] || mime!==expected[1]) throw new Error("Image signature, extension and MIME type must match.");
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width>8192||height>8192||width*height>40000000) {
+    throw new Error("Image exceeds the 8192-pixel side or 40-megapixel safety limit.");
+  }
+  return {width,height,format};
+}
+
 async function importMediaAsset(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   if (!env.GITHUB_TOKEN || !env.GITHUB_OWNER || !env.GITHUB_REPO) {
@@ -589,9 +650,18 @@ async function importMediaAsset(request, env, id) {
   const uploadName = assetId + "-" + filename;
   let releaseAssetId = null;
   try {
+    let uploadBody = request.body;
+    let uploadContentType = request.headers.get("content-type") || "application/octet-stream";
+    if (mediaType === "image") {
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length !== length) throw new Error("Uploaded image size does not match its declared size.");
+      inspectStaticStickerImage(bytes, extension, uploadContentType);
+      uploadBody = bytes;
+      uploadContentType = uploadContentType.split(";")[0].trim().toLowerCase();
+    }
     const uploaded = await uploadReleaseAsset(
-      env, { id: row.release_id }, uploadName, request.body,
-      request.headers.get("content-type") || "application/octet-stream", length
+      env, { id: row.release_id }, uploadName, uploadBody,
+      uploadContentType, length
     );
     releaseAssetId = Number(uploaded.id);
     if (!Number.isSafeInteger(releaseAssetId) || releaseAssetId < 1) {
