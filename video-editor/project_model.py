@@ -14,7 +14,7 @@ from typing import Any
 PROJECT_SCHEMA_VERSION = 1
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _TRACK_TYPES = {"video", "overlay", "text", "audio"}
-_CLIP_KINDS = {"video", "image", "audio", "text"}
+_CLIP_KINDS = {"video", "image", "audio", "text", "graphic"}
 _MEDIA_TYPES = {"video", "image", "audio", "font"}
 _KEYFRAME_PROPERTIES = {
     "position_x", "position_y", "scale_x", "scale_y",
@@ -396,14 +396,22 @@ def validate_project(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError(f"{path}.kind is unsupported.")
             compatible = {
                 "video": {"video": "video"},
-                "overlay": {"video": "video", "image": "image"},
+                "overlay": {"video": "video", "image": "image", "graphic": None},
                 "text": {"text": None},
                 "audio": {"audio": "audio"},
             }[track_type]
             if kind not in compatible:
                 raise ProjectValidationError(f"{path}.kind cannot be placed on a {track_type} track.")
 
-            if kind == "text":
+            if kind == "graphic":
+                if "media_id" in clip and clip["media_id"] is not None:
+                    raise ProjectValidationError(f"{path}.media_id must be omitted for native graphics.")
+                try:
+                    from graphics import GraphicValidationError, validate_graphic
+                    validate_graphic(clip.get("graphic"))
+                except (GraphicValidationError, ImportError) as exc:
+                    raise ProjectValidationError(f"{path}.graphic is invalid: {exc}") from exc
+            elif kind == "text":
                 if "media_id" in clip and clip["media_id"] is not None:
                     raise ProjectValidationError(f"{path}.media_id must be omitted for text clips.")
                 text_data = _object(clip.get("text"), f"{path}.text")
@@ -476,7 +484,7 @@ def validate_project(document: Any) -> dict[str, Any]:
                 for flag in ("underline", "strikethrough"):
                     if flag in text_data and not isinstance(text_data[flag], bool):
                         raise ProjectValidationError(f"{path}.text.{flag} must be true or false.")
-            else:
+            elif kind != "graphic":
                 media_id = _identifier(clip.get("media_id"), f"{path}.media_id")
                 if media_id not in assets:
                     raise ProjectValidationError(f"{path}.media_id does not exist.")
@@ -494,7 +502,7 @@ def validate_project(document: Any) -> dict[str, Any]:
                     raise ProjectValidationError(f"{path}.source_out_us must be after source_in_us.")
             rate = _number(clip.get("playback_rate", 1), f"{path}.playback_rate",
                            minimum=0.05, maximum=16)
-            if kind != "text" and source_out is not None:
+            if kind not in {"text", "graphic"} and source_out is not None:
                 asset = assets[clip["media_id"]]
                 asset_duration = asset.get("duration_us")
                 if asset_duration is not None and source_out > asset_duration:
