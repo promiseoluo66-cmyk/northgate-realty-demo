@@ -1030,6 +1030,134 @@ test("media import rejects a file above the per-file limit before storage access
   }
 });
 
+test("media import enforces the 100-asset project limit before upload", async () => {
+  let uploadAttempted = false;
+  const project = {
+    revision: 2,
+    assets: Array.from({length:100}, (_, index) => ({
+      id: "asset-" + index, size_bytes: 1
+    }))
+  };
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /SELECT status,release_id,project_json,project_revision/);
+        return {bind: () => ({first: async () => ({
+          status: "completed", release_id: 123, project_json: JSON.stringify(project),
+          project_revision: 2, history_state_json: JSON.stringify({undo:[],redo:[]}),
+          pending_plan_json: null
+        })})};
+      }
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    uploadAttempted = true;
+    throw new Error("Storage must not be reached at the asset-count limit.");
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + "a".repeat(32) + "/assets", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer test-app-token",
+          "X-File-Name": "extra.mp4",
+          "X-File-Size": "1",
+          "X-Media-Type": "video",
+          "Content-Type": "video/mp4"
+        },
+        body: new Uint8Array([1])
+      }), env
+    );
+    assert.equal(response.status, 409);
+    assert.equal(uploadAttempted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("media import rejects invalid image rights metadata before private storage access", async () => {
+  const image = pngFixture();
+  const originalFetch = globalThis.fetch;
+  const originalFixedLengthStream = globalThis.FixedLengthStream;
+  const project = {
+    revision: 2,
+    assets: [{id:"source-video",media_type:"video",size_bytes:100}]
+  };
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        if (sql.startsWith("SELECT status,release_id,project_json")) {
+          return {bind: () => ({first: async () => ({
+            status: "completed", release_id: 123,
+            project_json: JSON.stringify(project), project_revision: 2,
+            history_state_json: JSON.stringify({undo:[],redo:[]}),
+            pending_plan_json: null
+          })})};
+        }
+        throw new Error("Invalid metadata must be rejected before a project update.");
+      }
+    }
+  };
+  const invalidMetadata = [
+    ["X-Media-Provenance", encodeURIComponent("p".repeat(201))],
+    ["X-Media-Rights-Note", encodeURIComponent("r".repeat(501))],
+    ["X-Media-Rights-Note", "%ZZ"]
+  ];
+  try {
+    globalThis.FixedLengthStream = class extends TransformStream {
+      constructor() { super(); }
+    };
+    for (const [headerName, headerValue] of invalidMetadata) {
+      let storageAccessed = false;
+      globalThis.fetch = async (url, options = {}) => {
+        storageAccessed = true;
+        if (String(url) === "https://api.github.com/repos/owner/private-media") {
+          return new Response(JSON.stringify({private:true}), {
+            status:200, headers:{"Content-Type":"application/json"}
+          });
+        }
+        if (String(url).startsWith("https://uploads.github.com/")) {
+          return new Response(JSON.stringify({id:456}), {
+            status:201, headers:{"Content-Type":"application/json"}
+          });
+        }
+        if (String(url).endsWith("/releases/assets/456") && options.method === "DELETE") {
+          return new Response(null, {status:204});
+        }
+        throw new Error("Unexpected private storage request: " + String(url));
+      };
+      const headers = {
+        Authorization: "Bearer test-app-token",
+        "X-File-Name": "sticker.png",
+        "X-File-Size": String(image.length),
+        "X-Media-Type": "image",
+        "Content-Type": "image/png",
+        [headerName]: headerValue
+      };
+      const response = await worker.fetch(
+        new Request("https://studio.test/api/v1/jobs/" + "b".repeat(32) + "/assets", {
+          method:"POST", headers, body:image
+        }), env
+      );
+      assert.equal(response.status, 400);
+      assert.equal(storageAccessed, false);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalFixedLengthStream === undefined) delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream = originalFixedLengthStream;
+  }
+});
+
 test("media import enforces the project-wide storage limit before upload", async () => {
   let uploadAttempted = false;
   const project = {

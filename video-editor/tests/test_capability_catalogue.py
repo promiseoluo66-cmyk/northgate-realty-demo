@@ -1,6 +1,7 @@
 """Keep the master feature catalogue aligned with the implemented tool registry."""
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -12,6 +13,7 @@ CATALOGUE_PATH = (
     / "architecture"
     / "CAPCUT_PARITY_CAPABILITIES.json"
 )
+CAPABILITY_MARKDOWN_PATH = CATALOGUE_PATH.with_name("CAPCUT_PARITY_FEATURE_CATALOGUE.md")
 
 
 class CapabilityCatalogueTests(unittest.TestCase):
@@ -87,6 +89,58 @@ class CapabilityCatalogueTests(unittest.TestCase):
         self.assertEqual(evidence["voice_quality_benchmark"], "not_performed")
         registered_names = [tool["name"].lower() for tool in get_tool_catalog()]
         self.assertFalse(any("tts" in name or "dubbing" in name for name in registered_names))
+
+
+    def test_unapproved_ai_capabilities_fail_closed_and_manual_paths_remain_available(self):
+        statuses = {feature_id: status for feature_id, _, status in self.features}
+        for feature_id in ("auto_captions", "ai_stickers", "tts_dubbing", "tts_audio"):
+            with self.subTest(feature_id=feature_id):
+                self.assertEqual(statuses[feature_id], "gated_optional")
+
+        self.assertEqual(self.catalogue["stage2_task_2_5"]["status"], "gated_optional")
+        self.assertEqual(self.catalogue["stage2_task_2_10"]["status"], "gated_optional")
+        tts = self.catalogue["stage2_task_2_12"]
+        self.assertEqual(tts["status"], "gated_optional")
+        self.assertFalse(tts["enabled"])
+
+        operation_names = {tool["name"].lower() for tool in get_tool_catalog()}
+        provider_terms = ("transcrib", "ai_sticker", "sticker.generate", "tts", "dubbing", "translate")
+        self.assertFalse(
+            any(any(term in name for term in provider_terms) for name in operation_names),
+            "An unapproved AI provider operation must not be exposed.",
+        )
+        self.assertTrue({
+            "captions.import_subtitles",
+            "captions.add_word_timed",
+            "transcript.import_words",
+            "graphics.add_clip",
+        }.issubset(operation_names))
+
+    def test_markdown_capability_status_summary_matches_machine_readable_catalogue(self):
+        markdown = CAPABILITY_MARKDOWN_PATH.read_text(encoding="utf-8")
+        summary = re.search(
+            r"contains \\*\\*(\\d+) capability entries\\*\\*:\\s*"
+            r"\\*\\*(\\d+) prototype-verified\\*\\*,\\s*"
+            r"\\*\\*(\\d+) partially implemented\\*\\*,\\s*"
+            r"\\*\\*(\\d+) under test\\*\\*,\\s*"
+            r"\\*\\*(\\d+) planned\\*\\*, and\\s*"
+            r"\\*\\*(\\d+) gated optional\\*\\*",
+            markdown,
+            flags=re.IGNORECASE,
+        )
+        self.assertIsNotNone(summary, "The Markdown catalogue must publish one machine-checkable status summary.")
+        expected = self.catalogue["audit"]["status_counts"]
+        self.assertEqual(
+            tuple(int(value) for value in summary.groups()),
+            (
+                self.catalogue["audit"]["capability_entry_count"],
+                expected["prototype_verified"],
+                expected["partially_implemented"],
+                expected["under_test"],
+                expected["planned"],
+                expected["gated_optional"],
+            ),
+        )
 
     def test_six_reference_derived_capabilities_are_present(self):
         ids = {feature[0] for feature in self.features}
