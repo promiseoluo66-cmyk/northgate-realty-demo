@@ -240,6 +240,107 @@ test("project media import stores a private asset and an undoable project revisi
 });
 
 
+test("image sticker import streams a validated PNG to private storage and persists rights metadata", async () => {
+  const image = pngFixture();
+  const originalFetch = globalThis.fetch;
+  const originalFixedLengthStream = globalThis.FixedLengthStream;
+  const project = {
+    schema_version: 1,
+    id: "image-import-project",
+    name: "Image import",
+    revision: 3,
+    timeline_timebase: "microseconds",
+    video_profile: { width: 320, height: 240, frame_rate: { numerator: 30, denominator: 1 } },
+    assets: [{ id:"source-video",media_type:"video",file_name:"source.mp4",
+      storage_key:"source-video",size_bytes:100 }],
+    tracks: [],
+    transitions: []
+  };
+  let updateValues = null;
+  let uploadedBytes = null;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            if (sql.startsWith("SELECT status,release_id,project_json")) {
+              return { first: async () => ({
+                status:"completed",release_id:987,project_json:JSON.stringify(project),
+                project_revision:3,history_state_json:JSON.stringify({undo:[],redo:[]}),
+                pending_plan_json:null
+              }) };
+            }
+            if (sql.startsWith("UPDATE jobs SET project_json")) {
+              updateValues = args;
+              return { run: async () => ({meta:{changes:1}}) };
+            }
+            throw new Error("Unexpected SQL in image-import test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  globalThis.FixedLengthStream = class extends TransformStream {
+    constructor(length) { super(); this.expectedLength = length; }
+  };
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url) === "https://api.github.com/repos/owner/private-media") {
+      assert.equal(options.headers.authorization, "Bearer github-test-token");
+      return new Response(JSON.stringify({private:true}), {
+        status:200,headers:{"Content-Type":"application/json"}
+      });
+    }
+    assert.match(String(url), /uploads\.github\.com/);
+    assert.equal(options.method,"POST");
+    uploadedBytes = new Uint8Array(await new Response(options.body).arrayBuffer());
+    assert.deepEqual(uploadedBytes,image);
+    return new Response(JSON.stringify({id:789}), {
+      status:201,headers:{"Content-Type":"application/json"}
+    });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + "e".repeat(32) + "/assets", {
+        method:"POST",
+        headers: {
+          Authorization:"Bearer test-app-token",
+          "X-File-Name":"logo.png",
+          "X-File-Size":String(image.length),
+          "X-Media-Type":"image",
+          "X-Media-Provenance":encodeURIComponent("Original artwork"),
+          "X-Media-Rights-Note":encodeURIComponent("Created by the user"),
+          "Content-Type":"image/png"
+        },
+        body:image
+      }),
+      env
+    );
+    assert.equal(response.status,201);
+    const payload = await response.json();
+    assert.equal(payload.asset.media_type,"image");
+    assert.equal(payload.asset.release_asset_id,789);
+    assert.equal(payload.asset.provenance,"Original artwork");
+    assert.equal(payload.asset.rights_note,"Created by the user");
+    assert.deepEqual([...uploadedBytes],[...image]);
+    const savedProject = JSON.parse(updateValues[0]);
+    const savedHistory = JSON.parse(updateValues[2]);
+    assert.equal(savedProject.revision,4);
+    assert.equal(savedProject.assets[1].provenance,"Original artwork");
+    assert.equal(savedProject.assets[1].rights_note,"Created by the user");
+    assert.equal(savedHistory.undo.length,1);
+    assert.equal(savedHistory.undo[0].revision,3);
+    assert.deepEqual(savedHistory.redo,[]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalFixedLengthStream === undefined) delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream = originalFixedLengthStream;
+  }
+});
+
 test("saved-project list requires the app token", async () => {
   const response = await worker.fetch(
     new Request("https://studio.test/api/v1/projects"), {}
