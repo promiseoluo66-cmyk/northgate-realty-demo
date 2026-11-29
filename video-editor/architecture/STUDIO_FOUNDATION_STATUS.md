@@ -220,3 +220,14 @@ This is offline/code acceptance only. No Worker deployment, live private Release
 ### Task 2.12 — TTS and dubbing feasibility
 
 **Feasibility evidence complete; capability remains `gated_optional`.** Piper is local and open source, but its GPL-3.0-or-later engine and model-specific voice/training-chain licences require review. No voice is approved or quality-tested for this editor; voice cloning and paid APIs remain disabled. See `architecture/STAGE_2_TTS_DUBBING_EVIDENCE.md`.
+
+
+## Stage 2 final offline closeout — 2026-11-29
+
+**Status: Complete for offline/code acceptance.** Final verification was GitHub Actions [run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) on `video-editor-lab`: **458 Python tests passed**, **92 Node/Studio/Worker tests passed**, **0 failures**, **0 skipped Node tests**, both JavaScript syntax checks passed, and all checked-in D1 migrations applied successfully to in-memory SQLite. The full Python suite includes the MLT/generated-media integration tests.
+
+The Stage 2 working registry contains 62 unique operations. Cross-feature audit coverage includes closed schemas and validation boundaries, stale revisions across all operations, atomic batch rollback, confirmation gates, undo/redo, project JSON save/reopen, path-safe private asset references, image structure/size checks, storage authentication and quota limits. The final security gap found during review was fixed: image provenance/rights metadata is now checked before any external storage request.
+
+The 118-entry capability catalogue is reconciled to 21 prototype-verified, 23 partially implemented, 1 under test, 43 planned and 30 gated optional. Speech-to-text, AI stickers and TTS/dubbing remain gated; manual workflows remain supported.
+
+**Deferred acceptance:** no live Worker deployment/private-media end-to-end run and no actual Android-device usability acceptance were performed. A private generated-media retention/deletion policy must be decided before production. This is not a production release. Stage 3 has not started; `main` is untouched. No merge, deployment or release occurred.

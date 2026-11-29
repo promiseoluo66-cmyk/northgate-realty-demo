@@ -1011,5 +1011,78 @@
     "new_runtime_dependencies": 0,
     "workflow_attempt": 3,
     "tts_optional_gate_regression": "passed"
+  },
+  "stage2_task_2_14": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46254004286,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286",
+    "commit": "e034e3dc95a101837654ce8e4da4252d7b94bfae",
+    "python_tests_passed": 458,
+    "node_tests_passed": 92,
+    "node_tests_failed": 0,
+    "node_tests_skipped": 0,
+    "d1_migrations": "passed",
+    "registered_operations": 62,
+    "registered_operation_names_unique": true,
+    "executor_dispatch_references": "passed",
+    "schema_required_type_range_and_confirmation_audit": "passed",
+    "stale_revision_rejection": "passed_for_all_62_operations",
+    "batch_atomic_rollback": "passed",
+    "revisioned_undo_redo": "passed",
+    "project_storage_key_path_validation": "passed",
+    "private_storage_auth_and_repository_visibility_gate": "passed",
+    "image_container_mime_extension_dimension_validation": "passed",
+    "upload_limits": {
+      "per_file_bytes": 52428800,
+      "project_bytes": 209715200,
+      "project_asset_count": 100,
+      "status": "passed"
+    },
+    "image_rights_metadata_pre_upload_validation": "passed",
+    "optional_ai_provider_fail_closed": "passed",
+    "manual_subtitle_transcript_and_graphics_paths_remain_available": true,
+    "new_runtime_dependencies": 0,
+    "new_d1_migrations": 0,
+    "review_outcome": "pass_with_deferred_minors",
+    "deferred": [
+      "Hosted Worker/private-media lifecycle acceptance not performed.",
+      "Private generated-asset retention/deletion policy requires a production decision.",
+      "Actual Android-device acceptance not performed."
+    ]
+  },
+  "stage2_task_2_15": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46254004286,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286",
+    "commit": "e034e3dc95a101837654ce8e4da4252d7b94bfae",
+    "python_tests_passed": 458,
+    "node_tests_passed": 92,
+    "node_tests_failed": 0,
+    "node_tests_skipped": 0,
+    "studio_javascript_syntax_check": "passed",
+    "worker_javascript_syntax_check": "passed",
+    "full_python_and_mlt_integration_suite": "passed",
+    "generated_media_decoded_frame_and_audio_assertions": "passed",
+    "d1_migrations": "passed",
+    "project_save_reopen_undo_redo_regressions": "passed",
+    "capability_entry_count": 118,
+    "capability_status_counts": {
+      "partially_implemented": 23,
+      "planned": 43,
+      "prototype_verified": 21,
+      "gated_optional": 30,
+      "under_test": 1
+    },
+    "stage2_registered_tool_count": 62,
+    "gated_optional_capabilities": [
+      "auto_captions",
+      "ai_stickers",
+      "tts_dubbing"
+    ],
+    "hosted_worker_and_android_acceptance": "not_performed",
+    "stage3_started": false,
+    "merged": false,
+    "deployed": false,
+    "released": false
   }
 }

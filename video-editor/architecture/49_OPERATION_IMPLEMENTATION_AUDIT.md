@@ -92,3 +92,18 @@ The operation audit additionally verifies stale-revision rejection across all 52
 ## Safety boundary
 
 All work remains on `video-editor-lab`. Do not merge to Stable, change Northgate main, or deploy the Worker as part of this audit.
+
+
+## Stage 2 extension — 62-operation reliability and security audit (2026-11-29)
+
+The original 52-operation inventory above remains the historical Stage 1 audit. Stage 2 expanded the working registry to **62 unique operations**. The current reliability/security regression coverage is in `video-editor/tests/test_operation_audit.py`, `test_project_model.py`, `test_project_tool_extensions.py` and `cloudflare/tests/worker.test.mjs`.
+
+- Registry audit: exactly 62 unique operation names, executor-dispatch references for every name, closed schemas, required-field enforcement, nested null/type checks, numeric-bound checks and explicit confirmation metadata.
+- Revision safety: every registered operation is checked for stale-revision rejection without mutation; later-operation failure rolls back the earlier batch mutation; undo/redo restore snapshots as separate revisions.
+- Feature persistence: feature-specific tests cover undo/redo and JSON save/reopen for graphics, title/text effects, bilingual captions and transcript correction/cut workflows.
+- Asset path safety: project model rejects public URLs, absolute POSIX/Windows paths, traversal segments, backslashes, empty segments and ASCII control characters.
+- Private media and untrusted images: Worker requires authorization, verifies the configured repository is private before signed delivery, only serves stored asset IDs, and validates PNG/JPEG/WebP container structure, MIME/extension agreement, static-only formats and dimension bounds. Existing 50 MiB/file and 200 MiB/project limits are tested; the 100-asset project limit now has a regression test.
+- The 2026-11-29 review found and fixed an ordering defect: image provenance/rights-note metadata is now decoded and bounded before any storage request. Regression tests verify malformed or oversized metadata produces HTTP 400 without external storage access.
+- Optional AI gates are explicitly tested: automatic captions, AI stickers and TTS/dubbing remain disabled/gated; manual caption/transcript and native graphic workflows remain available.
+
+**Full audit verification:** [run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) — 458 Python, 92 Node, zero failures/skips and D1 migrations passed. Outcome: **PASS WITH DEFERRED MINORS** for the offline scope. Hosted Worker/private-media lifecycle, actual Android acceptance and the production asset-retention/deletion policy remain deferred. No deployment or merge is implied.

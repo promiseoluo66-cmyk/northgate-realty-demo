@@ -27,8 +27,8 @@ A feature is complete only after its data contract, permission and validation ru
 | 2.11 | `bilingual_captions` | Two independent editable language-tagged text tracks; independent manual SRT/VTT import/export; both/first/second language visibility controls; matching and offset cue timings; undo/redo and decoded MLT overlap/boundary verification. Automatic translation remains excluded. | **Offline CI accepted** — run #46184078496 (423 Python, 82 Node, 0 failures; D1 migrations and generated bilingual MLT frames passed). |
 | 2.12 | `tts_dubbing` | Evaluate free, locally runnable voice options and exact commercial-use training chains; keep TTS disabled pending human audio-quality acceptance. | **Feasibility assessment complete — gated_optional**; Piper, Kokoro-82M and MeloTTS compared; OpenVoice V2 flagged as consent-sensitive. Exact model/voice rights and audio audition still required. No voice selected or bundled. |
 | 2.13 | Supports Tasks 2.2–2.4 | Mobile transcript search, 50-word paging, inclusive range selection/correction, read-only source/timeline previews and explicit approval-gated cuts. Preserve timing/speaker/confidence, project revisions, undo/redo and JSON save/reopen. | **Offline CI accepted** — final regression run #46187014520, attempt 3, on `ad321751b29917f9df140449163d9ef4245d86e8` (446 Python, 84 Node, 0 failures; all D1 migrations passed). Hosted Worker/Android acceptance remains separate. |
-| 2.14 | All Stage 2 IDs | Test stale revisions, atomic rollback, confirmation gates, source preservation, malformed inputs, limits and undo/redo. | Planned |
-| 2.15 | All Stage 2 IDs | Run Python, Node/Worker, D1 and generated-media suites; verify rendered output and project save/reopen; update catalogue/status totals. | Planned |
+| 2.14 | All Stage 2 IDs | Cross-feature reliability, schema, revision, atomicity, confirmation, source-preservation, asset-security, quotas and provider-gate audit. | **Offline CI accepted** — run #46254004286 (458 Python, 92 Node, 0 failures/skips; D1 migrations passed). Existing coverage was reused; final gaps added for asset-count limit, pre-upload rights-metadata validation and optional-provider fail-closed behaviour. |
+| 2.15 | All Stage 2 IDs | Final full-suite verification, generated-media regression, D1 migration validation, capability/status reconciliation and Stage 2 closeout. | **Offline CI accepted** — run #46254004286; full Python/MLT suite, Node syntax/tests and all checked-in D1 migrations passed. Catalogue totals and handoff records reconciled. Hosted Worker/Android acceptance remains separate. |
 
 ## Existing functionality to preserve and reuse
 
@@ -185,3 +185,33 @@ Sources:
 - Search and preview are single-operation read-only analysis jobs; they do not invoke a video render. Correction uses the existing revision-checked manual edit route.
 - Verification: **445 Python tests passed**, **84 Node/Studio/Worker tests passed**, **0 Node failures**, and all checked-in D1 migrations applied successfully to in-memory SQLite. No D1 migration or runtime dependency was added.
 - Task 2.13 is accepted for offline CI scope. Hosted Worker/private-media integration and real Android-device acceptance remain unperformed; no deployment, merge or release occurred.
+
+
+## Task 2.14 — cross-feature reliability and security audit (offline CI accepted, 2026-11-29)
+
+**Verification:** [GitHub Actions run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) on commit `e034e3dc95a101837654ce8e4da4252d7b94bfae` — 458 Python tests, 92 Node/Studio/Worker tests, 0 failures, 0 skipped Node tests and all checked-in D1 migrations passed. The Python suite includes the repository's generated-media/MLT integration tests.
+
+- Reused the existing 62-operation audit: unique registry and dispatcher references; closed schemas; required fields; nested type/null checks; numeric bounds; confirmation metadata; stale revision rejection without mutation for all 62 operations; failed-batch rollback; and revisioned undo/redo.
+- Reused feature-level rollback, project JSON save/reopen and undo/redo tests for subtitles, transcripts/cuts, text styling/animation, title templates, bilingual tracks and graphics.
+- Reused project-model storage-key checks rejecting URLs, absolute POSIX/Windows paths, traversal, backslashes, empty segments and ASCII control characters.
+- Reused Worker checks for authenticated media/project routes, private-repository verification before signed delivery, image signatures/container structure/MIME/extension/dimensions, per-file/project byte quotas and upload rollback. Added a regression for the existing 100-asset project cap.
+- Added provider fail-closed coverage: automatic captions, AI stickers and TTS/dubbing stay `gated_optional`; manual subtitle/transcript workflows and native graphics remain available. No provider/model operation is enabled.
+- Fixed a validation-order defect: image provenance and rights-note decoding/length checks now happen before any private-storage request. Malformed encoding and over-limit metadata return HTTP 400 without upload or cleanup side effects.
+- No duplicate operation, runtime dependency, D1 migration, paid service, billing requirement or secret was introduced.
+
+**Review outcome: PASS WITH DEFERRED MINORS** for offline/code scope. No Critical or Important findings remain in the reviewed scope. Deferred production work: hosted Worker/private-media lifecycle acceptance and an explicit retention/deletion policy for private generated-media assets. A real Android-device acceptance test is also outstanding. This review was performed by the same ChatGPT session using the repository checklist, not by independent agents.
+
+
+## Task 2.15 — final Stage 2 verification and closeout (offline CI accepted, 2026-11-29)
+
+**Final verification:** [GitHub Actions run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) on commit `e034e3dc95a101837654ce8e4da4252d7b94bfae`.
+
+- Python: **458 passed**; the full `pytest tests -q` suite includes renderer and generated-media integration tests.
+- Node: **92 passed, 0 failed, 0 skipped**. Both `node --check public/studio.js` and `node --check src/index.js` passed before the Node test suite.
+- D1: all checked-in migrations applied successfully to an in-memory SQLite database.
+- Existing feature regressions cover rendered captions, title templates, animated text/karaoke, native graphics, measured silence cuts, freeze frames and pitch-preserving audio speed, with decoded media assertions.
+- Save/reopen, undo/redo, revision-conflict and private-asset persistence/recovery paths are covered by the existing feature suites.
+- Capability audit reconciles **118** capability entries: 21 prototype-verified, 23 partially implemented, 1 under test, 43 planned and 30 gated optional. The working Stage 2 registry contains 62 unique operations.
+- Tasks 2.5, 2.10 and 2.12 remain intentionally `gated_optional`; their feasibility research is complete, but optional AI providers are not enabled.
+- Task 2.4's historic authorization conflict is resolved by the user's explicit authorization. Its implementation/integration run #46000233242 and final CI run #46000546362 are retained as separate evidence; no reimplementation was duplicated.
+- Stage 2 is complete for the agreed **offline/code acceptance scope**. Hosted Worker/private-media end-to-end acceptance and a real Android-device acceptance test remain outstanding. No deployment, merge, release or Stage 3 implementation was performed.
