@@ -434,7 +434,7 @@ test("Saved-project manager exposes accessible search and status filters", () =>
   for (const status of ["all", "queued", "running", "completed", "failed"]) {
     assert.match(html, new RegExp('option value="' + status + '"'));
   }
-  const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(ids.length, new Set(ids).size, "HTML element IDs must not be duplicated");
 });
 
@@ -456,4 +456,11 @@ test("Saved-project filters distinguish no projects from no matches and disclose
   assert.match(html, /No saved projects match your search and status filters/);
   assert.match(html, /newest 100 saved projects/i);
   assert.match(html, /savedProjects\.length/);
+});
+
+
+test("Saved-project inline application script has valid JavaScript syntax", () => {
+  const inlineScript = html.match(/<script>\\s*([\\s\\S]*?)<\\/script>/);
+  assert.ok(inlineScript, "Expected the existing inline application script");
+  assert.doesNotThrow(() => new Function(inlineScript[1]));
 });
