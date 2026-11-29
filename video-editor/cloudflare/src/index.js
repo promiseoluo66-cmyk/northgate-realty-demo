@@ -750,7 +750,7 @@ async function importMediaAsset(request, env, id) {
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (bytes.length !== length) throw new Error("Uploaded image size does not match its declared size.");
       inspectStaticStickerImage(bytes, extension, uploadContentType);
-      uploadBody = bytes;
+      uploadBody = new Response(bytes).body;
       uploadContentType = uploadContentType.split(";")[0].trim().toLowerCase();
     }
     const uploaded = await uploadReleaseAsset(
@@ -925,7 +925,7 @@ async function relinkMediaAsset(request, env, id, assetId) {
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (bytes.length !== length) throw new Error("Replacement image size does not match its declared size.");
       inspectStaticStickerImage(bytes, extension, uploadContentType);
-      uploadBody = bytes;
+      uploadBody = new Response(bytes).body;
       uploadContentType = uploadContentType.split(";")[0].trim().toLowerCase();
     }
     const uploaded = await uploadReleaseAsset(
