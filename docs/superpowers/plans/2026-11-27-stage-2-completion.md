@@ -61,14 +61,14 @@
 - Add confirmed `transcript.apply_silence_cut` with `transcript_id`, `clip_id`, `source_start_us`, and `source_end_us`.
 - Review returns candidate IDs, exact source/timeline bounds, adjacent transcript words, measured duration, scan coverage, applicability and blockers. Apply revalidates the source interval against a fresh measurement and current project revision before editing.
 
-- [ ] Add tests for real measured gaps between adjacent words, no gap without measured silence, partial scans, no-audio assets, clip/source offsets, playback rates other than 1x, unsupported overlaps, locked tracks, transitions, linked groups, keyframes, stale revisions, confirmation, atomic rollback, undo and redo.
-- [ ] Run focused Python tests and confirm new tests fail for the intended missing behaviour.
-- [ ] Implement bounded server-side review and a shared atomic time-range cut helper; do not mutate during review.
-- [ ] Implement confirmed apply with fresh silence verification; preserve transcript and source asset; reject any ambiguous mapping.
-- [ ] Add Studio controls for choosing transcript/clip, running analysis, reviewing each candidate and approving one cut at a time. Display measured/partial coverage and adjacent words; label silence as a signal measurement, not a filler-word verdict.
-- [ ] Add UI tests for candidate rendering, blocked candidates, confirmation, errors and narrow-screen controls.
-- [ ] Run focused Python and Node tests; verify undo/redo and source preservation.
-- [ ] Commit the task.
+- [x] Add tests for real measured gaps between adjacent words, no gap without measured silence, partial scans, no-audio assets, clip/source offsets, playback rates other than 1x, unsupported overlaps, locked tracks, transitions, linked groups, keyframes, stale revisions, confirmation, atomic rollback, undo and redo.
+- [x] Run focused Python tests and confirm new tests fail for the intended missing behaviour.
+- [x] Implement bounded server-side review and a shared atomic time-range cut helper; do not mutate during review.
+- [x] Implement confirmed apply with fresh silence verification; preserve transcript and source asset; reject any ambiguous mapping.
+- [x] Add Studio controls for choosing transcript/clip, running analysis, reviewing each candidate and approving one cut at a time. Display measured/partial coverage and adjacent words; label silence as a signal measurement, not a filler-word verdict.
+- [x] Add UI tests for candidate rendering, blocked candidates, confirmation, errors and narrow-screen controls.
+- [x] Run focused Python and Node tests; verify undo/redo and source preservation.
+- [x] Commit the task.
 
 ## Task 2.5 — Automatic speech-to-text feasibility and gated integration
 
@@ -78,12 +78,12 @@
 
 **Interfaces:** Candidate transcription must produce the existing transcript word schema: `text`, `start_us`, `end_us`, optional `speaker_id` and `confidence`. The existing `transcript.import_words` remains the manual fallback.
 
-- [ ] Compare local/offline speech-to-text candidates using official licence, model size, download, runtime, hardware, privacy and maintenance evidence.
-- [ ] Record whether the whole workflow can run without paid billing, recurring usage, hidden credits or requiring the Android phone to remain on.
-- [ ] Define a repeatable real-footage benchmark: word error rate, word-boundary timing error, language coverage, noisy speech, music/background speech and failure handling.
-- [ ] If no candidate meets every gate, add evidence and keep `auto_captions` explicitly `gated_optional`; do not add a fake or placeholder transcription button.
-- [ ] If a candidate qualifies, write failing tests first, implement behind an explicit capability flag, and verify real-footage output and manual correction before enabling it.
-- [ ] Commit evidence and any qualifying implementation.
+- [x] Compare local/offline speech-to-text candidates using official licence, model size, download, runtime, hardware, privacy and maintenance evidence.
+- [x] Record whether the whole workflow can run without paid billing, recurring usage, hidden credits or requiring the Android phone to remain on.
+- [x] Define a repeatable real-footage benchmark: word error rate, word-boundary timing error, language coverage, noisy speech, music/background speech and failure handling.
+- [x] If no candidate meets every gate, add evidence and keep `auto_captions` explicitly `gated_optional`; do not add a fake or placeholder transcription button.
+- [x] If a candidate qualifies, write failing tests first, implement behind an explicit capability flag, and verify real-footage output and manual correction before enabling it.
+- [x] Commit evidence and any qualifying implementation.
 
 ## Task 2.6 — Expanded text styling
 
@@ -170,10 +170,10 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 - Create: `video-editor/architecture/STAGE_2_AI_STICKER_EVIDENCE.md`
 - Modify capability catalogue only after evidence review.
 
-- [ ] Research official model and service terms, zero-cost quota, commercial-use rights, privacy, model download size, hardware/runtime needs and output provenance.
-- [ ] Do not add a runtime dependency or UI control unless every gate passes and the user explicitly approves any external service connection.
-- [ ] Otherwise preserve `ai_stickers` as `gated_optional`, document why, and keep native editable graphics available.
-- [ ] Commit evidence.
+- [x] Research official model and service terms, zero-cost quota, commercial-use rights, privacy, model download size, hardware/runtime needs and output provenance.
+- [x] Do not add a runtime dependency or UI control unless every gate passes and the user explicitly approves any external service connection.
+- [x] Otherwise preserve `ai_stickers` as `gated_optional`, document why, and keep native editable graphics available.
+- [x] Commit evidence.
 
 ## Task 2.11 — Bilingual captions
 
@@ -195,10 +195,10 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 - Create: `video-editor/architecture/STAGE_2_TTS_DUBBING_EVIDENCE.md`
 - Modify capability catalogue only after evidence review.
 
-- [ ] Evaluate local/free TTS candidates against official licences, voice rights, language quality, model size, runtime, privacy and storage.
-- [ ] Do not clone a real person's voice or enable voice generation without explicit rights and user approval.
-- [ ] Keep `tts_dubbing` gated if any cost, licence or runtime question remains unresolved.
-- [ ] If a qualifying route exists, propose its exact data flow and tests separately before implementation; commit evidence.
+- [x] Evaluate local/free TTS candidates against official licences, voice rights, language quality, model size, runtime, privacy and storage.
+- [x] Do not clone a real person's voice or enable voice generation without explicit rights and user approval.
+- [x] Keep `tts_dubbing` gated if any cost, licence or runtime question remains unresolved.
+- [x] If a qualifying route exists, propose its exact data flow and tests separately before implementation; commit evidence.
 
 ## Task 2.13 — Mobile transcript and caption review interface
 
@@ -209,11 +209,11 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 
 **Interfaces:** Consume the existing transcript import/search/propose/apply operations and the Task 2.4 review/apply operations. Keep all destructive actions revision checked and confirmation gated.
 
-- [ ] Test transcript list/loading, search result selection, word/range selection, text correction, candidate review, blocked states and API errors.
-- [ ] Implement narrow-screen word list and range selection with accessible labels, clear selection state and bounded rendering for large transcripts.
-- [ ] Add manual transcript correction using existing import/edit operations; do not silently rewrite source timestamps.
-- [ ] Verify all actions use the selected transcript and clip IDs, and that stale revisions refresh rather than overwrite.
-- [ ] Commit.
+- [x] Test transcript list/loading, search result selection, word/range selection, text correction, candidate review, blocked states and API errors.
+- [x] Implement narrow-screen word list and range selection with accessible labels, clear selection state and bounded rendering for large transcripts.
+- [x] Add manual transcript correction using existing import/edit operations; do not silently rewrite source timestamps.
+- [x] Verify all actions use the selected transcript and clip IDs, and that stale revisions refresh rather than overwrite.
+- [x] Commit.
 
 ## Task 2.14 — Cross-feature reliability and security audit
 
@@ -224,12 +224,12 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 - Modify: `video-editor/cloudflare/tests/worker.test.mjs`
 - Add focused security regression tests where required.
 
-- [ ] Extend closed-schema, required-field, type/range, confirmation and stale-revision tests to every new operation.
-- [ ] Test batch rollback when a later operation fails, undo/redo across each new feature, and project reopening from persisted JSON.
-- [ ] Test untrusted imported assets, path traversal, malformed image data, resource exhaustion limits and private storage references.
-- [ ] Test that optional providers fail closed and manual workflows remain usable when unavailable.
-- [ ] Run the full existing Python, Node/Worker and D1 migration suites; resolve failures without weakening existing assertions.
-- [ ] Perform a security review of permissions, data retention, asset validation, external requests and generated-media storage; commit.
+- [x] Extend closed-schema, required-field, type/range, confirmation and stale-revision tests to every new operation.
+- [x] Test batch rollback when a later operation fails, undo/redo across each new feature, and project reopening from persisted JSON.
+- [x] Test untrusted imported assets, path traversal, malformed image data, resource exhaustion limits and private storage references.
+- [x] Test that optional providers fail closed and manual workflows remain usable when unavailable.
+- [x] Run the full existing Python, Node/Worker and D1 migration suites; resolve failures without weakening existing assertions.
+- [x] Perform a security review of permissions, data retention, asset validation, external requests and generated-media storage; commit.
 
 ## Task 2.15 — Final Stage 2 verification and status closeout
 
@@ -240,17 +240,20 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 - Modify: `video-editor/architecture/CAPCUT_PARITY_FEATURE_CATALOGUE.md`
 - Modify: `video-editor/architecture/49_OPERATION_IMPLEMENTATION_AUDIT.md` only if operation counts or audit scope changed.
 
-- [ ] Run `/usr/bin/python3 -m pytest tests -q` from `video-editor/`.
-- [ ] Run `node --check public/studio.js`, `node --check src/index.js`, and `node --test tests/*.test.mjs` from `video-editor/cloudflare/`.
-- [ ] Apply all checked-in D1 migrations to an in-memory SQLite database using the existing workflow procedure.
-- [ ] Run each real MLT render integration test, including silence/caption/text/animation/graphics fixtures, and decode the output frames/audio for assertions.
-- [ ] Verify save/reopen, undo/redo, private generated-asset persistence and recovery paths for all newly added media types.
-- [ ] Update each capability to `prototype_verified`, `partially_implemented`, `gated_optional` or `planned` based only on evidence; never mark an unimplemented/provider-gated feature complete.
-- [ ] Update status and task ledger with exact test counts, command results, commit SHAs and unresolved hosted/Android limitations.
-- [ ] Perform final code review and confirm the branch diff contains only intended files.
-- [ ] Stop at the Stage 2 boundary. Do not start Stage 3, merge, deploy, publish or release.
+- [x] Run `/usr/bin/python3 -m pytest tests -q` from `video-editor/`.
+- [x] Run `node --check public/studio.js`, `node --check src/index.js`, and `node --test tests/*.test.mjs` from `video-editor/cloudflare/`.
+- [x] Apply all checked-in D1 migrations to an in-memory SQLite database using the existing workflow procedure.
+- [x] Run each real MLT render integration test, including silence/caption/text/animation/graphics fixtures, and decode the output frames/audio for assertions.
+- [x] Verify save/reopen, undo/redo, private generated-asset persistence and recovery paths for all newly added media types.
+- [x] Update each capability to `prototype_verified`, `partially_implemented`, `gated_optional` or `planned` based only on evidence; never mark an unimplemented/provider-gated feature complete.
+- [x] Update status and task ledger with exact test counts, command results, commit SHAs and unresolved hosted/Android limitations.
+- [x] Perform final code review and confirm the branch diff contains only intended files.
+- [x] Stop at the Stage 2 boundary. Do not start Stage 3, merge, deploy, publish or release.
 
 ---
+
+
+**Final outcome — 2026-11-29:** Tasks 2.14 and 2.15 are offline-CI accepted. Final verification run [#46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) passed 458 Python tests, 92 Node tests (0 failures/0 skips), both JavaScript syntax checks and all checked-in D1 migrations. The full Python run includes MLT/generated-media integration coverage. Task 2.4 authorization was explicitly granted by the user on 2026-11-28; its implementation run #46000233242 and final verification run #46000546362 are separately recorded. Stage 2 is complete for offline/code acceptance only; hosted Worker/private-media and real Android acceptance remain deferred. Stage 3, merge, deployment and release have not started.
 
 ## Execution protocol
 

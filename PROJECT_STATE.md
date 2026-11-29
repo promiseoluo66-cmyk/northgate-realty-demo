@@ -1,9 +1,9 @@
 # Project State — New-Chat Handoff
 
-**Last reconciled:** 2026-11-28 (final audit and continuous-update instructions added)  
+**Last reconciled:** 2026-11-29 (Stage 2 offline/code closeout and Task 2.14/2.15 verification recorded)  
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
-**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 in progress; Stage 3 not started.
+**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 complete for offline/code acceptance; Stage 3 not started.
 
 > This file is the quick handoff for a new ChatGPT conversation. It is a current-state summary, not a replacement for the detailed plans, source code, tests, or architecture records linked below. Verify the live GitHub state before acting.
 
@@ -56,7 +56,7 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.1 — Manual subtitle editing and SRT/VTT import/export | Offline CI accepted | Hosted/Android acceptance remains separate |
 | 2.2 — Word timing and transcript search | Offline CI accepted | Hosted/Android acceptance remains separate |
 | 2.3 — Transcript-driven editing | Offline CI accepted | One selected source clip/track; unsupported mappings remain blocked |
-| 2.4 — Measured silence review and approved cuts | **Conflicting records — see Section 6** | Do not start, repeat, or modify until the user resolves the conflict |
+| 2.4 — Measured silence review and approved cuts | Offline CI accepted | User authorization on 2026-11-28 reconciled. Implementation run #46000233242; final CI run #46000546362. No reimplementation needed. |
 | 2.5 — Automatic speech-to-text | Feasibility evidence complete; `gated_optional` | Real-footage quality/runtime acceptance is still missing; do not enable by assumption |
 | 2.6 — Expanded text styling | Offline CI accepted | Recorded in the Stage 2 execution ledger; generated RGBA/ASS renderer tests cover advanced text styling. |
 | 2.7 — Text/caption/word-highlight animation | Offline CI accepted | Run #46078537336: 338 Python, 73 Node, generated-media and D1 migration checks passed. |
@@ -66,27 +66,27 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.11 — Bilingual manual caption tracks | Offline CI accepted | Run #46184078496: 423 Python, 82 Node, D1 migrations and decoded overlapping bilingual MLT frames passed; automatic translation remains excluded |
 | 2.12 — TTS and dubbing | Feasibility assessment complete; `gated_optional` | Piper, Kokoro-82M and MeloTTS screened; OpenVoice V2 flagged as consent-sensitive. Exact voice/model-data rights and audio audition still required. TTS stays disabled. |
 | 2.13 — Mobile transcript/caption review interface | Offline CI accepted | Final regression run #46187014520, attempt 3, passed: 446 Python, 84 Node, 0 failures; all D1 migrations passed. JSON save/reopen and the TTS-disabled guard are tested. Hosted/Android acceptance remains outstanding. |
-| 2.14 — Cross-feature reliability and security audit | Planned | Not recorded as complete |
-| 2.15 — Final Stage 2 verification and closeout | Planned | Must be completed before Stage 3 |
+| 2.14 — Cross-feature reliability and security audit | Offline CI accepted | Run #46254004286: 458 Python, 92 Node, 0 failures/skips, D1 migrations passed. Existing audit extended with missing asset-limit, provider-gate and pre-upload metadata checks. |
+| 2.15 — Final Stage 2 verification and closeout | Offline CI accepted | Run #46254004286: full Python/MLT suite, Node syntax/tests and D1 migrations passed; capability totals and records reconciled. |
 
 The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the detailed implementation steps for Tasks 2.4–2.15. Reconcile plan checkboxes with source code, tests, CI evidence, and the capability ledger.
 
 ## 5. Current objective and stopping point
 
-Tasks 2.8, 2.9, 2.11 and 2.13 are accepted for the offline CI scope. Task 2.12 feasibility research is complete, but TTS remains disabled and gated_optional. The next Stage 2 work is Task 2.14 reliability/security audit and Task 2.15 final verification; neither has been started. Task 2.10 remains deferred. Do not begin further Stage 2 tasks or Stage 3 without the user's direction.
+Stage 2 is complete for the agreed offline/code acceptance scope. Tasks 2.1–2.4, 2.6–2.9, 2.11 and 2.13 are offline-CI accepted. Tasks 2.5, 2.10 and 2.12 have completed feasibility assessments and remain intentionally `gated_optional`; no optional AI provider is enabled. Tasks 2.14 and 2.15 passed final full-suite verification in run #46254004286 (458 Python, 92 Node, 0 failures/skips, D1 migrations passed).
 
-Do not begin Stage 3 until Stage 2 closeout is supported by evidence and the user explicitly authorises Stage 3.
+Stage 3 has not started and requires the user's separate authorization. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
 
-## 6. Important status conflict — Task 2.4
+## 6. Task 2.4 authorization and evidence reconciliation
 
-The records disagree:
+The former Task 2.4 record conflict is resolved. The user explicitly authorized the Task 2.4 scope on 2026-11-28, and implementation was already complete on `video-editor-lab`. The evidence represents two separate workflow events:
 
-1. `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` marks Task 2.4 as offline-CI accepted and records final run **#46000546362**.
-2. `AGENTS.md` and the approved GPT-controlled workflow design say not to begin Stage 2 Task 2.4 unless the user separately authorises it.
-3. `docs/superpowers/plans/2026-11-27-stage-2-completion.md` still contains unchecked implementation steps for Task 2.4.
-4. The capability ledger's Task 2.4 summary cites final run **#46000546362**, while its detailed Task 2.4 evidence section cites run **#46000233242**. These may be separate runs, but the records do not explain the difference; verify the run records before treating either as the definitive final evidence.
+1. Run [#46000233242](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46000233242) on commit `c8bb6b24835a188f689aaf111b84ba7aa9440039` verified the implementation/integration path.
+2. Run [#46000546362](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46000546362) on commit `6acbade5e6ca0de7022c1d3ae62a546179af8e7d` was the subsequent full verification: 314 Python tests, 69 Node tests, D1 migrations and the real MLT silence-cut render passed.
 
-**Safe rule:** Treat Task 2.4 as blocked from further work until the user resolves the discrepancy. Do not repeat its implementation, mark it complete, or change its status based only on an assumption. Show the conflicting records and ask for the one decision needed before touching Task 2.4.
+The older unchecked plan steps and approval-gate text were historical records, not evidence that Task 2.4 needed to be implemented again. The task remains confirmation-gated at runtime. No duplicate implementation was made.
+
+Future destructive actions still require explicit human confirmation, current revisions and the existing atomic edit path. The standing project rule requiring separate approval before beginning a gated task remains valid for any future unapproved work.
 
 ## 7. Required ChatGPT workflow and tools
 
@@ -418,3 +418,15 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - Correction data is covered by a canonical project JSON save/reopen round-trip test.
 - Final offline CI: [run #46187014520](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46187014520), attempt 3, on test commit `ad321751b29917f9df140449163d9ef4245d86e8` — **446 Python tests passed, 84 Node/Studio/Worker tests passed, 0 failures**, and all checked-in D1 migrations passed in-memory SQLite validation. The save/reopen regression preserves corrected text, original timing, speaker IDs and confidence values; the TTS-disabled feasibility guard also passed. Hosted Worker and actual Android-device acceptance remain outstanding; no deployment, merge or release occurred.
 - `main`, Task 2.10, and the separately governed Task 2.4 were not modified. Tasks 2.14 and 2.15 remain planned and were not started.
+
+
+## 16. Stage 2 final closeout — 2026-11-29
+
+- **Stage 2 status:** complete for offline/code acceptance on `video-editor-lab`.
+- **Final verification:** [GitHub Actions run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) on commit `e034e3dc95a101837654ce8e4da4252d7b94bfae`: **458 Python passed**, **92 Node passed**, **0 failures**, **0 skipped Node tests**, both JavaScript syntax checks passed, and all checked-in D1 migrations applied successfully. The full Python run includes the MLT/generated-media integration tests.
+- **Task 2.14:** cross-feature reliability/security audit passed. The review reuses the 62-operation schema/revision/transaction audit, feature-level persistence tests, project asset-path checks, Worker authentication/private-storage checks, image structure checks and quota coverage. New regressions cover the 100-asset limit, optional-provider fail-closed behavior and invalid image rights metadata before upload. The Worker metadata-ordering defect was corrected.
+- **Task 2.15:** final Python/MLT, Node/Worker, D1, save/reopen, undo/redo and capability/status reconciliation completed.
+- **Catalogue:** 118 entries; 21 prototype-verified, 23 partially implemented, 1 under test, 43 planned and 30 gated optional. The Stage 2 tool registry contains 62 unique operations.
+- **Gated capabilities:** automatic speech-to-text, AI stickers and TTS/dubbing remain disabled and `gated_optional`. Manual captions, user-timed transcripts and native graphics remain available.
+- **Deferred acceptance:** no hosted Worker/private-media lifecycle acceptance or real Android-device acceptance was performed. A private generated-media retention/deletion policy must be defined before production.
+- **Release boundary:** `main` remains untouched; no merge, deployment, release or Stage 3 implementation occurred. Stage 3 needs separate user authorization.
