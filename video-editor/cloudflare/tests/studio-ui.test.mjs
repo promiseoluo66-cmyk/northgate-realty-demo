@@ -460,7 +460,7 @@ test("Saved-project filters distinguish no projects from no matches and disclose
 
 
 test("Saved-project inline application script has valid JavaScript syntax", () => {
-  const inlineScript = html.match(/<script>\\s*([\\s\\S]*?)<\\/script>/);
+  const inlineScript = html.match(/<script>\s*([\s\S]*?)<\/script>/);
   assert.ok(inlineScript, "Expected the existing inline application script");
   assert.doesNotThrow(() => new Function(inlineScript[1]));
 });
