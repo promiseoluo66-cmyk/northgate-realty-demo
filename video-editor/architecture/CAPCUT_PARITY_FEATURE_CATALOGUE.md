@@ -35,12 +35,16 @@ Verified engine capabilities include:
 
 The combined master catalogue contains **118 capability entries**. This is a product-scope catalogue, not a count of registered tools. The Stage 1 Studio implementation has 52 unique registered operations, extending the 34-tool Stable baseline.
 
+Stage 2 extends the working tool registry to **62 unique registered operations**. The 52-operation figure above is the historical Stage 1 checkpoint, not the current registry size.
+
 The combined master catalogue now contains **118 capability entries**:
-**19 prototype-verified**, **23 partially implemented**, **1 under test**,
-**44 planned**, and **31 gated optional**. It retains 112 CapCut-style entries
-and adds six cross-repository capabilities for transcript-driven editing,
-audio synchronisation, technical quality inspection, visual review evidence,
-reference matching, and workflow receipts. The full per-feature audit is in
+**21 prototype-verified**, **23 partially implemented**, **1 under test**,
+**43 planned**, and **30 gated optional**. These totals are checked against
+the machine-readable capability rows by an automated Python regression test.
+It retains 112 CapCut-style entries and adds six cross-repository capabilities
+for transcript-driven editing, audio synchronisation, technical quality
+inspection, visual review evidence, reference matching, and workflow receipts.
+The full per-feature audit is in
 [CAPCUT_PARITY_CAPABILITIES.json](CAPCUT_PARITY_CAPABILITIES.json), with the
 four-repository comparison in [MASTER_CAPABILITY_AUDIT.md](MASTER_CAPABILITY_AUDIT.md).
 
