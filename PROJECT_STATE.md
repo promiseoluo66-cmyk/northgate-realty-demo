@@ -1,9 +1,9 @@
 # Project State — New-Chat Handoff
 
-**Last reconciled:** 2026-11-29 (Stage 2 offline/code closeout and Task 2.14/2.15 verification recorded)  
+**Last reconciled:** 2026-11-29 (Task 3.1 offline/code acceptance recorded)  
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
-**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 complete for offline/code acceptance; Stage 3 not started.
+**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 complete for offline/code acceptance; Stage 3 in progress; Task 3.1 passed offline/code acceptance.
 
 > This file is the quick handoff for a new ChatGPT conversation. It is a current-state summary, not a replacement for the detailed plans, source code, tests, or architecture records linked below. Verify the live GitHub state before acting.
 
@@ -431,3 +431,17 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - **Gated capabilities:** automatic speech-to-text, AI stickers and TTS/dubbing remain disabled and `gated_optional`. Manual captions, user-timed transcripts and native graphics remain available.
 - **Deferred acceptance:** no hosted Worker/private-media lifecycle acceptance or real Android-device acceptance was performed. A private generated-media retention/deletion policy must be defined before production.
 - **Release boundary:** `main` remains untouched; no merge, deployment, release or Stage 3 implementation occurred. Stage 3 needs separate user authorization.
+
+
+## 17. Stage 3 start and Task 3.1 closeout — 2026-11-29
+
+- **Stage 3 status:** In progress. The approved 14-task roadmap is recorded in `video-editor/architecture/STAGE_3_EXECUTION_PLAN.md`. Task 3.1 is offline/code accepted; Tasks 3.2–3.14 remain not started. Stage 3 is not complete.
+- **Task 3.1:** Project and Media Management. Existing project revision persistence, recovery, saved-project opening/rename, media import, media-bin search and organisation, and media relinking were inspected and reused. No duplicate project/media subsystem was created.
+- **New Task 3.1 functionality:** Accessible saved-project search by case-insensitive project name or ID; status filtering for All, Queued, Running, Completed and Failed; combined filters; distinct no-project/no-match messages; and clear disclosure that the existing API returns only the newest 100 projects.
+- **Changed application/test paths:** `video-editor/cloudflare/public/index.html`; `video-editor/cloudflare/tests/studio-ui.test.mjs`.
+- **Implementation commit:** `db4b3e0a95a83807ea4755ed77abea8d9c94cbd8`. **Final test-hardening commit:** `e606dab99e4c591a7d3d22e87117aa9f9e97a782`.
+- **Offline verification:** [GitHub Actions run #332](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46276025345) succeeded on `e606dab99e4c591a7d3d22e87117aa9f9e97a782): **458 Python tests passed; 97 Node tests passed; 0 Node failures;** both existing JavaScript syntax checks passed; the saved-project inline script syntax test passed; and all checked-in D1 migrations applied successfully to in-memory SQLite.
+- **TDD process qualification:** Regression tests were committed before the UI implementation. The initial test-only Actions run (#329) was cancelled before its Node test step executed after the implementation commit superseded it. Therefore a red test result was not observed in CI; the final full suite passed after implementation.
+- **Review outcome:** PASS WITH DEFERRED MINORS. No Critical or Important implementation/security/cost findings were identified. The TDD red-phase CI observation is recorded as a process minor.
+- **Deferred acceptance:** Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding. No deployment, merge, release, production infrastructure change, paid service, billing activation or new runtime dependency was introduced.
+- **Branch boundary:** All work remains on `video-editor-lab`; `main` and unrelated repositories were not modified.
