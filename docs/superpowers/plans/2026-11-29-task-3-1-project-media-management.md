@@ -1,6 +1,6 @@
 # Task 3.1 — Project and Media Management Implementation Plan
 
-**Status:** Revised plan — awaiting approval of the corrected file boundary  
+**Status:** Approved and implemented — offline/code acceptance passed  
 **Date:** 2026-11-29  
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Branch:** `video-editor-lab`  
@@ -115,3 +115,16 @@ The latest observed workflow run before this plan:
 - D1 migration validation: passed
 
 These are baseline results, not evidence that Task 3.1 changes have passed.
+
+
+## 9. Implementation and verification record — 2026-11-29
+
+- User explicitly approved the corrected plan before application-code changes.
+- Implemented in `video-editor/cloudflare/public/index.html`, the actual file containing the saved-project manager markup and inline application script.
+- Added regression coverage in `video-editor/cloudflare/tests/studio-ui.test.mjs`, including unique IDs, accessible controls, search by name/ID, case-insensitive matching, status and combined filters, no-match messaging, newest-100 disclosure, and inline-script syntax validation.
+- Implementation commit: `db4b3e0a95a83807ea4755ed77abea8d9c94cbd8`.
+- Final test-hardening commit: `e606dab99e4c591a7d3d22e87117aa9f9e97a782`.
+- Verification: [GitHub Actions run #332](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46276025345) passed on `e606dab99e4c591a7d3d22e87117aa9f9e97a782`: 458 Python tests, 97 Node tests, 0 Node failures, both existing JavaScript syntax checks, inline application script syntax validation, and in-memory D1 migration validation.
+- TDD process note: tests were committed before application code. The initial test-only CI run (#329) was superseded and cancelled before its Node test step ran, so a red test result was not observed in CI. The final suite passed after implementation.
+- Existing project recovery, revision persistence, project open/rename, media search/organisation and relinking were reused without rebuilding them.
+- Hosted Worker/private-media and actual Android-device acceptance remain outstanding. No deployment, merge, release, paid service, billing or production infrastructure change occurred.
