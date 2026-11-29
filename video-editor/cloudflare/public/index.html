@@ -85,6 +85,10 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
 .edit-panel{margin-top:14px;padding:12px;border:1px solid #344562;border-radius:12px;background:#101a2d}
 .edit-panel h3{font-size:14px;margin:0 0 10px}
 .saved-project-list{display:grid;grid-template-columns:1fr;gap:7px;margin-top:9px}
+.saved-project-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.65fr);gap:9px;margin-top:10px}
+.saved-project-filters label{display:block;min-width:0;color:#aebcda;font-size:11px}
+.saved-project-filters input,.saved-project-filters select{width:100%;margin-top:4px;padding:9px;font-size:13px}
+@media(max-width:480px){.saved-project-filters{grid-template-columns:1fr}}
 .saved-project-item{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;gap:4px;padding:10px;border:1px solid #344562;border-radius:9px;background:#121d31;color:#e8eeff}
 .saved-project-item strong{font-size:12px}
 .saved-project-item span{font-size:11px;color:#9baccc}
@@ -509,6 +513,19 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   <div class="edit-actions">
     <button class="btn secondary" id="refresh-saved-projects" type="button">Refresh saved projects</button>
   </div>
+  <div class="saved-project-filters">
+    <label for="saved-project-search">Search saved projects<input id="saved-project-search" type="search" autocomplete="off" placeholder="Search by project name or ID"></label>
+    <label for="saved-project-filter">Filter by status
+      <select id="saved-project-filter">
+        <option value="all">All statuses</option>
+        <option value="queued">Queued</option>
+        <option value="running">Running</option>
+        <option value="completed">Completed</option>
+        <option value="failed">Failed</option>
+      </select>
+    </label>
+  </div>
+  <p class="hint">Search and status filters apply to the newest 100 saved projects returned by the server.</p>
   <p id="saved-project-status" class="hint" aria-live="polite">Saved projects will appear here.</p>
   <div id="saved-project-list" class="saved-project-list" aria-label="Saved projects"></div>
 </section>
@@ -526,6 +543,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
 let apiToken="";
 let activeJobId="";
 let loadedProjectRevision=0;
+let savedProjects=[];
 let pollHandle=null;
 const $=id=>document.getElementById(id);
 function message(id,text,type){$(id).textContent=text;$(id).className="status"+(type?" "+type:"");}
@@ -631,10 +649,29 @@ async function openSavedProject(){
   catch(e){message("render-status",e.message,"error");}
 }
 function renderSavedProjects(projects){
+  if(Array.isArray(projects))savedProjects=projects;
   const host=$("saved-project-list");host.replaceChildren();
-  if(!projects.length){$("saved-project-status").textContent="No saved projects with recovery checkpoints were found.";return;}
-  $("saved-project-status").textContent=projects.length+" saved project(s) available.";
-  projects.forEach(project=>{
+  const status=$("saved-project-status");
+  if(!savedProjects.length){
+    status.textContent="No saved projects with recovery checkpoints were found in the newest 100 projects.";
+    return;
+  }
+  const query=$("saved-project-search").value.trim().toLowerCase();
+  const selectedStatus=$("saved-project-filter").value.toLowerCase();
+  const filtered=savedProjects.filter(project=>{
+    const searchable=(String(project.name||"")+" "+String(project.id||"")).toLowerCase();
+    const matchesQuery=!query||searchable.includes(query);
+    const projectStatus=String(project.status||"saved").toLowerCase();
+    const matchesStatus=selectedStatus==="all"||projectStatus===selectedStatus;
+    return matchesQuery&&matchesStatus;
+  });
+  if(!filtered.length){
+    status.textContent="No saved projects match your search and status filters. Clear or change a filter to see more.";
+    return;
+  }
+  status.textContent="Showing "+filtered.length+" of "+savedProjects.length+
+    " saved project(s) from the newest 100 returned by the server.";
+  filtered.forEach(project=>{
     const button=document.createElement("button");
     button.type="button";button.className="saved-project-item";
     const name=document.createElement("strong");name.textContent=project.name||"Untitled project";
@@ -867,6 +904,8 @@ $("show-project").addEventListener("click",()=>loadProject(true));
 $("studio-open-project").addEventListener("click",openSavedProject);
 $("studio-rename-project").addEventListener("click",renameCurrentProject);
 $("refresh-saved-projects").addEventListener("click",loadSavedProjects);
+$("saved-project-search").addEventListener("input",()=>renderSavedProjects());
+$("saved-project-filter").addEventListener("change",()=>renderSavedProjects());
 $("studio-import-media").addEventListener("click",importStudioMedia);
 $("studio-import-subtitles").addEventListener("click",importStudioSubtitles);
 $("studio-media-files").addEventListener("change",()=>{
