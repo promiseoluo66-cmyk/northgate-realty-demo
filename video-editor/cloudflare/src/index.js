@@ -726,6 +726,22 @@ async function importMediaAsset(request, env, id) {
   const assetId = "media-" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   const storageKey = assetId + extension;
   const uploadName = assetId + "-" + filename;
+  const imageRightsMetadata = {};
+  if (mediaType === "image") {
+    let provenance = request.headers.get("x-media-provenance") || "";
+    let rightsNote = request.headers.get("x-media-rights-note") || "";
+    try {
+      provenance = decodeURIComponent(provenance);
+      rightsNote = decodeURIComponent(rightsNote);
+    } catch (_) {
+      return json({ error: "Image provenance metadata could not be decoded." }, 400);
+    }
+    if (provenance.length > 200 || rightsNote.length > 500) {
+      return json({ error: "Image provenance or rights note is too long." }, 400);
+    }
+    if (provenance.trim()) imageRightsMetadata.provenance = provenance.trim();
+    if (rightsNote.trim()) imageRightsMetadata.rights_note = rightsNote.trim();
+  }
   let releaseAssetId = null;
   try {
     let uploadBody = request.body;
@@ -758,17 +774,9 @@ async function importMediaAsset(request, env, id) {
       size_bytes: length,
       release_asset_id: releaseAssetId,
       folder: "Unsorted",
-      tags: []
+      tags: [],
+      ...imageRightsMetadata
     };
-    if (mediaType === "image") {
-      let provenance = request.headers.get("x-media-provenance") || "";
-      let rightsNote = request.headers.get("x-media-rights-note") || "";
-      try { provenance = decodeURIComponent(provenance); rightsNote = decodeURIComponent(rightsNote); }
-      catch (_) { throw new Error("Image provenance metadata could not be decoded."); }
-      if (provenance.length > 200 || rightsNote.length > 500) throw new Error("Image provenance or rights note is too long.");
-      if (provenance.trim()) asset.provenance = provenance.trim();
-      if (rightsNote.trim()) asset.rights_note = rightsNote.trim();
-    }
     if (durationUs !== null) asset.duration_us = durationUs;
     project.assets.push(asset);
     project.revision = revision + 1;

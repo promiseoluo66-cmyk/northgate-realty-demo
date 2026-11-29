@@ -119,12 +119,12 @@ class CapabilityCatalogueTests(unittest.TestCase):
     def test_markdown_capability_status_summary_matches_machine_readable_catalogue(self):
         markdown = CAPABILITY_MARKDOWN_PATH.read_text(encoding="utf-8")
         summary = re.search(
-            r"contains \\*\\*(\\d+) capability entries\\*\\*:\\s*"
-            r"\\*\\*(\\d+) prototype-verified\\*\\*,\\s*"
-            r"\\*\\*(\\d+) partially implemented\\*\\*,\\s*"
-            r"\\*\\*(\\d+) under test\\*\\*,\\s*"
-            r"\\*\\*(\\d+) planned\\*\\*, and\\s*"
-            r"\\*\\*(\\d+) gated optional\\*\\*",
+            r"contains \*\*(\d+) capability entries\*\*:\s*"
+            r"\*\*(\d+) prototype-verified\*\*,\s*"
+            r"\*\*(\d+) partially implemented\*\*,\s*"
+            r"\*\*(\d+) under test\*\*,\s*"
+            r"\*\*(\d+) planned\*\*, and\s*"
+            r"\*\*(\d+) gated optional\*\*",
             markdown,
             flags=re.IGNORECASE,
         )
