@@ -424,3 +424,36 @@ test("Mobile Studio exposes bounded transcript search, range review and safe cor
   assert.match(html, /word timestamps are preserved/);
   assert.doesNotMatch(studioScript, /\.innerHTML\s*=/);
 });
+
+
+test("Saved-project manager exposes accessible search and status filters", () => {
+  assert.match(html, /id="saved-project-search"[^>]*type="search"/);
+  assert.match(html, /label for="saved-project-search"/);
+  assert.match(html, /id="saved-project-filter"/);
+  assert.match(html, /label for="saved-project-filter"/);
+  for (const status of ["all", "queued", "running", "completed", "failed"]) {
+    assert.match(html, new RegExp('option value="' + status + '"'));
+  }
+  const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(ids.length, new Set(ids).size, "HTML element IDs must not be duplicated");
+});
+
+test("Saved-project filtering searches names and IDs case-insensitively and combines status", () => {
+  assert.match(html, /let savedProjects=\[\]/);
+  assert.match(html, /function renderSavedProjects\(projects\)/);
+  assert.match(html, /saved-project-search/);
+  assert.match(html, /saved-project-filter/);
+  assert.match(html, /\.toLowerCase\(\)/);
+  assert.match(html, /project\.name[^;]*project\.id|project\.id[^;]*project\.name/);
+  assert.match(html, /project\.status/);
+  assert.match(html, /savedProjects\.filter/);
+  assert.match(html, /addEventListener\("input"/);
+  assert.match(html, /addEventListener\("change"/);
+});
+
+test("Saved-project filters distinguish no projects from no matches and disclose the newest-100 limit", () => {
+  assert.match(html, /No saved projects with recovery checkpoints were found/);
+  assert.match(html, /No saved projects match your search and status filters/);
+  assert.match(html, /newest 100 saved projects/i);
+  assert.match(html, /savedProjects\.length/);
+});
