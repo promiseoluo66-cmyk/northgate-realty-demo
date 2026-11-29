@@ -66,14 +66,14 @@ The current `video-editor/architecture/STAGE_2_EXECUTION_PLAN.md` records:
 | 2.11 — Bilingual manual caption tracks | Offline CI accepted | Run #46184078496: 423 Python, 82 Node, D1 migrations and decoded overlapping bilingual MLT frames passed; automatic translation remains excluded |
 | 2.12 — TTS and dubbing | Feasibility assessment complete; `gated_optional` | Piper, Kokoro-82M and MeloTTS screened; OpenVoice V2 flagged as consent-sensitive. Exact voice/model-data rights and audio audition still required. TTS stays disabled. |
 | 2.13 — Mobile transcript/caption review interface | Offline CI accepted | Final regression run #46187014520, attempt 3, passed: 446 Python, 84 Node, 0 failures; all D1 migrations passed. JSON save/reopen and the TTS-disabled guard are tested. Hosted/Android acceptance remains outstanding. |
-| 2.14 — Cross-feature reliability and security audit | Offline CI accepted | Run #46254004286: 458 Python, 92 Node, 0 failures/skips, D1 migrations passed. Existing audit extended with missing asset-limit, provider-gate and pre-upload metadata checks. |
-| 2.15 — Final Stage 2 verification and closeout | Offline CI accepted | Run #46254004286: full Python/MLT suite, Node syntax/tests and D1 migrations passed; capability totals and records reconciled. |
+| 2.14 — Cross-feature reliability and security audit | Offline CI accepted | Run #46254440374: 458 Python, 93 Node, 0 failures/skips, D1 migrations passed. Existing audit extended with missing asset-limit, provider-gate and pre-upload metadata checks. |
+| 2.15 — Final Stage 2 verification and closeout | Offline CI accepted | Run #46254440374: full Python/MLT suite, Node syntax/tests and D1 migrations passed; capability totals and records reconciled. |
 
 The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the detailed implementation steps for Tasks 2.4–2.15. Reconcile plan checkboxes with source code, tests, CI evidence, and the capability ledger.
 
 ## 5. Current objective and stopping point
 
-Stage 2 is complete for the agreed offline/code acceptance scope. Tasks 2.1–2.4, 2.6–2.9, 2.11 and 2.13 are offline-CI accepted. Tasks 2.5, 2.10 and 2.12 have completed feasibility assessments and remain intentionally `gated_optional`; no optional AI provider is enabled. Tasks 2.14 and 2.15 passed final full-suite verification in run #46254004286 (458 Python, 92 Node, 0 failures/skips, D1 migrations passed).
+Stage 2 is complete for the agreed offline/code acceptance scope. Tasks 2.1–2.4, 2.6–2.9, 2.11 and 2.13 are offline-CI accepted. Tasks 2.5, 2.10 and 2.12 have completed feasibility assessments and remain intentionally `gated_optional`; no optional AI provider is enabled. Tasks 2.14 and 2.15 passed final full-suite verification in run #46254440374 (458 Python, 93 Node, 0 failures/skips, D1 migrations passed).
 
 Stage 3 has not started and requires the user's separate authorization. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
 
@@ -423,8 +423,8 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 ## 16. Stage 2 final closeout — 2026-11-29
 
 - **Stage 2 status:** complete for offline/code acceptance on `video-editor-lab`.
-- **Final verification:** [GitHub Actions run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) on commit `e034e3dc95a101837654ce8e4da4252d7b94bfae`: **458 Python passed**, **92 Node passed**, **0 failures**, **0 skipped Node tests**, both JavaScript syntax checks passed, and all checked-in D1 migrations applied successfully. The full Python run includes the MLT/generated-media integration tests.
-- **Task 2.14:** cross-feature reliability/security audit passed. The review reuses the 62-operation schema/revision/transaction audit, feature-level persistence tests, project asset-path checks, Worker authentication/private-storage checks, image structure checks and quota coverage. New regressions cover the 100-asset limit, optional-provider fail-closed behavior and invalid image rights metadata before upload. The Worker metadata-ordering defect was corrected.
+- **Final verification:** [GitHub Actions run #46254440374](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374) on commit `e034e3dc95a101837654ce8e4da4252d7b94bfae`: **458 Python passed**, **93 Node passed**, **0 failures**, **0 skipped Node tests**, both JavaScript syntax checks passed, and all checked-in D1 migrations applied successfully. The full Python run includes the MLT/generated-media integration tests.
+- **Task 2.14:** cross-feature reliability/security audit passed. The review reuses the 62-operation schema/revision/transaction audit, feature-level persistence tests, project asset-path checks, Worker authentication/private-storage checks, image structure checks and quota coverage. New regressions cover the 100-asset limit, optional-provider fail-closed behaviour, invalid image rights metadata before upload and a successful private PNG sticker upload with saved rights metadata and undo history. The image upload/relink stream handling was corrected.
 - **Task 2.15:** final Python/MLT, Node/Worker, D1, save/reopen, undo/redo and capability/status reconciliation completed.
 - **Catalogue:** 118 entries; 21 prototype-verified, 23 partially implemented, 1 under test, 43 planned and 30 gated optional. The Stage 2 tool registry contains 62 unique operations.
 - **Gated capabilities:** automatic speech-to-text, AI stickers and TTS/dubbing remain disabled and `gated_optional`. Manual captions, user-timed transcripts and native graphics remain available.

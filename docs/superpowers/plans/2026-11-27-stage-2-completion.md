@@ -82,7 +82,7 @@
 - [x] Record whether the whole workflow can run without paid billing, recurring usage, hidden credits or requiring the Android phone to remain on.
 - [x] Define a repeatable real-footage benchmark: word error rate, word-boundary timing error, language coverage, noisy speech, music/background speech and failure handling.
 - [x] If no candidate meets every gate, add evidence and keep `auto_captions` explicitly `gated_optional`; do not add a fake or placeholder transcription button.
-- [x] If a candidate qualifies, write failing tests first, implement behind an explicit capability flag, and verify real-footage output and manual correction before enabling it.
+- [x] Conditional provider implementation was not applicable: no candidate passed the cost, quality and runtime gates, so no transcription provider code or UI was enabled.
 - [x] Commit evidence and any qualifying implementation.
 
 ## Task 2.6 — Expanded text styling
@@ -198,7 +198,7 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 - [x] Evaluate local/free TTS candidates against official licences, voice rights, language quality, model size, runtime, privacy and storage.
 - [x] Do not clone a real person's voice or enable voice generation without explicit rights and user approval.
 - [x] Keep `tts_dubbing` gated if any cost, licence or runtime question remains unresolved.
-- [x] If a qualifying route exists, propose its exact data flow and tests separately before implementation; commit evidence.
+- [x] No engine/voice passed every rights, quality and runtime gate; TTS remains disabled. Any future qualifying route requires a separate data-flow proposal and approval.
 
 ## Task 2.13 — Mobile transcript and caption review interface
 
@@ -253,7 +253,7 @@ Hosted Worker/live-media and Android acceptance remain separate and were not per
 ---
 
 
-**Final outcome — 2026-11-29:** Tasks 2.14 and 2.15 are offline-CI accepted. Final verification run [#46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) passed 458 Python tests, 92 Node tests (0 failures/0 skips), both JavaScript syntax checks and all checked-in D1 migrations. The full Python run includes MLT/generated-media integration coverage. Task 2.4 authorization was explicitly granted by the user on 2026-11-28; its implementation run #46000233242 and final verification run #46000546362 are separately recorded. Stage 2 is complete for offline/code acceptance only; hosted Worker/private-media and real Android acceptance remain deferred. Stage 3, merge, deployment and release have not started.
+**Final outcome — 2026-11-29:** Tasks 2.14 and 2.15 are offline-CI accepted. Final verification run [#46254440374](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374) passed 458 Python tests, 93 Node tests (0 failures/0 skips), both JavaScript syntax checks and all checked-in D1 migrations. The full Python run includes MLT/generated-media integration coverage. Task 2.4 authorization was explicitly granted by the user on 2026-11-28; its implementation run #46000233242 and final verification run #46000546362 are separately recorded. Stage 2 is complete for offline/code acceptance only; hosted Worker/private-media and real Android acceptance remain deferred. Stage 3, merge, deployment and release have not started.
 
 ## Execution protocol
 

@@ -722,7 +722,7 @@
     "production_warning": "This catalogue is not evidence that all listed capabilities exist in the current app."
   },
   "audit": {
-    "audited_on": "2026-11-28",
+    "audited_on": "2026-11-29",
     "repository": "promiseoluo66-cmyk/northgate-realty-demo",
     "branch": "video-editor-lab",
     "base_branch": "main",
@@ -1014,11 +1014,11 @@
   },
   "stage2_task_2_14": {
     "status": "offline_ci_passed",
-    "workflow_run_id": 46254004286,
-    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286",
-    "commit": "e034e3dc95a101837654ce8e4da4252d7b94bfae",
+    "workflow_run_id": 46254440374,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374",
+    "commit": "7818eacdfe29f4af50c48a1f082653f354528483",
     "python_tests_passed": 458,
-    "node_tests_passed": 92,
+    "node_tests_passed": 93,
     "node_tests_failed": 0,
     "node_tests_skipped": 0,
     "d1_migrations": "passed",
@@ -1048,15 +1048,18 @@
       "Hosted Worker/private-media lifecycle acceptance not performed.",
       "Private generated-asset retention/deletion policy requires a production decision.",
       "Actual Android-device acceptance not performed."
-    ]
+    ],
+    "private_image_sticker_upload_and_project_persistence": "passed",
+    "image_upload_readable_stream_and_rights_metadata": "passed",
+    "image_import_and_relink_use_stream_uploads": true
   },
   "stage2_task_2_15": {
     "status": "offline_ci_passed",
-    "workflow_run_id": 46254004286,
-    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286",
-    "commit": "e034e3dc95a101837654ce8e4da4252d7b94bfae",
+    "workflow_run_id": 46254440374,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374",
+    "commit": "7818eacdfe29f4af50c48a1f082653f354528483",
     "python_tests_passed": 458,
-    "node_tests_passed": 92,
+    "node_tests_passed": 93,
     "node_tests_failed": 0,
     "node_tests_skipped": 0,
     "studio_javascript_syntax_check": "passed",
@@ -1083,6 +1086,7 @@
     "stage3_started": false,
     "merged": false,
     "deployed": false,
-    "released": false
+    "released": false,
+    "private_image_upload_and_project_history_regression": "passed"
   }
 }

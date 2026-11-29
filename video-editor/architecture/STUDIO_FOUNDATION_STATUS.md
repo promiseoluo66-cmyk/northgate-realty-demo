@@ -224,7 +224,7 @@ This is offline/code acceptance only. No Worker deployment, live private Release
 
 ## Stage 2 final offline closeout — 2026-11-29
 
-**Status: Complete for offline/code acceptance.** Final verification was GitHub Actions [run #46254004286](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254004286) on `video-editor-lab`: **458 Python tests passed**, **92 Node/Studio/Worker tests passed**, **0 failures**, **0 skipped Node tests**, both JavaScript syntax checks passed, and all checked-in D1 migrations applied successfully to in-memory SQLite. The full Python suite includes the MLT/generated-media integration tests.
+**Status: Complete for offline/code acceptance.** Final verification was GitHub Actions [run #46254440374](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374) on `video-editor-lab`: **458 Python tests passed**, **93 Node/Studio/Worker tests passed**, **0 failures**, **0 skipped Node tests**, both JavaScript syntax checks passed, and all checked-in D1 migrations applied successfully to in-memory SQLite. The full Python suite includes the MLT/generated-media integration tests.
 
 The Stage 2 working registry contains 62 unique operations. Cross-feature audit coverage includes closed schemas and validation boundaries, stale revisions across all operations, atomic batch rollback, confirmation gates, undo/redo, project JSON save/reopen, path-safe private asset references, image structure/size checks, storage authentication and quota limits. The final security gap found during review was fixed: image provenance/rights metadata is now checked before any external storage request.
 
