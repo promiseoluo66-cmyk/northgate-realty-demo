@@ -258,7 +258,7 @@ def inspect_audio_export(path: Path) -> dict[str, Any]:
         "semantic_visual_assessment": "not_evaluated",
         "semantic_audio_assessment": "not_evaluated",
         "limitations": [
-            "Audio stream and duration were technically verified; semantic audio quality was not evaluated."
+            "Audio stream, duration, file size and checksum were technically verified; waveform/silence analysis and semantic audio quality were not evaluated."
         ],
         # Preserve the existing inspection helper's compatibility fields.
         "codec": codec,
