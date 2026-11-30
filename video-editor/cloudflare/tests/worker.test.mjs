@@ -1546,3 +1546,42 @@ test("export download and retry cannot cross the parent-project boundary", async
   assert.equal(retry.status, 404);
 });
 
+test("export queue refuses incomplete callback authentication configuration", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + "a".repeat(32) + "/exports", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-app-token",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        request_id: "b".repeat(32), export_type: "audio", settings: { format: "m4a" }
+      })
+    }),
+    {
+      APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token",
+      GITHUB_OWNER: "owner", GITHUB_REPO: "private-media"
+    }
+  );
+  assert.equal(response.status, 503);
+});
+
+test("export job snapshots cannot be reopened as editable project records", async () => {
+  const exportId = "d".repeat(32);
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /job_type='project'/);
+        return { bind: () => ({ first: async () => null }) };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + exportId + "/project", {
+      headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(response.status, 404);
+});
+
