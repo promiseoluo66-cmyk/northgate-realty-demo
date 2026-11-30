@@ -621,6 +621,7 @@ async function internalCallback(request, env, id) {
     if (projectJson.length > 1500000) return json({ error: "Project document exceeds the 1.5 MB prototype limit." }, 413);
     projectRevision = Number(body.project_revision ?? body.project_json.revision);
     if (!Number.isInteger(projectRevision) || projectRevision < 1) return json({ error: "Project revision must be a positive integer." }, 400);
+    if (projectRevision !== body.project_json.revision) return json({ error: "Project revision must match the project revision in the checkpoint." }, 400);
   }
   let historyStateJson = null;
   if (body.history_state !== undefined && body.history_state !== null) {
