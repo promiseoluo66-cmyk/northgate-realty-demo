@@ -529,6 +529,12 @@ def test_inspect_audio_export_requires_verified_audio_only_stream(tmp_path, monk
     assert receipt["duration_seconds"] == 3.5
     assert receipt["codec"] == "aac"
     assert receipt["channels"] == 2
+    import hashlib
+    assert receipt["technical_status"] == "passed"
+    assert receipt["file_size_bytes"] == len(b"audio-export")
+    assert receipt["sha256"] == hashlib.sha256(b"audio-export").hexdigest()
+    assert receipt["audio"] == {"codec": "aac", "sample_rate": 48000, "channels": 2}
+    assert receipt["semantic_audio_assessment"] == "not_evaluated"
 
 
 def test_audio_project_export_renders_mix_encodes_and_uploads_private_audio(tmp_path, monkeypatch):
@@ -589,6 +595,10 @@ def test_audio_project_export_renders_mix_encodes_and_uploads_private_audio(tmp_
     assert not (tmp_path / ("audio-mix-" + job["job_id"] + ".mp4")).exists()
     assert callbacks[-1][0][3] == "completed"
     assert callbacks[-1][1]["progress_percent"] == 100
+    quality = callbacks[-1][1]["quality_receipt"]
+    assert quality["media_type"] == "audio"
+    assert quality["audio"] == {"codec": "aac", "sample_rate": 48000, "channels": 2}
+    assert quality["semantic_audio_assessment"] == "not_evaluated"
     assert len(commands) == 2
 
 def test_video_export_removes_private_asset_when_completion_callback_fails(tmp_path, monkeypatch):
@@ -611,8 +621,10 @@ def test_video_export_removes_private_asset_when_completion_callback_fails(tmp_p
     monkeypatch.setattr("cloudflare.runner.upload_release_asset", lambda *args, **kwargs: 9876)
     deleted = []
     monkeypatch.setattr("cloudflare.runner.delete_release_asset", lambda *args: deleted.append(args[2]))
+    completion_payloads = []
     def fail_completion(*args, **kwargs):
         if args[3] == "completed":
+            completion_payloads.append(kwargs)
             raise RuntimeError("Worker completion callback unavailable")
     monkeypatch.setattr("cloudflare.runner.callback", fail_completion)
 
@@ -628,6 +640,7 @@ def test_video_export_removes_private_asset_when_completion_callback_fails(tmp_p
             "owner", "private-media", "github-secret"
         )
     assert deleted == [9876]
+    assert completion_payloads[0]["quality_receipt"]["media_type"] == "video"
     assert not output.exists()
     assert not (tmp_path / "export-report.json").exists()
 
