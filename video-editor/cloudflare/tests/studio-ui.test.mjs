@@ -520,3 +520,18 @@ test("Studio downloads use authenticated Worker streams instead of signed asset 
   assert.equal(html.includes("async function downloadExport("), true);
   assert.equal(html.includes("URL.createObjectURL(blob)"), true);
 });
+
+
+test("Studio displays bounded technical output receipts using safe text nodes", () => {
+  assert.match(html, /id="studio-quality-report"/);
+  assert.match(html, /function renderQualityReceipt\(receipt\)/);
+  assert.match(html, /line\.textContent=value/);
+  assert.match(html, /Semantic quality: not evaluated/);
+  assert.match(html, /Black, freeze and silence flags are technical review signals/);
+});
+
+test("Studio only enables recovery editing for verified or baseline-established checkpoints", () => {
+  assert.match(html, /checkpoint_integrity/);
+  assert.match(html, /baseline_established/);
+  assert.match(html, /Checkpoint error:/);
+});
