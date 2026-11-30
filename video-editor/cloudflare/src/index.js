@@ -107,7 +107,7 @@ function validateQualityReceipt(input) {
       throw new Error("Video quality receipt metadata is invalid.");
     }
     if (video.frame_rate !== undefined && video.frame_rate !== null) {
-      if (typeof video.frame_rate !== "string" || !/^\\d{1,6}\\/\\d{1,6}$/.test(video.frame_rate)) {
+      if (typeof video.frame_rate !== "string" || !/^\d{1,6}\/\d{1,6}$/.test(video.frame_rate)) {
         throw new Error("Video quality receipt frame rate is invalid.");
       }
       const [numerator, denominator] = video.frame_rate.split("/").map(Number);
