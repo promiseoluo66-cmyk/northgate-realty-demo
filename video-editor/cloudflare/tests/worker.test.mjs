@@ -1403,7 +1403,7 @@ test("export creation snapshots the parent project and dispatches a separate que
     }
   };
   globalThis.fetch = async (url, options) => {
-    assert.match(String(url), /api\.github\.com\/repos\/owner\/repo\/actions\/workflows/);
+    assert.match(String(url), /api\.github\.com\/repos\/owner\/private-media\/actions\/workflows/);
     assert.equal(options.method, "POST");
     dispatchCount += 1;
     return new Response(null, { status: 204 });
