@@ -897,8 +897,8 @@ async function renameProject(request, env, id) {
   }
   const now = new Date().toISOString();
   const update = await env.DB.prepare(
-    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,project_checkpoint_sha256=?,history_state_sha256=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
-  ).bind(projectJson, project.revision, historyJson, projectCheckpointSha256, historyStateSha256, now, id, revision).run();
+    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,project_checkpoint_sha256=?,history_state_sha256=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NULL"
+  ).bind(projectJson, project.revision, historyJson, projectCheckpointSha256, historyStateSha256, now, id, revision, checkpoint.project_digest, checkpoint.history_digest).run();
   if (!update.meta?.changes) {
     return json({ error: "The project changed while renaming. Reload and try again." }, 409);
   }
@@ -1498,9 +1498,10 @@ async function queueManualEdit(request, env, id) {
     tool_calls: calls
   };
   const update = await env.DB.prepare(
-    "UPDATE jobs SET status='queued',message='Direct Studio operation queued.',instruction='Apply the manually selected Studio operation.',ai_status='queued',pending_plan_json=?,confirmed_tools_json=?,analysis_result_json=NULL,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+    "UPDATE jobs SET status='queued',message='Direct Studio operation queued.',instruction='Apply the manually selected Studio operation.',ai_status='queued',pending_plan_json=?,confirmed_tools_json=?,analysis_result_json=NULL,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NULL"
   ).bind(
-    JSON.stringify(pending), JSON.stringify(supplied), new Date().toISOString(), id, expectedRevision
+    JSON.stringify(pending), JSON.stringify(supplied), new Date().toISOString(), id, expectedRevision,
+    checkpoint.project_digest, checkpoint.history_digest
   ).run();
   if (!update.meta?.changes) return json({ error: "The project changed or another edit started. Reload and try again." }, 409);
   try {
@@ -1529,8 +1530,10 @@ async function requestAiEdit(request, env, id) {
   const checkpoint = await verifyCheckpoint(env, row, id);
   if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
   if (Number(row.project_revision) !== expectedRevision) return json({ error: "Project revision conflict. Reload the project before editing.", current_revision: row.project_revision }, 409);
-  await env.DB.prepare("UPDATE jobs SET status='queued',message=?,instruction=?,ai_status='queued',pending_plan_json=NULL,confirmed_tools_json='[]',updated_at=? WHERE id=? AND job_type='project'")
-    .bind("A new AI edit has been queued.", instruction, new Date().toISOString(), id).run();
+  const update = await env.DB.prepare("UPDATE jobs SET status='queued',message=?,instruction=?,ai_status='queued',pending_plan_json=NULL,confirmed_tools_json='[]',updated_at=? WHERE id=? AND job_type='project' AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NULL")
+    .bind("A new AI edit has been queued.", instruction, new Date().toISOString(), id,
+      expectedRevision, checkpoint.project_digest, checkpoint.history_digest).run();
+  if (!update.meta?.changes) return json({ error: "The project changed during integrity verification. Reload and try again." }, 409);
   try { await dispatchRender(env, id); }
   catch (error) {
     await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=? AND job_type='project'").bind("Could not start AI edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
@@ -1556,8 +1559,10 @@ async function confirmAiEdit(request, env, id) {
   if (!required.length || required.length !== supplied.length || required.some(name => !supplied.includes(name))) return json({ error: "Approval must match every operation listed in the pending plan." }, 400);
   const permitted = new Set(["timeline.delete_clip", "timeline.ripple_delete_clip", "timeline.remove_track", "transcript.apply_cut", "transcript.apply_silence_cut"]);
   if (supplied.some(name => !permitted.has(name))) return json({ error: "The pending plan requested an unsupported approval." }, 400);
-  await env.DB.prepare("UPDATE jobs SET status='queued',message='Approved AI edit queued for execution.',ai_status='queued',confirmed_tools_json=?,updated_at=? WHERE id=? AND job_type='project'")
-    .bind(JSON.stringify(supplied), new Date().toISOString(), id).run();
+  const update = await env.DB.prepare("UPDATE jobs SET status='queued',message='Approved AI edit queued for execution.',ai_status='queued',confirmed_tools_json=?,updated_at=? WHERE id=? AND job_type='project' AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NOT NULL")
+    .bind(JSON.stringify(supplied), new Date().toISOString(), id,
+      expectedRevision, checkpoint.project_digest, checkpoint.history_digest).run();
+  if (!update.meta?.changes) return json({ error: "The project changed during approval. Reload and try again." }, 409);
   try { await dispatchRender(env, id); }
   catch (error) {
     await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=? AND job_type='project'").bind("Could not restart approved AI edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
