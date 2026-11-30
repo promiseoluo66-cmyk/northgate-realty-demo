@@ -1382,7 +1382,7 @@ test("export creation snapshots the parent project and dispatches a separate que
             if (sql.startsWith("SELECT id,status,skill_id,skill_json")) {
               return { first: async () => parent };
             }
-            if (sql.startsWith("SELECT id,status,message,export_type")) {
+            if (sql.startsWith("SELECT id,parent_job_id,status,message,export_type")) {
               return { first: async () => null };
             }
             if (sql.startsWith("SELECT COUNT(*) AS total")) {
