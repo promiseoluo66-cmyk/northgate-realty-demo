@@ -1452,8 +1452,8 @@ test("export creation snapshots the parent project and dispatches a separate que
     assert.match(insertSql, /project_checkpoint_sha256/);
     assert.match(insertSql, /history_state_sha256/);
     assert.match(insertArgs[14], /^[a-f0-9]{64}$/);
-    assert.equal(insertArgs[18], "queued");
-    assert.match(insertArgs[18 - 1], /^[a-f0-9]{64}$/);
+    assert.match(insertArgs[18], /^[a-f0-9]{64}$/);
+    assert.equal(insertArgs[19], "queued");
     assert.equal(insertArgs[20], "export");
     assert.equal(insertArgs[21], parent.id);
     assert.equal(insertArgs[22], "video");
