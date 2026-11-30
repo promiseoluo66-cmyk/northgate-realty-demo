@@ -455,7 +455,9 @@ async function getJob(request, env, id) {
     run_url: row.run_url, artifact_url: row.artifact_url,
     output_filename: row.output_filename || "edited-video.mp4",
     download_url: row.output_asset_id
-      ? (isExport ? "/api/v1/exports/" : "/api/v1/jobs/") + row.id + "/download" : null
+      ? (isExport
+        ? "/api/v1/jobs/" + row.parent_job_id + "/exports/" + row.id + "/download"
+        : "/api/v1/jobs/" + row.id + "/download") : null
   });
 }
 
