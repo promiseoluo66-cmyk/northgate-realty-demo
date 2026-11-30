@@ -17,7 +17,7 @@ Complete the next set of professional editing workflows by extending the existin
 |---|---|---|---|
 | 3.1 | Project and Media Management | **offline_ci_passed** | Existing project checkpoints/revision persistence, autosave-after-successful-edit, project recovery/open/rename, media import, media-bin search, folder/tag organisation and relinking were reused. Added saved-project name/ID search and status filtering. |
 | 3.2 | Timeline Editing Completion | **offline_ci_passed** | Added confirmed ripple delete using existing locked-track protection, edit navigation, fit-to-timeline, track-label selection and scoped keyboard navigation. Run #336 passed: 459 Python, 98 Node, JS syntax and D1 migration checks. Hosted/Android acceptance remains deferred. |
-| 3.3 | Export and Delivery System | not_started | Export settings, audio export, caption export, export queue, project/video delivery |
+| 3.3 | Export and Delivery System | **offline_ci_passed** | Added supported MP4 export profile/quality settings, real MLT video verification, project audio-mix M4A/MP3/WAV delivery, safe SRT/VTT sidecars, durable parent-scoped export jobs/history/retry/downloads, bounded progress and private-storage safeguards. Final CI run #387 passed 467 Python tests, 110 Node tests and D1 migration validation. Hosted/Android acceptance remains deferred. |
 | 3.4 | Project Quality and Recovery | not_started | Technical inspection, workflow quality receipts and recovery validation |
 | 3.5 | Advanced Transform and Animation | not_started | Crop, framing, keyframe controls, animation presets and graph navigation |
 | 3.6 | Speed and Time Editing | not_started | Speed-curve graph editor, freeze/hold, coordinated audio retiming and pitch controls |

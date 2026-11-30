@@ -1,6 +1,6 @@
 # Task 3.3 — Export and Delivery System Implementation Plan
 
-**Status:** Awaiting user approval of this exact plan.
+**Status:** Implemented; offline CI passed. Hosted Worker/private-storage and Android acceptance remain deferred.
 **Target:** `promiseoluo66-cmyk/northgate-realty-demo` / `video-editor-lab`
 **Design:** `docs/superpowers/specs/2026-11-30-task-3-3-export-delivery-design.md`
 **Baseline:** `7c9a44edf5f67b12520fa8f2126246255caba2db`
@@ -92,3 +92,40 @@ No other paths may be changed without stopping for approval.
 
 ## Approval gate
 Implementation begins only after the user explicitly approves this exact plan. Approval does not authorise deployment, merge, publication, production changes, billing or paid services.
+
+
+## Execution record — 2026-11-30
+
+**Approval and baseline**
+- The user approved this exact implementation plan before application code changes.
+- The working branch was `video-editor-lab`; the pre-implementation branch head was `875d4d637ed95ece91e37eb2ad5987b450aca789`, containing the approved design and plan only.
+- `main` was not modified.
+
+**Test-first evidence**
+- Red-phase Actions run [#342](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46397208957) observed the expected failure: the existing `render.export` contract rejected the new output settings while 459 existing Python tests passed.
+- The final renderer integration tests exercise real MLT output settings and an audio-only M4A export produced from a synthetic project audio mix.
+
+**Implemented**
+- Video MP4 export now accepts only bounded dimensions, supported frame rates and renderer-supported quality presets. Default project profiles remain unchanged unless an export override is supplied.
+- Audio-only export renders the saved project mix, encodes M4A/MP3/WAV through FFmpeg, verifies the audio-only stream with ffprobe, and rejects missing audio, unsafe names, timeouts and oversized output.
+- Caption sidecar export reuses the existing SRT/VTT serializer and validates track state, output size, format and safe language-based filenames.
+- Migration `0003_export_delivery.sql` extends the existing jobs lifecycle with separate export job records, parent-project association, idempotency keys, safe output metadata and stage-progress values.
+- Studio provides export controls, durable history, authenticated downloads and retry of failed exports. Project APIs cannot treat export snapshots as editable project records.
+- The runner bypasses AI providers for export jobs, uses the existing private GitHub release-asset path, verifies output before completion and removes an uploaded asset if the completion callback fails.
+
+**Final verification**
+- Final offline CI: [run #387](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46400996977).
+- Result: **467 Python tests passed; 110 Node tests passed; all checked-in D1 migrations applied successfully to in-memory SQLite.**
+- The CI tests mock GitHub dispatch, D1 request handling and release-asset upload; the real MLT/FFmpeg render and audio encoding paths are exercised locally within the CI runner.
+
+**Review**
+- Outcome: **PASS WITH DEFERRED MINORS**.
+- No Critical or Important findings remain. Specialist perspectives were completed by this same ChatGPT session, not independent agents.
+- Export records and downloads are scoped to their parent project and require the existing app token. The existing application still has a shared app-token identity, not separate per-user accounts; multi-user isolation remains a future collaboration concern.
+- Progress values are stage estimates, not frame-accurate render percentages.
+
+**Deferred acceptance and safety**
+- No production Cloudflare Worker/D1 configuration or live GitHub release-asset upload was changed or tested. The repository has no authorised production deployment configuration for this task.
+- Android-device interaction and download acceptance remain deferred.
+- No deployment, merge, release, publication, billing activation, paid service, new dependency or secret change was performed.
+- Stage 3 remains in progress; Task 3.4 is next.
