@@ -1585,3 +1585,53 @@ test("export job snapshots cannot be reopened as editable project records", asyn
   assert.equal(response.status, 404);
 });
 
+test("audio export downloads preserve private authenticated MIME and filename headers", async () => {
+  const parentId = "a".repeat(32);
+  const exportId = "b".repeat(32);
+  const originalFetch = globalThis.fetch;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            if (sql.startsWith("SELECT parent_job_id FROM jobs")) {
+              return { first: async () => ({ parent_job_id: parentId }) };
+            }
+            if (sql.startsWith("SELECT status,output_asset_id,job_type")) {
+              return { first: async () => ({
+                status: "completed", output_asset_id: 456, job_type: "export",
+                output_filename: "project-export-audio.m4a", output_content_type: "audio/mp4"
+              }) };
+            }
+            throw new Error("Unexpected SQL in audio download test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  globalThis.fetch = async (url, options) => {
+    assert.match(String(url), /releases\/assets\/456$/);
+    assert.equal(options.redirect, "manual");
+    return new Response("verified audio bytes", { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + parentId +
+        "/exports/" + exportId + "/download", {
+        headers: { Authorization: "Bearer test-app-token" }
+      }), env
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "audio/mp4");
+    assert.equal(response.headers.get("content-disposition"),
+      'attachment; filename="project-export-audio.m4a"');
+    assert.equal(await response.text(), "verified audio bytes");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
