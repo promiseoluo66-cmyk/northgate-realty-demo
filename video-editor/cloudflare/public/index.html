@@ -171,13 +171,18 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
     <label for="timeline-snap-toggle"><input id="timeline-snap-toggle" type="checkbox" checked> Snap across tracks</label>
     <span id="studio-duration">Timeline length —</span>
   </div>
+  <div class="edit-actions timeline-navigation" role="group" aria-label="Timeline navigation">
+    <button class="btn secondary" id="studio-previous-edit" type="button">Previous edit</button>
+    <button class="btn secondary" id="studio-next-edit" type="button">Next edit</button>
+    <button class="btn secondary" id="studio-fit-timeline" type="button">Fit timeline</button>
+  </div>
   <div class="edit-grid">
     <label for="timeline-marker-label">Marker label<input id="timeline-marker-label" maxlength="120" placeholder="e.g. Intro ends"></label>
     <button class="btn secondary" id="studio-add-marker" type="button">Add marker at playhead</button>
   </div>
   <div id="studio-marker-list" class="media-bin" aria-label="Timeline markers"></div>
   <div id="studio-timeline-empty">Waiting for project data…</div>
-  <div class="timeline-scroll" aria-label="Scrollable multitrack timeline">
+  <div class="timeline-scroll" id="timeline-scroll" role="group" aria-label="Timeline navigation surface" tabindex="0">
     <div class="timeline-canvas" id="timeline-canvas">
       <div class="timeline-ruler" id="timeline-ruler"></div>
       <div id="timeline-tracks"></div>
@@ -382,6 +387,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <button class="btn secondary" id="studio-split-clip" type="button">Split at playhead</button>
       <button class="btn secondary" id="studio-duplicate-clip" type="button">Duplicate</button>
       <button class="btn secondary" id="studio-delete-clip" type="button">Delete clip</button>
+      <button class="btn secondary" id="studio-ripple-delete-clip" type="button" disabled>Ripple delete — close gap</button>
     </div>
   </div>
   <div class="edit-section">

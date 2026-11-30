@@ -3,7 +3,7 @@
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Branch:** `video-editor-lab`  
 **Planning baseline:** `348f189d29c151113ad38c823dd920b983728349`  
-**Status:** Approved by user for implementation on 2026-11-30  
+**Status:** Approved by user for implementation on 2026-11-30; implementation in progress  
 **Budget:** $0; no paid services, billing activation, or new runtime dependencies  
 **Release boundary:** No merge, deployment, publication, or release
 
@@ -32,7 +32,7 @@ The audit found a backend safety gap: `timeline.ripple_delete_clip` does not cur
 - Keep ordinary Delete semantics unchanged.
 - Require an explicit browser confirmation that explains later clips on the same track will move left.
 - Invoke the existing `timeline.ripple_delete_clip` operation and its existing confirmation-aware execution path; do not create a new API or operation.
-- Add a locked-track guard in the existing executor before any project mutation.
+- Reuse the existing server-side `_find_clip` guard, which rejects any edit targeting a locked track before returning the clip. A new regression test confirms `timeline.ripple_delete_clip` is rejected and the project remains unchanged; do not add a duplicate guard.
 - Preserve existing same-track overlap rejection, transition cleanup, clip-group pruning, and cross-track isolation.
 - Ensure the UI disables or clearly rejects the action when the selected clip's track is locked.
 
@@ -63,10 +63,9 @@ The audit found a backend safety gap: `timeline.ripple_delete_clip` does not cur
 2. `video-editor/cloudflare/public/index.html` — accessible ripple-delete and timeline navigation controls; accessible timeline focus target/track labels.
 3. `video-editor/cloudflare/public/studio.js` — UI wiring, confirmation, edit navigation, fit zoom, track-selector synchronisation, and scoped keyboard handling.
 4. `video-editor/cloudflare/tests/studio-ui.test.mjs` — focused regression tests for control presence, accessibility, safe operation wiring, navigation, and keyboard guards.
-5. `video-editor/project_tool_executor.py` — reject ripple deletion on a locked target track before mutation.
-6. `video-editor/tests/test_project_tool_extensions.py` — regression test proving locked-track ripple delete fails without changing project state.
-7. `video-editor/architecture/STAGE_3_EXECUTION_PLAN.md` — update Task 3.2 status and evidence only after verification.
-8. `PROJECT_STATE.md` — record implementation, tests, review outcome, and any deferred hosted/device acceptance only after verification.
+5. `video-editor/tests/test_project_tool_extensions.py` — regression test proving the existing locked-track guard rejects ripple delete without changing project state. `video-editor/project_tool_executor.py` is inspected but not modified because its existing `_find_clip` guard already enforces this safety rule.
+6. `video-editor/architecture/STAGE_3_EXECUTION_PLAN.md` — update Task 3.2 status and evidence only after verification.
+7. `PROJECT_STATE.md` — record implementation, tests, review outcome, and any deferred hosted/device acceptance only after verification.
 
 No other files are authorised by this plan. If inspection during implementation proves an additional file is essential, stop and request approval before expanding scope.
 

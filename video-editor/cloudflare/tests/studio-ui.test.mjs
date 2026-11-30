@@ -37,7 +37,7 @@ test("Task 3.2 exposes safe ripple delete and accessible timeline navigation", (
   assert.match(html, /aria-label="Timeline navigation surface"/);
   assert.match(studioScript, /timeline\.ripple_delete_clip/);
   assert.match(studioScript, /window\.confirm/);
-  assert.match(studioScript, /confirmedTools/);
+  assert.match(studioScript, /\["timeline\.ripple_delete_clip"\]/);
   assert.match(studioScript, /studio-previous-edit/);
   assert.match(studioScript, /studio-next-edit/);
   assert.match(studioScript, /studio-fit-timeline/);

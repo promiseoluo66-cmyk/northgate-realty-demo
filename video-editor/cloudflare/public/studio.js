@@ -98,6 +98,78 @@
     }
   }
 
+  function timelineEndUs() {
+    const clipEnd = flattenClips(currentProject || {}).reduce((end, item) =>
+      Math.max(end, Number(item.clip.start_us || 0) + Number(item.clip.duration_us || 0)), 0);
+    const markerEnd = (currentProject?.markers || []).reduce((end, marker) =>
+      Math.max(end, Number(marker.time_us || 0)), 0);
+    return Math.max(0, clipEnd, markerEnd);
+  }
+
+  function navigateTimelineEdit(direction) {
+    if (!currentProject || (direction !== -1 && direction !== 1)) return;
+    const points = flattenClips(currentProject).flatMap(({clip}) => [
+      Number(clip.start_us || 0),
+      Number(clip.start_us || 0) + Number(clip.duration_us || 0)
+    ]).concat((currentProject.markers || []).map((marker) => Number(marker.time_us || 0)))
+      .filter((value) => Number.isFinite(value) && value >= 0);
+    const candidates = points.filter((value) =>
+      direction < 0 ? value < playheadUs : value > playheadUs);
+    if (!candidates.length) return;
+    const target = direction < 0
+      ? Math.max(...candidates)
+      : Math.min(...candidates);
+    setPlayhead(target);
+  }
+
+  function fitTimelineToViewport() {
+    const zoomInput = byId("timeline-zoom");
+    if (!zoomInput || !currentProject) return;
+    const endUs = flattenClips(currentProject).reduce((end, item) =>
+      Math.max(end, Number(item.clip.start_us || 0) + Number(item.clip.duration_us || 0)), 0);
+    if (endUs <= 0) {
+      zoomInput.value = "100";
+    } else {
+      const viewport = byId("timeline-scroll");
+      const viewportWidth = Number(viewport?.clientWidth) ||
+        Number(document.documentElement?.clientWidth) || 360;
+      const availableLaneWidth = Math.max(1, viewportWidth - 116);
+      const rawZoom = (availableLaneWidth * 100) / (46 * (endUs / 1000000));
+      const steppedZoom = Math.floor(rawZoom / 10) * 10;
+      zoomInput.value = String(Math.max(50, Math.min(200, steppedZoom)));
+    }
+    zoomInput.dispatchEvent(new Event("input", {bubbles: true}));
+  }
+
+  function handleTimelineKeydown(event) {
+    const surface = byId("timeline-scroll");
+    if (!surface || event.target !== surface) return;
+    const tagName = String(event.target.tagName || "").toUpperCase();
+    if (["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(tagName) ||
+        event.target.isContentEditable) return;
+    const profile = currentProject?.video_profile || {};
+    const frameRate = profile.frame_rate || {};
+    const numerator = Number(frameRate.numerator);
+    const denominator = Number(frameRate.denominator);
+    const fps = Number.isFinite(numerator) && numerator > 0 &&
+      Number.isFinite(denominator) && denominator > 0
+        ? numerator / denominator : 30;
+    const frameDurationUs = Math.max(1, Math.round(1000000 / fps));
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setPlayhead(Math.max(0, playheadUs - frameDurationUs));
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setPlayhead(Math.min(timelineEndUs(), playheadUs + frameDurationUs));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setPlayhead(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setPlayhead(timelineEndUs());
+    }
+  }
+
   async function submitOperations(toolCalls, confirmedTools = [], expectedRevision = null) {
     if (!Array.isArray(toolCalls) || !toolCalls.length) return;
     if (typeof window.applyStudioOperations !== "function") {
@@ -507,10 +579,19 @@
     textControlIds.forEach((id) => {
       if (byId(id)) byId(id).disabled = !selected || selected.clip.kind !== "text";
     });
+    const rippleDeleteButton = byId("studio-ripple-delete-clip");
+    if (rippleDeleteButton) {
+      rippleDeleteButton.disabled = !selected || selected.track.locked === true;
+      rippleDeleteButton.title = !selected
+        ? "Select a clip first."
+        : selected.track.locked === true
+          ? "Unlock this track before ripple deleting."
+          : "Delete this clip and move later clips on the same track left to close the gap.";
+    }
     const clipControls = [
       "clip-start-seconds", "clip-speed", "clip-source-in", "clip-source-out", "clip-slip-offset",
       "studio-move-clip", "studio-trim-clip", "studio-slip-clip", "studio-apply-speed", "studio-split-clip",
-      "studio-duplicate-clip", "studio-delete-clip", "studio-remove-keyframe",
+      "studio-duplicate-clip", "studio-delete-clip", "studio-ripple-delete-clip", "studio-remove-keyframe",
       "studio-toggle-track-enabled", "studio-toggle-track-muted",
       "studio-copy-keyframes", "studio-paste-keyframes", "studio-apply-motion-preset", "clip-framing",
       "clip-horizontal", "clip-vertical",
@@ -751,6 +832,26 @@
       const row = element("div", "timeline-track-row");
       row.dataset.trackId = track.id;
       const label = element("div", "timeline-label-cell track-label");
+      label.dataset.trackId = track.id;
+      label.setAttribute("role", "button");
+      label.tabIndex = 0;
+      label.setAttribute("aria-label", "Select track " + (track.name || "Untitled track"));
+      label.setAttribute("aria-pressed", byId("manage-track")?.value === track.id ? "true" : "false");
+      const selectTrack = () => {
+        const selector = byId("manage-track");
+        if (!selector) return;
+        selector.value = track.id;
+        selector.dispatchEvent(new Event("change", {bubbles: true}));
+        document.querySelectorAll(".track-label").forEach((item) => {
+          item.setAttribute("aria-pressed", item.dataset.trackId === track.id ? "true" : "false");
+        });
+      };
+      label.addEventListener("click", selectTrack);
+      label.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        selectTrack();
+      });
       label.append(
         element("strong", "", track.name || "Untitled track"),
         element("span", "track-type", String(track.type || "track").toUpperCase() +
@@ -830,6 +931,10 @@
     const seek = byId("timeline-seek");
     if (seek) seek.max = String(Math.max(1000000, endUs));
     fillTrackSelector();
+    document.querySelectorAll(".track-label").forEach((label) => {
+      label.setAttribute("aria-pressed",
+        label.dataset.trackId === (byId("manage-track")?.value || "") ? "true" : "false");
+    });
     refreshBilingualTrackSelectors();
     const subtitleTrack = byId("studio-subtitle-track");
     if (subtitleTrack) {
@@ -1630,6 +1735,14 @@
 
   const zoomInput = byId("timeline-zoom");
   if (zoomInput) zoomInput.addEventListener("input", renderTimeline);
+  const timelineSurface = byId("timeline-scroll");
+  if (timelineSurface) timelineSurface.addEventListener("keydown", handleTimelineKeydown);
+  const previousEdit = byId("studio-previous-edit");
+  if (previousEdit) previousEdit.addEventListener("click", () => navigateTimelineEdit(-1));
+  const nextEdit = byId("studio-next-edit");
+  if (nextEdit) nextEdit.addEventListener("click", () => navigateTimelineEdit(1));
+  const fitTimeline = byId("studio-fit-timeline");
+  if (fitTimeline) fitTimeline.addEventListener("click", fitTimelineToViewport);
   const mediaSearch=byId("media-bin-search");
   if(mediaSearch)mediaSearch.addEventListener("input",renderMediaBin);
   const mediaFolderFilter=byId("media-bin-folder-filter");
@@ -2101,6 +2214,15 @@
     const item = selected(); if (!item) throw new Error("Select a clip first.");
     if (!window.confirm("Delete this clip? This cannot be undone after it is rendered.")) return;
     return run([{name:"timeline.delete_clip",arguments:{clip_id:item.clip.id}}],["timeline.delete_clip"]);
+  });
+  click("studio-ripple-delete-clip", () => {
+    const item = selected(); if (!item) throw new Error("Select a clip first.");
+    if (item.track.locked === true) throw new Error("Unlock this track before ripple deleting.");
+    if (!window.confirm(
+      "Ripple delete this clip and close the gap? Later clips on this same track will move left. Other tracks will not move."
+    )) return;
+    return run([{name:"timeline.ripple_delete_clip",arguments:{clip_id:item.clip.id}}],
+      ["timeline.ripple_delete_clip"]);
   });
   click("studio-apply-framing", () => {
     const item = selected(); if (!item) throw new Error("Select a clip first.");
