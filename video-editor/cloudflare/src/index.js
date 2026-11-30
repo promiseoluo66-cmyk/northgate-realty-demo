@@ -518,10 +518,11 @@ async function createJob(request, env) {
 async function getJob(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized. Enter your app/API token." }, 401);
   const row = await env.DB.prepare(
-    "SELECT id,status,message,instruction,skill_id,created_at,updated_at,run_url,artifact_url,output_asset_id,project_revision,ai_status,pending_plan_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type,progress_percent,quality_receipt_json FROM jobs WHERE id=?"
+    "SELECT id,status,message,instruction,skill_id,created_at,updated_at,run_url,artifact_url,output_asset_id,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,ai_status,pending_plan_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type,progress_percent,quality_receipt_json FROM jobs WHERE id=?"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   const isExport = row.job_type === "export";
+  const checkpoint = row.project_json ? await verifyCheckpoint(env, row, id) : null;
   return json({
     job_id: row.id,
     job_type: row.job_type || "project",
@@ -533,6 +534,8 @@ async function getJob(request, env, id) {
     ai_status: row.ai_status || "idle", message: row.message,
     instruction: row.instruction, skill_id: row.skill_id,
     project_revision: row.project_revision || null,
+    checkpoint_integrity: checkpoint ? (checkpoint.ok ? checkpoint.status : "corrupt") : null,
+    checkpoint_error: checkpoint && !checkpoint.ok ? checkpoint.error : null,
     pending_plan: row.pending_plan_json ? JSON.parse(row.pending_plan_json) : null,
     analysis_result: row.analysis_result_json ? JSON.parse(row.analysis_result_json) : null,
     quality_receipt: row.quality_receipt_json ? JSON.parse(row.quality_receipt_json) : null,
@@ -795,13 +798,20 @@ async function internalCallback(request, env, id) {
 async function listProjects(request, env) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   const result = await env.DB.prepare(
-    "SELECT id,status,updated_at,project_revision,project_json FROM jobs WHERE job_type='project' AND project_json IS NOT NULL ORDER BY updated_at DESC LIMIT 100"
+    "SELECT id,status,updated_at,project_revision,project_json,project_checkpoint_sha256,history_state_json,history_state_sha256 FROM jobs WHERE job_type='project' AND project_json IS NOT NULL ORDER BY updated_at DESC LIMIT 100"
   ).all();
   const projects = [];
   for (const row of result.results || []) {
-    let project;
-    try { project = JSON.parse(row.project_json); }
-    catch (_) { continue; }
+    const checkpoint = await verifyCheckpoint(env, row, row.id);
+    if (!checkpoint.ok) {
+      projects.push({
+        id: row.id, status: row.status, revision: Number(row.project_revision || 0),
+        updated_at: row.updated_at, checkpoint_integrity: "corrupt",
+        checkpoint_error: checkpoint.error
+      });
+      continue;
+    }
+    const project = checkpoint.project;
     if (!project || typeof project !== "object" || !Array.isArray(project.tracks)) continue;
     let durationUs = 0, clipCount = 0;
     for (const track of project.tracks) {
@@ -819,6 +829,7 @@ async function listProjects(request, env) {
       status: row.status,
       revision: Number(row.project_revision || project.revision || 1),
       updated_at: row.updated_at,
+      checkpoint_integrity: checkpoint.status,
       width: project.video_profile?.width || null,
       height: project.video_profile?.height || null,
       asset_count: Array.isArray(project.assets) ? project.assets.length : 0,
@@ -1451,13 +1462,15 @@ async function queueManualEdit(request, env, id) {
     }, 409);
   }
   const row = await env.DB.prepare(
-    "SELECT status,project_json,project_revision,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
+    "SELECT status,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json) {
     return json({ error: "Wait for the current edit to stop and load a saved project checkpoint before editing." }, 409);
   }
   if (row.pending_plan_json) return json({ error: "Resolve the pending edit before starting a manual operation." }, 409);
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
   if (Number(row.project_revision) !== expectedRevision) {
     return json({ error: "Project revision conflict. Reload the project before editing.", current_revision: row.project_revision }, 409);
   }
@@ -1490,11 +1503,13 @@ async function requestAiEdit(request, env, id) {
   const instruction = cleanText(body.instruction, 4000), expectedRevision = Number(body.expected_revision);
   if (!instruction) return json({ error: "Describe the edit you want." }, 400);
   if (!Number.isInteger(expectedRevision) || expectedRevision < 1) return json({ error: "A valid expected_revision is required. Load the project before editing." }, 400);
-  const row = await env.DB.prepare("SELECT status,project_json,project_revision,ai_status,pending_plan_json FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
+  const row = await env.DB.prepare("SELECT status,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,ai_status,pending_plan_json FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!row.project_json) return json({ error: "The project is not ready for another AI edit." }, 409);
   if (!["completed", "failed"].includes(row.status)) return json({ error: "Wait for the current edit to stop before starting another edit." }, 409);
   if (row.ai_status === "awaiting_confirmation" || row.pending_plan_json) return json({ error: "Approve or reject the pending AI plan before requesting another edit." }, 409);
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
   if (Number(row.project_revision) !== expectedRevision) return json({ error: "Project revision conflict. Reload the project before editing.", current_revision: row.project_revision }, 409);
   await env.DB.prepare("UPDATE jobs SET status='queued',message=?,instruction=?,ai_status='queued',pending_plan_json=NULL,confirmed_tools_json='[]',updated_at=? WHERE id=? AND job_type='project'")
     .bind("A new AI edit has been queued.", instruction, new Date().toISOString(), id).run();
@@ -1510,9 +1525,11 @@ async function confirmAiEdit(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   let body;
   try { body = await request.json(); } catch (_) { return json({ error: "Send valid JSON." }, 400); }
-  const row = await env.DB.prepare("SELECT status,project_revision,pending_plan_json FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
+  const row = await env.DB.prepare("SELECT status,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (row.status !== "running" || !row.pending_plan_json) return json({ error: "There is no pending AI edit awaiting approval." }, 409);
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
   const expectedRevision = Number(body.expected_revision);
   if (!Number.isInteger(expectedRevision) || expectedRevision !== Number(row.project_revision)) return json({ error: "Project revision changed. Reload before approving this plan." }, 409);
   const plan = JSON.parse(row.pending_plan_json);
