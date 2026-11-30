@@ -429,6 +429,13 @@ def inspect_render_output(path: Path) -> dict[str, Any]:
     duration = float(data.get("format", {}).get("duration") or 0)
     if not 0 < duration <= 1800:
         raise ValueError("Rendered output duration is missing or exceeds the 30-minute limit.")
+    frame_rate = video.get("avg_frame_rate")
+    try:
+        numerator, denominator = (int(part) for part in str(frame_rate).split("/", 1))
+        if numerator < 1 or denominator < 1 or numerator / denominator > 240:
+            frame_rate = None
+    except (ValueError, ZeroDivisionError):
+        frame_rate = None
     scan_seconds = min(duration, 1800.0)
     video_check = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "info", "-i", str(path),
@@ -490,7 +497,7 @@ def inspect_render_output(path: Path) -> dict[str, Any]:
             "codec": video.get("codec_name"),
             "width": video.get("width"),
             "height": video.get("height"),
-            "frame_rate": video.get("avg_frame_rate"),
+            "frame_rate": frame_rate,
         },
         "audio_stream_count": len(audio_streams),
         "analysis_coverage_seconds": round(scan_seconds, 3),
