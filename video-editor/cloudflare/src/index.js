@@ -326,7 +326,7 @@ async function listExports(request, env, parentId) {
 
 async function retryExport(request, env, parentId, exportId) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
-  if (!env.GITHUB_TOKEN) return json({ error: "The private render queue is not configured." }, 503);
+  if (!renderQueueConfigured(env)) return json({ error: "The private render queue or callback authentication is not configured." }, 503);
   const failed = await env.DB.prepare(
     "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,history_state_json,parent_job_id,export_type,export_settings_json,output_content_type FROM jobs WHERE id=? AND job_type='export'"
   ).bind(exportId).first();
