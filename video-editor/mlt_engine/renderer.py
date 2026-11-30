@@ -617,6 +617,10 @@ def compile_render_plan(
         "width", "height", "fps_numerator", "fps_denominator", "quality"
     }:
         raise MltRenderError("Video export settings contain unsupported fields.")
+    if ("width" in settings) != ("height" in settings):
+        raise MltRenderError("Video export width and height must be supplied together.")
+    if ("fps_numerator" in settings) != ("fps_denominator" in settings):
+        raise MltRenderError("Video export frame rate needs both numerator and denominator.")
     width = settings.get("width", profile["width"])
     height = settings.get("height", profile["height"])
     fps_num = settings.get("fps_numerator", profile["frame_rate"]["numerator"])
