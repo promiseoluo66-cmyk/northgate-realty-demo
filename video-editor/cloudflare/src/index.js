@@ -379,7 +379,7 @@ async function createExport(request, env, parentId) {
   ).bind(parentId).first();
   if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
   const existing = await env.DB.prepare(
-    "SELECT id,parent_job_id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND export_request_id=? AND job_type='export'"
+    "SELECT id,parent_job_id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,quality_receipt_json,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND export_request_id=? AND job_type='export'"
   ).bind(parentId, validated.requestId).first();
   if (existing) return json({ ...exportSummary(existing), reused: true }, 200);
   if (!["completed", "failed"].includes(parent.status) || !parent.project_json || parent.pending_plan_json) {
