@@ -1082,20 +1082,17 @@ async function importMediaAsset(request, env, id) {
   }
   if (!request.body) return json({ error: "The media file body is missing." }, 400);
   const row = await env.DB.prepare(
-    "SELECT status,release_id,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
+    "SELECT status,release_id,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json) {
     return json({ error: "Wait for the current edit to stop before importing media into its saved checkpoint." }, 409);
   }
   if (row.pending_plan_json) return json({ error: "Resolve the pending edit before importing media." }, 409);
-  let project, history;
-  try {
-    project = JSON.parse(row.project_json);
-    history = JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}');
-  } catch (_) {
-    return json({ error: "The saved project or history data is invalid." }, 500);
-  }
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  const project = checkpoint.project;
+  const history = checkpoint.history;
   if (!project || !Array.isArray(project.assets) || project.assets.length >= 100) {
     return json({ error: "This project has reached the 100-asset limit." }, 409);
   }
@@ -1166,11 +1163,15 @@ async function importMediaAsset(request, env, id) {
     if (durationUs !== null) asset.duration_us = durationUs;
     project.assets.push(asset);
     project.revision = revision + 1;
+    const projectJson = JSON.stringify(project);
+    const historyJson = JSON.stringify(history);
+    const projectDigest = await sha256Hex(projectJson);
+    const historyDigest = await sha256Hex(historyJson);
     const update = await env.DB.prepare(
-      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,project_checkpoint_sha256=?,history_state_sha256=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NULL"
     ).bind(
-      JSON.stringify(project), project.revision, JSON.stringify(history),
-      new Date().toISOString(), id, revision
+      projectJson, project.revision, historyJson, projectDigest, historyDigest,
+      new Date().toISOString(), id, revision, checkpoint.project_digest, checkpoint.history_digest
     ).run();
     if (!update.meta?.changes) throw new Error("The project changed during import. Reopen it and try again.");
     return json({
