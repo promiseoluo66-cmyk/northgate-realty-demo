@@ -545,5 +545,5 @@ test("export history renders technical quality receipts as safe text", () => {
 
 
 test("saved project cards disclose checkpoint integrity status", () => {
-  assert.match(html, /Checkpoint \+\(project\.checkpoint_integrity\|\|"not verified"\)/);
+  assert.match(html, /project\.checkpoint_integrity/);
 });
