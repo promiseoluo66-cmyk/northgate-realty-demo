@@ -266,9 +266,13 @@ async function insertExportJob(env, parent, exportId, requestId, exportType, set
   return { output_filename: outputFilename, created_at: now };
 }
 
+function renderQueueConfigured(env) {
+  return Boolean(env.GITHUB_TOKEN && env.GITHUB_OWNER && env.GITHUB_REPO && env.CALLBACK_SECRET);
+}
+
 async function createExport(request, env, parentId) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
-  if (!env.GITHUB_TOKEN) return json({ error: "The private render queue is not configured." }, 503);
+  if (!renderQueueConfigured(env)) return json({ error: "The private render queue or callback authentication is not configured." }, 503);
   let body;
   try { body = await request.json(); } catch (_) { return json({ error: "Send valid JSON." }, 400); }
   const validated = validateExportRequest(body);
