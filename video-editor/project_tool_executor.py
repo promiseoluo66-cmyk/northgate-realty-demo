@@ -2671,11 +2671,35 @@ class ProjectToolExecutor:
             destination = self._output_dir / filename
             if destination.exists():
                 raise ProjectToolExecutionError("Refusing to overwrite an existing export.")
+            output_settings = {
+                key: args[key]
+                for key in ("width", "height", "fps_numerator", "fps_denominator", "quality")
+                if key in args
+            }
+            if ("width" in output_settings) != ("height" in output_settings):
+                raise ProjectToolExecutionError("Video export width and height must be supplied together.")
+            if "width" in output_settings:
+                width, height = output_settings["width"], output_settings["height"]
+                if (isinstance(width, bool) or isinstance(height, bool) or
+                    not isinstance(width, int) or not isinstance(height, int) or
+                    width < 144 or height < 144 or width > 1920 or height > 1920 or
+                    width % 2 or height % 2):
+                    raise ProjectToolExecutionError("Video export dimensions must be even whole numbers from 144 to 1920.")
+            if ("fps_numerator" in output_settings) != ("fps_denominator" in output_settings):
+                raise ProjectToolExecutionError("Video export frame rate needs both numerator and denominator.")
+            if "fps_numerator" in output_settings:
+                rate = (output_settings["fps_numerator"], output_settings["fps_denominator"])
+                if rate not in {(24, 1), (25, 1), (30, 1), (50, 1), (60, 1), (30000, 1001), (60000, 1001)}:
+                    raise ProjectToolExecutionError("Video export frame rate must be 24, 25, 30, 50, 60, 29.97 or 59.94 fps.")
+            quality = output_settings.get("quality", "renderer_default")
+            if quality not in {"renderer_default", "draft", "standard", "high"}:
+                raise ProjectToolExecutionError("Video export quality is unsupported.")
             from mlt_engine.renderer import render_project
 
             report = render_project(
                 project, self._asset_root, destination,
                 timeout_seconds=self._render_timeout_seconds,
+                output_settings=output_settings or None,
             )
             return {"render": report, "output_path": str(destination)}, False
 
