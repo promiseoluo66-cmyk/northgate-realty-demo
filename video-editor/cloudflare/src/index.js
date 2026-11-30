@@ -648,12 +648,54 @@ async function saveSkill(env, skill) {
   return json({ skill }, 201);
 }
 
+async function verifyCheckpoint(env, row, id) {
+  if (!row.project_json) return { ok: false, error: "The saved project checkpoint is unavailable." };
+  let project, history;
+  try {
+    project = JSON.parse(row.project_json);
+    history = JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}');
+  } catch (_) {
+    return { ok: false, error: "The saved project or history data is invalid." };
+  }
+  const revision = Number(row.project_revision);
+  if (!Number.isInteger(revision) || revision < 1 ||
+      !Number.isInteger(project.revision) || project.revision !== revision) {
+    return { ok: false, error: "The saved project revision does not match its checkpoint record." };
+  }
+  if (!history || typeof history !== "object" || !Array.isArray(history.undo) ||
+      !Array.isArray(history.redo) || history.undo.length > 10 || history.redo.length > 10) {
+    return { ok: false, error: "The saved project history is invalid." };
+  }
+  const historyJson = row.history_state_json || '{"undo":[],"redo":[]}';
+  const projectDigest = await sha256Hex(row.project_json);
+  const historyDigest = await sha256Hex(historyJson);
+  const hasProjectDigest = Boolean(row.project_checkpoint_sha256);
+  const hasHistoryDigest = Boolean(row.history_state_sha256);
+  if (!hasProjectDigest && !hasHistoryDigest) {
+    const baseline = await env.DB.prepare(
+      "UPDATE jobs SET history_state_json=COALESCE(history_state_json,?),project_checkpoint_sha256=?,history_state_sha256=? WHERE id=? AND project_checkpoint_sha256 IS NULL AND history_state_sha256 IS NULL AND project_json=?"
+    ).bind(historyJson, projectDigest, historyDigest, id, row.project_json).run();
+    if (!baseline.meta?.changes) {
+      return { ok: false, error: "The checkpoint changed during integrity verification. Reload and try again." };
+    }
+    return { ok: true, status: "baseline_established", project, history, history_json: historyJson };
+  }
+  if (!hasProjectDigest || !hasHistoryDigest ||
+      projectDigest !== row.project_checkpoint_sha256 ||
+      historyDigest !== row.history_state_sha256) {
+    return { ok: false, error: "The saved project checkpoint failed its integrity check. Editing and recovery are blocked." };
+  }
+  return { ok: true, status: "verified", project, history, history_json: historyJson };
+}
+
 async function internalJob(request, env, id) {
   if (!callbackAuthorized(request, env)) return json({ error: "Unauthorized worker." }, 401);
   const row = await env.DB.prepare(
-    "SELECT id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,pending_plan_json,confirmed_tools_json,history_state_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type FROM jobs WHERE id=?"
+    "SELECT id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json,confirmed_tools_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type,quality_receipt_json FROM jobs WHERE id=?"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
+  const checkpoint = row.project_json ? await verifyCheckpoint(env, row, id) : null;
+  if (checkpoint && !checkpoint.ok) return json({ error: checkpoint.error }, 409);
   return json({
     job_id: row.id, status: row.status, message: row.message,
     job_type: row.job_type || "project", parent_job_id: row.parent_job_id || null,
@@ -665,11 +707,13 @@ async function internalJob(request, env, id) {
     skill: JSON.parse(row.skill_json),
     release_id: row.release_id, release_tag: row.release_tag,
     input_asset_id: row.input_asset_id, input_filename: row.input_filename,
-    project_json: row.project_json ? JSON.parse(row.project_json) : null,
+    project_json: checkpoint ? checkpoint.project : null,
     project_revision: row.project_revision || null,
+    checkpoint_integrity: checkpoint ? checkpoint.status : null,
     pending_plan: row.pending_plan_json ? JSON.parse(row.pending_plan_json) : null,
     confirmed_tools: JSON.parse(row.confirmed_tools_json || "[]"),
-    history_state: JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}'),
+    history_state: checkpoint ? checkpoint.history : JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}'),
+    quality_receipt: row.quality_receipt_json ? JSON.parse(row.quality_receipt_json) : null,
     analysis_result: row.analysis_result_json ? JSON.parse(row.analysis_result_json) : null
   });
 }
