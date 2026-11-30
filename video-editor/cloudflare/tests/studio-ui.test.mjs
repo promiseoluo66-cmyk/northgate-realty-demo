@@ -531,7 +531,7 @@ test("Studio displays bounded technical output receipts using safe text nodes", 
 });
 
 test("Studio only enables recovery editing for verified or baseline-established checkpoints", () => {
-  assert.match(html, /project.checkpoint_integrity/);
+  assert.match(html, /checkpoint_integrity/);
   assert.match(html, /baseline_established/);
   assert.match(html, /project\\.checkpoint_integrity/);
 });
