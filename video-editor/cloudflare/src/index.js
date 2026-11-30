@@ -172,6 +172,191 @@ async function dispatchRender(env, jobId) {
   });
 }
 
+
+function validateExportRequest(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some(key => !["request_id", "export_type", "settings"].includes(key))) {
+    return { error: "Export request contains unsupported fields." };
+  }
+  const requestId = String(body.request_id || "");
+  if (!/^[a-f0-9]{32}$/.test(requestId)) return { error: "A 32-character hexadecimal request_id is required." };
+  const exportType = body.export_type;
+  if (!["video", "audio"].includes(exportType)) return { error: "Choose video or audio export." };
+  const settings = body.settings === undefined ? {} : body.settings;
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    return { error: "Export settings must be an object." };
+  }
+  if (exportType === "video") {
+    const allowed = new Set(["width", "height", "fps_numerator", "fps_denominator", "quality"]);
+    if (Object.keys(settings).some(key => !allowed.has(key))) return { error: "Video export settings contain unsupported fields." };
+    const clean = {};
+    if (("width" in settings) !== ("height" in settings)) return { error: "Video export width and height must be supplied together." };
+    if ("width" in settings) {
+      const { width, height } = settings;
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 144 || height < 144 ||
+          width > 1920 || height > 1920 || width % 2 || height % 2) {
+        return { error: "Video export dimensions must be even whole numbers from 144 to 1920." };
+      }
+      clean.width = width;
+      clean.height = height;
+    }
+    if (("fps_numerator" in settings) !== ("fps_denominator" in settings)) {
+      return { error: "Video export frame rate needs both numerator and denominator." };
+    }
+    if ("fps_numerator" in settings) {
+      const rate = settings.fps_numerator + "/" + settings.fps_denominator;
+      if (!["24/1", "25/1", "30/1", "50/1", "60/1", "30000/1001", "60000/1001"].includes(rate)) {
+        return { error: "Choose 24, 25, 30, 50, 60, 29.97 or 59.94 fps." };
+      }
+      clean.fps_numerator = settings.fps_numerator;
+      clean.fps_denominator = settings.fps_denominator;
+    }
+    const quality = settings.quality || "renderer_default";
+    if (!["renderer_default", "draft", "standard", "high"].includes(quality)) {
+      return { error: "Choose a supported export quality." };
+    }
+    clean.quality = quality;
+    return { requestId, exportType, settings: clean, extension: "mp4", contentType: "video/mp4" };
+  }
+  if (Object.keys(settings).some(key => key !== "format")) return { error: "Audio export settings contain unsupported fields." };
+  const format = settings.format || "m4a";
+  const formats = {
+    m4a: "audio/mp4",
+    mp3: "audio/mpeg",
+    wav: "audio/wav"
+  };
+  if (!formats[format]) return { error: "Choose M4A, MP3 or WAV audio export." };
+  return { requestId, exportType, settings: { format }, extension: format, contentType: formats[format] };
+}
+
+function exportSummary(row) {
+  return {
+    export_id: row.id,
+    status: row.status,
+    message: row.message,
+    export_type: row.export_type,
+    settings: row.export_settings_json ? JSON.parse(row.export_settings_json) : {},
+    output_filename: row.output_filename,
+    output_content_type: row.output_content_type,
+    progress_percent: Number(row.progress_percent || 0),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    run_url: row.run_url || null,
+    download_url: row.status === "completed" && row.output_asset_id
+      ? "/api/v1/exports/" + row.id + "/download" : null
+  };
+}
+
+async function insertExportJob(env, parent, exportId, requestId, exportType, settings, extension, contentType) {
+  const now = new Date().toISOString();
+  const outputFilename = "project-export-" + exportId + "." + extension;
+  await env.DB.prepare(
+    "INSERT INTO jobs (id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,created_at,updated_at,project_json,project_revision,pending_plan_json,confirmed_tools_json,history_state_json,ai_status,job_type,parent_job_id,export_type,export_settings_json,export_request_id,output_filename,output_content_type,progress_percent) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    exportId, "queued", "Export queued. Waiting for the private cloud renderer.",
+    "Render the saved project as a " + exportType + " export.",
+    parent.skill_id, parent.skill_json, parent.release_id, parent.release_tag,
+    parent.input_asset_id, parent.input_filename, now, now, parent.project_json,
+    Number(parent.project_revision), null, "[]",
+    parent.history_state_json || '{"undo":[],"redo":[]}', "queued",
+    "export", parent.id, exportType, JSON.stringify(settings), requestId,
+    outputFilename, contentType, 0
+  ).run();
+  return { output_filename: outputFilename, created_at: now };
+}
+
+async function createExport(request, env, parentId) {
+  if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
+  if (!env.GITHUB_TOKEN) return json({ error: "The private render queue is not configured." }, 503);
+  let body;
+  try { body = await request.json(); } catch (_) { return json({ error: "Send valid JSON." }, 400); }
+  const validated = validateExportRequest(body);
+  if (validated.error) return json({ error: validated.error }, 400);
+  const parent = await env.DB.prepare(
+    "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,history_state_json,pending_plan_json,job_type FROM jobs WHERE id=?"
+  ).bind(parentId).first();
+  if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
+  const existing = await env.DB.prepare(
+    "SELECT id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND export_request_id=? AND job_type='export'"
+  ).bind(parentId, validated.requestId).first();
+  if (existing) return json({ ...exportSummary(existing), reused: true }, 200);
+  if (!["completed", "failed"].includes(parent.status) || !parent.project_json || parent.pending_plan_json) {
+    return json({ error: "Wait until the project is idle and has a saved checkpoint before exporting." }, 409);
+  }
+  const counts = await env.DB.prepare(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('queued','running') THEN 1 ELSE 0 END) AS active FROM jobs WHERE parent_job_id=? AND job_type='export'"
+  ).bind(parentId).first();
+  if (Number(counts?.total || 0) >= 100) return json({ error: "This project has reached its 100-export history limit." }, 429);
+  if (Number(counts?.active || 0) >= 3) return json({ error: "This project already has three active exports. Wait for one to finish." }, 429);
+  const exportId = crypto.randomUUID().replace(/-/g, "");
+  let record;
+  try {
+    record = await insertExportJob(
+      env, parent, exportId, validated.requestId, validated.exportType,
+      validated.settings, validated.extension, validated.contentType
+    );
+    await dispatchRender(env, exportId);
+  } catch (error) {
+    await env.DB.prepare("UPDATE jobs SET status='failed',message=?,updated_at=? WHERE id=?")
+      .bind("Could not start export: " + String(error.message || error).slice(0, 300),
+        new Date().toISOString(), exportId).run().catch(() => {});
+    return json({ error: "The export could not be queued. " + String(error.message || error).slice(0, 300) }, 502);
+  }
+  return json({
+    export_id: exportId, status: "queued",
+    message: "Export queued. You can leave Studio while it renders.",
+    output_filename: record.output_filename
+  }, 202);
+}
+
+async function listExports(request, env, parentId) {
+  if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
+  const parent = await env.DB.prepare("SELECT id,job_type FROM jobs WHERE id=?").bind(parentId).first();
+  if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
+  const result = await env.DB.prepare(
+    "SELECT id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND job_type='export' ORDER BY created_at DESC LIMIT 50"
+  ).bind(parentId).all();
+  return json({ exports: (result.results || []).map(exportSummary) });
+}
+
+async function retryExport(request, env, exportId) {
+  if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
+  if (!env.GITHUB_TOKEN) return json({ error: "The private render queue is not configured." }, 503);
+  const failed = await env.DB.prepare(
+    "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,history_state_json,parent_job_id,export_type,export_settings_json,output_content_type FROM jobs WHERE id=? AND job_type='export'"
+  ).bind(exportId).first();
+  if (!failed) return json({ error: "Export not found." }, 404);
+  if (failed.status !== "failed") return json({ error: "Only failed exports can be retried." }, 409);
+  if (!failed.project_json || !failed.parent_job_id) return json({ error: "The saved export checkpoint is unavailable." }, 409);
+  const counts = await env.DB.prepare(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('queued','running') THEN 1 ELSE 0 END) AS active FROM jobs WHERE parent_job_id=? AND job_type='export'"
+  ).bind(failed.parent_job_id).first();
+  if (Number(counts?.total || 0) >= 100) return json({ error: "This project has reached its 100-export history limit." }, 429);
+  if (Number(counts?.active || 0) >= 3) return json({ error: "This project already has three active exports." }, 429);
+  const exportIdNew = crypto.randomUUID().replace(/-/g, "");
+  const settings = JSON.parse(failed.export_settings_json || "{}");
+  const extension = failed.export_type === "video" ? "mp4" : settings.format;
+  const requestId = crypto.randomUUID().replace(/-/g, "");
+  const parent = { ...failed, id: failed.parent_job_id };
+  try {
+    await insertExportJob(
+      env, parent, exportIdNew, requestId, failed.export_type, settings,
+      extension, failed.output_content_type
+    );
+    await dispatchRender(env, exportIdNew);
+  } catch (error) {
+    await env.DB.prepare("UPDATE jobs SET status='failed',message=?,updated_at=? WHERE id=?")
+      .bind("Could not start retry: " + String(error.message || error).slice(0, 300),
+        new Date().toISOString(), exportIdNew).run().catch(() => {});
+    return json({ error: "Retry could not be queued. " + String(error.message || error).slice(0, 300) }, 502);
+  }
+  return json({ export_id: exportIdNew, status: "queued", message: "A new retry export has been queued." }, 202);
+}
+
+async function downloadExport(request, env, id) {
+  return downloadJob(request, env, id, "export");
+}
+
 async function getSkill(env, id) {
   const row = await env.DB.prepare("SELECT skill_json FROM skills WHERE id = ?").bind(id).first();
   if (!row) return null;
