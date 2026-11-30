@@ -2115,11 +2115,15 @@
   click("studio-export-subtitles", () => {
     const trackId = byId("studio-subtitle-track")?.value;
     const track = (currentProject?.tracks || []).find((item) => item.id === trackId);
-    if (!track) throw new Error("Choose an unlocked text track first.");
+    if (!track || track.locked === true) throw new Error("Choose an unlocked text track first.");
     const captionIO = window.VideoEditorCaptionIO;
     if (!captionIO) throw new Error("Subtitle export tools are not ready. Refresh the Studio and try again.");
     const format = byId("studio-subtitle-format")?.value || "srt";
+    if (!["srt", "vtt"].includes(format)) throw new Error("Choose SRT or WebVTT subtitle export.");
     const content = captionIO.exportSubtitleTrack(track, format);
+    if (typeof content !== "string" || !content.trim() || content.length > 1024 * 1024) {
+      throw new Error("The selected subtitle track is empty or exceeds the 1 MB export limit.");
+    }
     const blob = new Blob([content], {
       type: format === "vtt" ? "text/vtt;charset=utf-8" : "application/x-subrip;charset=utf-8"
     });
@@ -2128,7 +2132,9 @@
     const safeName = String(currentProject?.name || "captions")
       .toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "captions";
     anchor.href = url;
-    anchor.download = safeName + (track.language ? "-" + track.language.toLowerCase() : "") + "." + format;
+    const safeLanguage = String(track.language || "").toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+    anchor.download = safeName + (safeLanguage ? "-" + safeLanguage : "") + "." + format;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
