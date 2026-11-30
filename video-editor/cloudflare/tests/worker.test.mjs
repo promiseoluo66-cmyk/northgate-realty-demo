@@ -1775,3 +1775,80 @@ test("internal callback rejects a project revision that differs from the checkpo
   assert.match((await response.json()).error, /match the project revision/i);
   assert.equal(writes, 0);
 });
+
+
+test("completed output callback stores a bounded technical quality receipt", async () => {
+  let sql = "";
+  let values = [];
+  const project = { revision: 4, assets: [], tracks: [] };
+  const receipt = {
+    media_type: "video", technical_status: "passed",
+    file_size_bytes: 4096, sha256: "a".repeat(64), duration_seconds: 4,
+    video: { codec: "h264", width: 720, height: 1280 },
+    audio_stream_count: 1, analysis_coverage_seconds: 4,
+    black_intervals: [], freeze_intervals: [], silence_intervals: [],
+    review_flags: [], semantic_visual_assessment: "not_evaluated",
+    semantic_audio_assessment: "not_evaluated",
+    limitations: ["Technical checks are not a semantic quality assessment."]
+  };
+  const env = {
+    CALLBACK_SECRET: "test-callback-secret",
+    DB: { prepare(statement) {
+      sql = statement;
+      return { bind(...args) {
+        values = args;
+        return { run: async () => ({ meta: { changes: 1 } }) };
+      }};
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/internal/jobs/" + "6".repeat(32), {
+      method: "POST",
+      headers: { "X-Callback-Secret": "test-callback-secret", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "completed", message: "Render verified.", output_asset_id: 321,
+        project_json: project, project_revision: 4,
+        history_state: { undo: [], redo: [] }, quality_receipt: receipt
+      })
+    }), env
+  );
+  assert.equal(response.status, 200);
+  assert.match(sql, /quality_receipt_json/);
+  assert.match(sql, /project_checkpoint_sha256/);
+  assert.match(sql, /history_state_sha256/);
+  assert.deepEqual(JSON.parse(values[16]), receipt);
+  assert.match(values[14], /^[a-f0-9]{64}$/);
+  assert.match(values[15], /^[a-f0-9]{64}$/);
+});
+
+test("quality receipt validation rejects unsupported fields and oversized outputs", async () => {
+  const base = {
+    media_type: "video", technical_status: "passed",
+    file_size_bytes: 4096, sha256: "b".repeat(64), duration_seconds: 4,
+    video: { codec: "h264", width: 720, height: 1280 },
+    analysis_coverage_seconds: 4, black_intervals: [], freeze_intervals: [],
+    silence_intervals: [], review_flags: [],
+    semantic_visual_assessment: "not_evaluated",
+    semantic_audio_assessment: "not_evaluated"
+  };
+  const env = {
+    CALLBACK_SECRET: "test-callback-secret",
+    DB: { prepare() { throw new Error("Invalid receipts must not reach the database."); } }
+  };
+  for (const receipt of [
+    { ...base, unexpected_private_path: "/tmp/output.mp4" },
+    { ...base, file_size_bytes: 301 * 1024 * 1024 }
+  ]) {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/internal/jobs/" + "5".repeat(32), {
+        method: "POST",
+        headers: { "X-Callback-Secret": "test-callback-secret", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: "completed", message: "Invalid receipt test.", output_asset_id: 123,
+          quality_receipt: receipt
+        })
+      }), env
+    );
+    assert.equal(response.status, 400);
+  }
+});
