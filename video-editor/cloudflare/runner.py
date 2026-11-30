@@ -417,7 +417,7 @@ def inspect_render_output(path: Path) -> dict[str, Any]:
         raise ValueError("Rendered video is empty or exceeds the 300 MB output limit.")
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration:stream=codec_type,codec_name,width,height",
+         "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate",
          "-of", "json", str(path)],
         check=True, capture_output=True, text=True, timeout=60,
     )
@@ -490,6 +490,7 @@ def inspect_render_output(path: Path) -> dict[str, Any]:
             "codec": video.get("codec_name"),
             "width": video.get("width"),
             "height": video.get("height"),
+            "frame_rate": video.get("avg_frame_rate"),
         },
         "audio_stream_count": len(audio_streams),
         "analysis_coverage_seconds": round(scan_seconds, 3),
