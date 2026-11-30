@@ -681,7 +681,12 @@ async function saveSkill(env, skill) {
 }
 
 async function verifyCheckpoint(env, row, id) {
-  if (!row.project_json) return { ok: false, error: "The saved project checkpoint is unavailable." };
+  if (typeof row.project_json !== "string" || row.project_json.length > 1500000) {
+    return { ok: false, error: "The saved project checkpoint is unavailable or exceeds its size limit." };
+  }
+  if (row.history_state_json && row.history_state_json.length > 900000) {
+    return { ok: false, error: "The saved project history exceeds its size limit." };
+  }
   let project, history;
   try {
     project = JSON.parse(row.project_json);
@@ -694,8 +699,10 @@ async function verifyCheckpoint(env, row, id) {
       !Number.isInteger(project.revision) || project.revision !== revision) {
     return { ok: false, error: "The saved project revision does not match its checkpoint record." };
   }
-  if (!history || typeof history !== "object" || !Array.isArray(history.undo) ||
-      !Array.isArray(history.redo) || history.undo.length > 10 || history.redo.length > 10) {
+  if (!history || typeof history !== "object" || Array.isArray(history) ||
+      Object.keys(history).some(key => !["undo", "redo"].includes(key)) ||
+      !Array.isArray(history.undo) || !Array.isArray(history.redo) ||
+      history.undo.length > 10 || history.redo.length > 10) {
     return { ok: false, error: "The saved project history is invalid." };
   }
   const historyJson = row.history_state_json || '{"undo":[],"redo":[]}';
