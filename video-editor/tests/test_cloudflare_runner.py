@@ -714,3 +714,16 @@ def test_real_mlt_project_audio_mix_exports_as_audio_only_m4a(tmp_path, monkeypa
     assert [item["codec_type"] for item in streams] == ["audio"]
     assert callbacks[-1][0][3] == "completed"
 
+
+
+def test_project_render_receipt_is_attached_only_after_output_verification():
+    from pathlib import Path
+    runner_source = Path(__file__).parents[1] / "cloudflare" / "runner.py"
+    source = runner_source.read_text(encoding="utf-8")
+    running_marker = source.index('"Edit applied and saved as revision "')
+    running_end = source.index("export_plan = {", running_marker)
+    assert "quality_receipt=" not in source[running_marker:running_end]
+    verified_output = source.index("render_receipt = inspect_render_output(output_path)")
+    completion_receipt = source.index('quality_receipt={"media_type":"video", **render_receipt}')
+    assert verified_output < completion_receipt
+    assert completion_receipt < source.index("print(json.dumps(report));", completion_receipt)
