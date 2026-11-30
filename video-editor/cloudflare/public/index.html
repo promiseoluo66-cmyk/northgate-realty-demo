@@ -619,7 +619,7 @@ async function refreshJob(){
     $("job-card").classList.remove("hidden");
     const checkpointLabel=data.checkpoint_integrity||"not available";
     const checkpointError=data.checkpoint_error?"\\nCheckpoint error: "+data.checkpoint_error:"";
-    $("job-details").textContent="Job ID: "+data.job_id+"\\nStatus: "+data.status+"\\nRevision: "+(data.project_revision||"not initialized")+"\\nCheckpoint: "+checkpointLabel+checkpointError+"\\n"+data.message;
+    $("job-details").textContent="Job ID: "+data.job_id+"\\nStatus: "+data.status+"\\nRevision: "+(data.project_revision||"not initialized")+"\\nCheckpoint: "+checkpointLabel+checkpointError+"\n"+data.message+((data.status==="failed"&&data.project_revision&&["verified","baseline_established"].includes(data.checkpoint_integrity))?"\nRecovery checkpoint available. You can continue editing from the last saved revision.":"");
     if(data.download_url)$("download-link").classList.remove("hidden");
     if(data.run_url){$("run-link").href=data.run_url;$("run-link").classList.remove("hidden");}
     const awaitingApproval=data.status==="awaiting_confirmation"&&data.pending_plan;
