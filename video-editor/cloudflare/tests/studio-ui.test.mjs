@@ -542,3 +542,8 @@ test("export history renders technical quality receipts as safe text", () => {
   assert.match(html, /quality\.textContent = "Technical verification:/);
   assert.match(html, /Semantic quality not evaluated/);
 });
+
+
+test("saved project cards disclose checkpoint integrity status", () => {
+  assert.match(html, /Checkpoint \+\(project\.checkpoint_integrity\|\|"not verified"\)/);
+});
