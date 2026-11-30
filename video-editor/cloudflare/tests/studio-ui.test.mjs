@@ -515,8 +515,8 @@ test("subtitle sidecar export validates size and sanitizes language suffixes", (
 });
 
 test("Studio downloads use authenticated Worker streams instead of signed asset URLs", () => {
-  assert.doesNotMatch(html, /window\\.location\\.assign\\(data\\.download_url\\)/);
-  assert.match(html, /async function downloadJob\\(/);
-  assert.match(html, /async function downloadExport\\(/);
-  assert.match(html, /URL\\.createObjectURL\\(blob\\)/);
+  assert.equal(html.includes("window.location.assign(data.download_url)"), false);
+  assert.equal(html.includes("async function downloadJob()"), true);
+  assert.equal(html.includes("async function downloadExport("), true);
+  assert.equal(html.includes("URL.createObjectURL(blob)"), true);
 });
