@@ -1219,7 +1219,7 @@ async function updateMediaPreview(request, env, id, assetId) {
     return json({ error: "No preview metadata was supplied." }, 400);
   }
   const row = await env.DB.prepare(
-    "SELECT status,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
+    "SELECT status,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Project not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json || row.pending_plan_json) {
@@ -1228,11 +1228,10 @@ async function updateMediaPreview(request, env, id, assetId) {
   if (Number(row.project_revision) !== expectedRevision) {
     return json({ error: "Project revision conflict. Reload before saving previews." }, 409);
   }
-  let project, history;
-  try {
-    project = JSON.parse(row.project_json);
-    history = JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}');
-  } catch (_) { return json({ error: "Saved project or history is invalid." }, 500); }
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  const project = checkpoint.project;
+  const history = checkpoint.history;
   const asset = (project.assets || []).find(item => item.id === assetId);
   if (!asset) return json({ error: "Media asset not found." }, 404);
   if (!Array.isArray(history.undo) || !Array.isArray(history.redo)) return json({ error: "Saved project history is invalid." }, 500);
@@ -1244,9 +1243,13 @@ async function updateMediaPreview(request, env, id, assetId) {
   if (body.thumbnail_data_url !== undefined) asset.thumbnail_data_url = body.thumbnail_data_url;
   if (body.waveform !== undefined) asset.waveform = body.waveform;
   project.revision = expectedRevision + 1;
+  const projectJson = JSON.stringify(project);
+  const historyJson = JSON.stringify(history);
+  const projectDigest = await sha256Hex(projectJson);
+  const historyDigest = await sha256Hex(historyJson);
   const update = await env.DB.prepare(
-    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
-  ).bind(JSON.stringify(project), project.revision, JSON.stringify(history), new Date().toISOString(), id, expectedRevision).run();
+    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,project_checkpoint_sha256=?,history_state_sha256=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NULL"
+  ).bind(projectJson, project.revision, historyJson, projectDigest, historyDigest, new Date().toISOString(), id, expectedRevision, checkpoint.project_digest, checkpoint.history_digest).run();
   if (!update.meta?.changes) return json({ error: "Project changed while saving media previews. Reload and retry." }, 409);
   return json({ project_revision: project.revision, asset_id: assetId, message: "Media preview metadata saved." });
 }
@@ -1280,18 +1283,17 @@ async function relinkMediaAsset(request, env, id, assetId) {
     if (!Number.isSafeInteger(durationUs) || durationUs < 1) return json({ error: "Replacement duration must be a positive integer." }, 400);
   }
   const row = await env.DB.prepare(
-    "SELECT status,release_id,input_asset_id,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
+    "SELECT status,release_id,input_asset_id,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Project not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json || row.pending_plan_json) {
     return json({ error: "Wait until the project is idle before relinking media." }, 409);
   }
   if (Number(row.project_revision) !== expectedRevision) return json({ error: "Project revision conflict. Reload before relinking." }, 409);
-  let project, history;
-  try {
-    project = JSON.parse(row.project_json);
-    history = JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}');
-  } catch (_) { return json({ error: "Saved project or history is invalid." }, 500); }
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  const project = checkpoint.project;
+  const history = checkpoint.history;
   const asset = (project.assets || []).find(item => item.id === assetId);
   if (!asset) return json({ error: "Media asset not found." }, 404);
   if (asset.media_type !== mediaType) return json({ error: "The replacement file must be the same media type as the missing asset." }, 415);
@@ -1337,9 +1339,13 @@ async function relinkMediaAsset(request, env, id, assetId) {
     else delete asset.duration_us;
     project.revision = expectedRevision + 1;
     const nextInputAssetId = assetId === "source-video" ? newReleaseAssetId : row.input_asset_id;
+    const projectJson = JSON.stringify(project);
+    const historyJson = JSON.stringify(history);
+    const projectDigest = await sha256Hex(projectJson);
+    const historyDigest = await sha256Hex(historyJson);
     const update = await env.DB.prepare(
-      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,input_asset_id=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
-    ).bind(JSON.stringify(project), project.revision, JSON.stringify(history), nextInputAssetId, new Date().toISOString(), id, expectedRevision).run();
+      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,project_checkpoint_sha256=?,history_state_sha256=?,input_asset_id=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND project_checkpoint_sha256=? AND history_state_sha256=? AND pending_plan_json IS NULL"
+    ).bind(projectJson, project.revision, historyJson, projectDigest, historyDigest, nextInputAssetId, new Date().toISOString(), id, expectedRevision, checkpoint.project_digest, checkpoint.history_digest).run();
     if (!update.meta?.changes) throw new Error("The project changed during relinking. Reload and retry.");
     if (oldReleaseAssetId > 0 && oldReleaseAssetId !== newReleaseAssetId) {
       try { await githubRequest(env, "/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO + "/releases/assets/" + oldReleaseAssetId, { method: "DELETE" }); } catch (_) {}
