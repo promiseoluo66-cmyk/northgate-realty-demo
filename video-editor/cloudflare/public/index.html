@@ -141,7 +141,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
 <button class="btn" id="render-button" type="submit">Submit cloud render</button>
 </form>
 <div class="status" id="render-status" role="status"></div>
-<div class="job-card hidden" id="job-card"><strong>Current render job</strong><div class="status" id="job-details"></div><button class="btn secondary" id="refresh-job" type="button">Refresh status</button><button class="btn secondary hidden" id="download-link" type="button">Download edited MP4</button><a class="link hidden" id="run-link" target="_blank" rel="noopener">Open GitHub render log</a>
+<div class="job-card hidden" id="job-card"><strong>Current render job</strong><div class="status" id="job-details"></div><div class="job-card hidden" id="studio-quality-report" aria-live="polite"></div><button class="btn secondary" id="refresh-job" type="button">Refresh status</button><button class="btn secondary hidden" id="download-link" type="button">Download edited MP4</button><a class="link hidden" id="run-link" target="_blank" rel="noopener">Open GitHub render log</a>
 <div class="job-card hidden" id="approval-panel"><strong>AI approval required</strong><div class="status" id="approval-details"></div><button class="btn" id="approve-edit" type="button">Approve these changes</button></div>
 <div class="job-card hidden" id="project-tools"><strong>Continue editing this project with AI</strong><div class="hint">Ask the AI to edit the saved timeline. Destructive changes pause for approval.</div>
 <div id="studio-editor" class="studio-editor hidden">
@@ -581,6 +581,30 @@ let exportPollHandle=null;
 const $=id=>document.getElementById(id);
 function message(id,text,type){$(id).textContent=text;$(id).className="status"+(type?" "+type:"");}
 function headers(extra={}){return {Authorization:"Bearer "+apiToken,...extra};}
+function renderQualityReceipt(receipt){
+  const host=$("studio-quality-report");
+  if(!host)return;
+  host.replaceChildren();
+  if(!receipt){host.classList.add("hidden");return;}
+  host.classList.remove("hidden");
+  const title=document.createElement("strong");
+  title.textContent="Technical output checks";
+  host.append(title);
+  const lines=[
+    "Media: "+(receipt.media_type||"unknown"),
+    "Verification: "+(receipt.technical_status||"not verified"),
+    "Duration: "+Number(receipt.duration_seconds||0).toFixed(2)+" seconds",
+    "File size: "+Number(receipt.file_size_bytes||0).toLocaleString()+" bytes",
+    "SHA-256: "+String(receipt.sha256||"not available"),
+    "Analysis coverage: "+Number(receipt.analysis_coverage_seconds||0).toFixed(2)+" seconds"
+  ];
+  if(receipt.video)lines.push("Video: "+receipt.video.codec+" · "+receipt.video.width+"×"+receipt.video.height);
+  if(receipt.audio)lines.push("Audio: "+receipt.audio.codec+" · "+receipt.audio.sample_rate+" Hz · "+receipt.audio.channels+" channel(s)");
+  lines.push("Review flags: "+((receipt.review_flags||[]).join(", ")||"None detected"));
+  lines.push("Semantic quality: not evaluated");
+  lines.push("Black, freeze and silence flags are technical review signals, not proof of a defect.");
+  for(const value of lines){const line=document.createElement("p");line.textContent=value;host.append(line);}
+}
 async function api(path,options={}){const response=await fetch(path,{...options,headers:headers(options.headers||{})});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data;}
 async function connect(){apiToken=$("api-token").value.trim();if(apiToken.length<24){message("connection-status","Enter the app/API token configured in the Worker secrets.","error");apiToken="";return;}try{const data=await api("/api/v1/skills");$("workspace").classList.remove("hidden");message("connection-status","Connected. "+data.skills.length+" editing skill(s) loaded.","success");renderSkills(data.skills);await loadSavedProjects();const last=localStorage.getItem("video-editor-last-job");if(last){activeJobId=last;$("job-card").classList.remove("hidden");$("job-details").textContent="Restoring last job: "+last;await refreshJob();await refreshExports();}}catch(e){apiToken="";$("workspace").classList.add("hidden");message("connection-status",e.message,"error");}}
 function renderSkills(skills){const select=$("skill");select.innerHTML="";for(const skill of skills){const option=document.createElement("option");option.value=skill.id;option.textContent=skill.name+" — "+skill.description;select.append(option);}}
@@ -591,8 +615,11 @@ async function refreshJob(){
   try{
     const data=await api("/api/v1/jobs/"+activeJobId);
     if(data.analysis_result&&window.handleStudioAnalysisResult)window.handleStudioAnalysisResult(data.analysis_result);
+    renderQualityReceipt(data.quality_receipt);
     $("job-card").classList.remove("hidden");
-    $("job-details").textContent="Job ID: "+data.job_id+"\nStatus: "+data.status+"\nRevision: "+(data.project_revision||"not initialized")+"\n"+data.message+((data.status==="failed"&&data.project_revision)?"\nRecovery checkpoint available. You can continue editing from the last saved revision.":"");
+    const checkpointLabel=data.checkpoint_integrity||"not available";
+    const checkpointError=data.checkpoint_error?"\\nCheckpoint error: "+data.checkpoint_error:"";
+    $("job-details").textContent="Job ID: "+data.job_id+"\\nStatus: "+data.status+"\\nRevision: "+(data.project_revision||"not initialized")+"\\nCheckpoint: "+checkpointLabel+checkpointError+"\\n"+data.message;
     if(data.download_url)$("download-link").classList.remove("hidden");
     if(data.run_url){$("run-link").href=data.run_url;$("run-link").classList.remove("hidden");}
     const awaitingApproval=data.status==="awaiting_confirmation"&&data.pending_plan;
@@ -602,7 +629,7 @@ async function refreshJob(){
       $("project-tools").classList.add("hidden");
     }else{
       $("approval-panel").classList.add("hidden");
-      if((data.status==="completed"||data.status==="failed")&&data.project_revision)$("project-tools").classList.remove("hidden");
+      if((data.status==="completed"||data.status==="failed")&&data.project_revision&&["verified","baseline_established"].includes(data.checkpoint_integrity))$("project-tools").classList.remove("hidden");
       else $("project-tools").classList.add("hidden");
     }
     // A saved checkpoint can be reopened while a cloud edit is still running.
@@ -745,6 +772,7 @@ async function loadProject(showRaw=false){
   try{
     const data=await api("/api/v1/jobs/"+activeJobId+"/project");
     loadedProjectRevision=Number(data.revision);
+    if($("studio-project-meta"))$("studio-project-meta").textContent="Revision "+data.revision+" · Checkpoint "+(data.checkpoint_integrity||"not verified");
     if(window.renderStudioProject)window.renderStudioProject(data.project,data.revision);
     if($("rename-project-name"))$("rename-project-name").value=data.project.name||"";
     if($("open-project-id"))$("open-project-id").value=activeJobId;
