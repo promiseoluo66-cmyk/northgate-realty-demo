@@ -837,9 +837,6 @@
         if (!selector) return;
         selector.value = track.id;
         selector.dispatchEvent(new Event("change", {bubbles: true}));
-        document.querySelectorAll(".track-label").forEach((item) => {
-          item.setAttribute("aria-pressed", item.dataset.trackId === track.id ? "true" : "false");
-        });
       };
       label.addEventListener("click", selectTrack);
       label.addEventListener("keydown", (event) => {
@@ -926,10 +923,6 @@
     const seek = byId("timeline-seek");
     if (seek) seek.max = String(Math.max(1000000, endUs));
     fillTrackSelector();
-    document.querySelectorAll(".track-label").forEach((label) => {
-      label.setAttribute("aria-pressed",
-        label.dataset.trackId === (byId("manage-track")?.value || "") ? "true" : "false");
-    });
     refreshBilingualTrackSelectors();
     const subtitleTrack = byId("studio-subtitle-track");
     if (subtitleTrack) {
@@ -2475,6 +2468,10 @@
   const trackSelector = byId("manage-track");
   if (trackSelector) trackSelector.addEventListener("change", () => {
     const track = selectedTrack();
+    document.querySelectorAll(".track-label").forEach((label) => {
+      label.setAttribute("aria-pressed",
+        label.dataset.trackId === (track?.id || "") ? "true" : "false");
+    });
     if (track && byId("rename-track")) byId("rename-track").value = track.name;
     if (byId("rename-track-language")) byId("rename-track-language").value = track?.type === "text" ? (track.language || "") : "";
     if (track && byId("track-order")) byId("track-order").value = String(track.order);

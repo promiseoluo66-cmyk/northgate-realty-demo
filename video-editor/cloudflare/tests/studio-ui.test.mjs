@@ -43,6 +43,8 @@ test("Task 3.2 exposes safe ripple delete and accessible timeline navigation", (
   assert.match(studioScript, /studio-next-edit/);
   assert.match(studioScript, /studio-fit-timeline/);
   assert.match(studioScript, /role", "button"/);
+  assert.match(studioScript, /trackSelector\.addEventListener\("change"/);
+  assert.match(studioScript, /label\.dataset\.trackId === \(track\?\.id \|\| ""\)/);
   assert.match(studioScript, /timeline-scroll/);
   assert.match(studioScript, /event\.key === "ArrowLeft"/);
   assert.match(studioScript, /event\.key === "ArrowRight"/);
