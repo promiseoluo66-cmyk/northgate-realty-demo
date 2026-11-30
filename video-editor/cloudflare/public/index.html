@@ -598,7 +598,7 @@ function renderQualityReceipt(receipt){
     "SHA-256: "+String(receipt.sha256||"not available"),
     "Analysis coverage: "+Number(receipt.analysis_coverage_seconds||0).toFixed(2)+" seconds"
   ];
-  if(receipt.video)lines.push("Video: "+receipt.video.codec+" · "+receipt.video.width+"×"+receipt.video.height);
+  if(receipt.video)lines.push("Video: "+receipt.video.codec+" · "+receipt.video.width+"×"+receipt.video.height+(receipt.video.frame_rate?" · "+receipt.video.frame_rate+" fps":""));
   if(receipt.audio)lines.push("Audio: "+receipt.audio.codec+" · "+receipt.audio.sample_rate+" Hz · "+receipt.audio.channels+" channel(s)");
   lines.push("Review flags: "+((receipt.review_flags||[]).join(", ")||"None detected"));
   lines.push("Semantic quality: not evaluated");
@@ -1009,7 +1009,7 @@ function renderExportHistory(exportsList) {
       const quality = document.createElement("p");
       quality.className = "hint";
       const stream = receipt.video
-        ? receipt.video.codec + " · " + receipt.video.width + "×" + receipt.video.height
+        ? receipt.video.codec + " · " + receipt.video.width + "×" + receipt.video.height + (receipt.video.frame_rate ? " · " + receipt.video.frame_rate + " fps" : "")
         : receipt.audio
           ? receipt.audio.codec + " · " + receipt.audio.sample_rate + " Hz · " + receipt.audio.channels + " channel(s)"
           : receipt.media_type;
