@@ -600,8 +600,9 @@ function renderQualityReceipt(receipt){
   ];
   if(receipt.video)lines.push("Video: "+receipt.video.codec+" · "+receipt.video.width+"×"+receipt.video.height+(receipt.video.frame_rate?" · "+receipt.video.frame_rate+" fps":""));
   if(receipt.audio)lines.push("Audio: "+receipt.audio.codec+" · "+receipt.audio.sample_rate+" Hz · "+receipt.audio.channels+" channel(s)");
-  lines.push("Review flags: "+((receipt.review_flags||[]).join(", ")||"None detected"));
+  lines.push("Review flags: "+((receipt.review_flags||[]).join(", ")||"None reported"));
   lines.push("Semantic quality: not evaluated");
+  for(const limitation of (receipt.limitations||[]))lines.push("Limitation: "+limitation);
   lines.push("Black, freeze and silence flags are technical review signals, not proof of a defect.");
   for(const value of lines){const line=document.createElement("p");line.textContent=value;host.append(line);}
 }
@@ -1019,8 +1020,9 @@ function renderExportHistory(exportsList) {
         " · " + Number(receipt.duration_seconds || 0).toFixed(2) + " seconds" +
         " · " + Number(receipt.file_size_bytes || 0).toLocaleString() + " bytes" +
         " · SHA-256 " + String(receipt.sha256 || "unavailable") +
-        " · Review flags: " + ((receipt.review_flags || []).join(", ") || "none detected") +
-        " · Semantic quality not evaluated";
+        " · Review flags: " + ((receipt.review_flags || []).join(", ") || "none reported") +
+        " · Semantic quality not evaluated" +
+        ((receipt.limitations || []).length ? " · Limitations: " + receipt.limitations.join("; ") : "");
       card.append(quality);
     }
     if (item.status === "completed" && item.download_url) {
