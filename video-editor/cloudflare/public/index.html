@@ -941,7 +941,7 @@ function renderExportHistory(exportsList) {
     title.textContent = (item.export_type === "audio" ? "Audio" : "Video") + " · " + item.output_filename;
     const detail = document.createElement("p");
     detail.className = "hint";
-    detail.textContent = item.status.toUpperCase() + " · " + Number(item.progress_percent || 0) +
+    detail.textContent = item.status.toUpperCase() + " · " + "stage estimate " + Number(item.progress_percent || 0) +
       "% · " + (item.message || "") + " · " + (item.updated_at || item.created_at || "");
     card.append(title, detail);
     if (item.status === "completed" && item.download_url) {
