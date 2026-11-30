@@ -553,7 +553,8 @@ async function getJob(request, env, id) {
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   const isExport = row.job_type === "export";
-  const checkpoint = row.project_json ? await verifyCheckpoint(env, row, id) : null;
+  const checkpoint = row.project_json && ["completed", "failed"].includes(row.status)
+    ? await verifyCheckpoint(env, row, id) : null;
   return json({
     job_id: row.id,
     job_type: row.job_type || "project",
@@ -565,7 +566,8 @@ async function getJob(request, env, id) {
     ai_status: row.ai_status || "idle", message: row.message,
     instruction: row.instruction, skill_id: row.skill_id,
     project_revision: row.project_revision || null,
-    checkpoint_integrity: checkpoint ? (checkpoint.ok ? checkpoint.status : "corrupt") : null,
+    checkpoint_integrity: checkpoint ? (checkpoint.ok ? checkpoint.status : "corrupt") :
+      (row.project_json ? "read_only_until_job_finishes" : null),
     checkpoint_error: checkpoint && !checkpoint.ok ? checkpoint.error : null,
     pending_plan: row.pending_plan_json ? JSON.parse(row.pending_plan_json) : null,
     analysis_result: row.analysis_result_json ? JSON.parse(row.analysis_result_json) : null,
