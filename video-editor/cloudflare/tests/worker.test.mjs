@@ -1323,10 +1323,10 @@ test("export queue endpoints require the app token", async () => {
 test("export download and retry endpoints require the app token", async () => {
   const id = "f".repeat(32);
   const download = await worker.fetch(
-    new Request("https://studio.test/api/v1/exports/" + id + "/download"), {}
+    new Request("https://studio.test/api/v1/jobs/" + id + "/exports/" + "e".repeat(32) + "/download"), {}
   );
   const retry = await worker.fetch(
-    new Request("https://studio.test/api/v1/exports/" + id + "/retry", { method: "POST" }), {}
+    new Request("https://studio.test/api/v1/jobs/" + id + "/exports/" + "e".repeat(32) + "/retry", { method: "POST" }), {}
   );
   assert.equal(download.status, 401);
   assert.equal(retry.status, 401);
@@ -1483,23 +1483,24 @@ test("export history is limited to the requested saved project", async () => {
   assert.equal(payload.exports[0].export_type, "audio");
   assert.equal(payload.exports[0].settings.format, "m4a");
   assert.equal(payload.exports[0].progress_percent, 100);
-  assert.equal(payload.exports[0].download_url, "/api/v1/exports/" + "f".repeat(32) + "/download");
+  assert.equal(payload.exports[0].download_url, "/api/v1/jobs/" + parentId + "/exports/" + "f".repeat(32) + "/download");
 });
 
 test("export retry refuses a non-failed export", async () => {
   const exportId = "9".repeat(32);
+  const parentId = "8".repeat(32);
   const env = {
     APP_API_TOKEN: "test-app-token",
     GITHUB_TOKEN: "github-test-token",
     DB: {
       prepare(sql) {
         assert.match(sql, /WHERE id=\? AND job_type='export'/);
-        return { bind: () => ({ first: async () => ({ id: exportId, status: "completed" }) }) };
+        return { bind: () => ({ first: async () => ({ id: exportId, parent_job_id: parentId, status: "completed" }) }) };
       }
     }
   };
   const response = await worker.fetch(
-    new Request("https://studio.test/api/v1/exports/" + exportId + "/retry", {
+    new Request("https://studio.test/api/v1/jobs/" + parentId + "/exports/" + exportId + "/retry", {
       method: "POST", headers: { Authorization: "Bearer test-app-token" }
     }), env
   );
