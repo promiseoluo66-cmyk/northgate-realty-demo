@@ -2035,3 +2035,39 @@ test("runner internal job endpoint refuses a tampered project checkpoint", async
   assert.match((await response.json()).error, /integrity check/i);
   assert.equal(writes, 0);
 });
+
+
+test("completed audio export callback accepts and persists verified audio metadata", async () => {
+  let savedReceipt = null;
+  const env = {
+    CALLBACK_SECRET: "test-callback-secret",
+    DB: { prepare(sql) {
+      if (!sql.includes("quality_receipt_json")) throw new Error("Audio receipt must be persisted with the job.");
+      return { bind(...args) {
+        savedReceipt = args[16];
+        return { run: async () => ({ meta: { changes: 1 } }) };
+      }};
+    }}
+  };
+  const receipt = {
+    media_type: "audio", technical_status: "passed",
+    file_size_bytes: 2048, sha256: "a".repeat(64), duration_seconds: 3,
+    audio: { codec: "aac", sample_rate: 48000, channels: 2 },
+    analysis_coverage_seconds: 3, black_intervals: [], freeze_intervals: [],
+    silence_intervals: [], review_flags: [],
+    semantic_visual_assessment: "not_evaluated",
+    semantic_audio_assessment: "not_evaluated"
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/internal/jobs/" + "8".repeat(32), {
+      method: "POST",
+      headers: { "X-Callback-Secret": "test-callback-secret", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "completed", output_asset_id: 654, message: "Audio export verified.",
+        quality_receipt: receipt
+      })
+    }), env
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(savedReceipt), receipt);
+});
