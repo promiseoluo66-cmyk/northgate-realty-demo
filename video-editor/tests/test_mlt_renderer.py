@@ -2165,3 +2165,17 @@ class ExportSettingsTests(unittest.TestCase):
                 with self.assertRaises(MltRenderError):
                     compile_render_plan(self.project, self.root, settings)
 
+class ExistingProjectProfileCompatibilityTests(unittest.TestCase):
+    def test_default_export_preserves_existing_high_resolution_fractional_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = make_project(root)
+            project["video_profile"] = {
+                "width": 2560,
+                "height": 1440,
+                "frame_rate": {"numerator": 30000, "denominator": 1001},
+            }
+            plan = compile_render_plan(project, root)
+            self.assertEqual((plan["width"], plan["height"]), (2560, 1440))
+            self.assertEqual((plan["fps_num"], plan["fps_den"]), (30000, 1001))
+
