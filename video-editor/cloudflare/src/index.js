@@ -91,7 +91,7 @@ function validateQualityReceipt(input) {
       typeof item.start_seconds !== "number" || !Number.isFinite(item.start_seconds) ||
       typeof item.end_seconds !== "number" || !Number.isFinite(item.end_seconds) ||
       item.start_seconds < 0 || item.end_seconds < item.start_seconds ||
-      item.end_seconds > input.duration_seconds
+      item.end_seconds > input.duration_seconds + 0.01
     )) throw new Error("Quality receipt intervals are invalid.");
   }
   if (input.semantic_visual_assessment !== "not_evaluated" ||
