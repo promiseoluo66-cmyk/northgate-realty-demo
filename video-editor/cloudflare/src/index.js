@@ -86,7 +86,8 @@ function validateQualityReceipt(input) {
   for (const key of ["black_intervals", "freeze_intervals", "silence_intervals"]) {
     const intervals = input[key] ?? [];
     if (!Array.isArray(intervals) || intervals.length > 100 || intervals.some(item =>
-      !item || typeof item !== "object" ||
+      !item || typeof item !== "object" || Array.isArray(item) ||
+      Object.keys(item).some(key => !["start_seconds", "end_seconds"].includes(key)) ||
       typeof item.start_seconds !== "number" || !Number.isFinite(item.start_seconds) ||
       typeof item.end_seconds !== "number" || !Number.isFinite(item.end_seconds) ||
       item.start_seconds < 0 || item.end_seconds < item.start_seconds ||
@@ -98,6 +99,10 @@ function validateQualityReceipt(input) {
     throw new Error("Quality receipt must disclose that semantic quality was not evaluated.");
   }
   if (input.media_type === "video") {
+    if (input.audio_stream_count !== undefined &&
+        (!Number.isInteger(input.audio_stream_count) || input.audio_stream_count < 0 || input.audio_stream_count > 8)) {
+      throw new Error("Video quality receipt audio-stream count is invalid.");
+    }
     const video = input.video;
     if (!video || typeof video !== "object" || Array.isArray(video) ||
         Object.keys(video).some(key => !["codec", "width", "height", "frame_rate"].includes(key)) ||
