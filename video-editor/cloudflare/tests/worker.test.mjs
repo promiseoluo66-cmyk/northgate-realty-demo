@@ -1748,3 +1748,30 @@ test("private downloads reject untrusted GitHub redirect hosts without following
   }
 });
 
+
+
+test("internal callback rejects a project revision that differs from the checkpoint before writing", async () => {
+  let writes = 0;
+  const env = {
+    CALLBACK_SECRET: "test-callback-secret",
+    DB: { prepare(sql) {
+      if (sql.startsWith("UPDATE jobs")) writes += 1;
+      throw new Error("Database writes must not occur for a mismatched revision.");
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/internal/jobs/" + "7".repeat(32), {
+      method: "POST",
+      headers: { "X-Callback-Secret": "test-callback-secret", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "failed", message: "Checkpoint mismatch",
+        project_json: { revision: 7, assets: [], tracks: [] },
+        project_revision: 8,
+        history_state: { undo: [], redo: [] }
+      })
+    }), env
+  );
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /match the project revision/i);
+  assert.equal(writes, 0);
+});
