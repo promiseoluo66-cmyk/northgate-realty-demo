@@ -1394,6 +1394,9 @@ test("export creation snapshots the parent project and dispatches a separate que
       prepare(sql) {
         return {
           bind(...args) {
+            if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
             if (sql.startsWith("SELECT id,status,skill_id,skill_json")) {
               return { first: async () => parent };
             }
@@ -1446,14 +1449,19 @@ test("export creation snapshots the parent project and dispatches a separate que
     const payload = await response.json();
     assert.match(payload.export_id, /^[a-f0-9]{32}$/);
     assert.match(insertSql, /job_type,parent_job_id,export_type,export_settings_json/);
-    assert.equal(insertArgs[18], "export");
-    assert.equal(insertArgs[19], parent.id);
-    assert.equal(insertArgs[20], "video");
-    assert.equal(JSON.parse(insertArgs[21]).width, 640);
-    assert.equal(insertArgs[22], "d".repeat(32));
-    assert.match(insertArgs[23], /\.mp4$/);
-    assert.equal(insertArgs[24], "video/mp4");
-    assert.equal(insertArgs[25], 0);
+    assert.match(insertSql, /project_checkpoint_sha256/);
+    assert.match(insertSql, /history_state_sha256/);
+    assert.match(insertArgs[14], /^[a-f0-9]{64}$/);
+    assert.equal(insertArgs[18], "queued");
+    assert.match(insertArgs[18 - 1], /^[a-f0-9]{64}$/);
+    assert.equal(insertArgs[20], "export");
+    assert.equal(insertArgs[21], parent.id);
+    assert.equal(insertArgs[22], "video");
+    assert.equal(JSON.parse(insertArgs[23]).width, 640);
+    assert.equal(insertArgs[24], "d".repeat(32));
+    assert.match(insertArgs[25], /\.mp4$/);
+    assert.equal(insertArgs[26], "video/mp4");
+    assert.equal(insertArgs[27], 0);
     assert.equal(dispatchCount, 1);
   } finally {
     globalThis.fetch = originalFetch;
