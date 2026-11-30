@@ -1122,6 +1122,22 @@ async function importMediaAsset(request, env, id) {
     }
   }
   if (!request.body) return json({ error: "The media file body is missing." }, 400);
+  const imageRightsMetadata = {};
+  if (mediaType === "image") {
+    let provenance = request.headers.get("x-media-provenance") || "";
+    let rightsNote = request.headers.get("x-media-rights-note") || "";
+    try {
+      provenance = decodeURIComponent(provenance);
+      rightsNote = decodeURIComponent(rightsNote);
+    } catch (_) {
+      return json({ error: "Image provenance metadata could not be decoded." }, 400);
+    }
+    if (provenance.length > 200 || rightsNote.length > 500) {
+      return json({ error: "Image provenance or rights note is too long." }, 400);
+    }
+    if (provenance.trim()) imageRightsMetadata.provenance = provenance.trim();
+    if (rightsNote.trim()) imageRightsMetadata.rights_note = rightsNote.trim();
+  }
   const row = await env.DB.prepare(
     "SELECT status,release_id,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
@@ -1150,22 +1166,6 @@ async function importMediaAsset(request, env, id) {
   const assetId = "media-" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   const storageKey = assetId + extension;
   const uploadName = assetId + "-" + filename;
-  const imageRightsMetadata = {};
-  if (mediaType === "image") {
-    let provenance = request.headers.get("x-media-provenance") || "";
-    let rightsNote = request.headers.get("x-media-rights-note") || "";
-    try {
-      provenance = decodeURIComponent(provenance);
-      rightsNote = decodeURIComponent(rightsNote);
-    } catch (_) {
-      return json({ error: "Image provenance metadata could not be decoded." }, 400);
-    }
-    if (provenance.length > 200 || rightsNote.length > 500) {
-      return json({ error: "Image provenance or rights note is too long." }, 400);
-    }
-    if (provenance.trim()) imageRightsMetadata.provenance = provenance.trim();
-    if (rightsNote.trim()) imageRightsMetadata.rights_note = rightsNote.trim();
-  }
   let releaseAssetId = null;
   try {
     let uploadBody = request.body;
