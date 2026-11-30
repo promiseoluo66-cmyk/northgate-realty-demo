@@ -547,3 +547,10 @@ test("export history renders technical quality receipts as safe text", () => {
 test("saved project cards disclose checkpoint integrity status", () => {
   assert.match(html, /project\.checkpoint_integrity/);
 });
+
+
+test("quality receipt UI discloses limitations and avoids implying unperformed checks", () => {
+  assert.match(html, /None reported/);
+  assert.match(html, /receipt\.limitations/);
+  assert.match(html, /Limitations:/);
+});
