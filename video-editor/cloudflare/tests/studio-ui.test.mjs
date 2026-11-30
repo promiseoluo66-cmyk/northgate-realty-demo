@@ -506,3 +506,11 @@ test("Task 3.3 exposes video/audio export controls and durable export history", 
   assert.match(studioScript, /studio-export-history/);
 });
 
+test("subtitle sidecar export validates size and sanitizes language suffixes", () => {
+  assert.match(html, /id="studio-subtitle-status"[^>]*aria-live="polite"/);
+  assert.match(studioScript, /track\.locked === true/);
+  assert.match(studioScript, /content\.length > 1024 \* 1024/);
+  assert.match(studioScript, /safeLanguage/);
+  assert.match(studioScript, /replace\(\/\[\^a-z0-9-\]\+\/g, "-"/);
+});
+
