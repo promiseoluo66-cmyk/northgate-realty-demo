@@ -2131,3 +2131,37 @@ class NativeGraphicMltRenderTests(unittest.TestCase):
         outside_rgb = tuple(outside.stdout)
         self.assertGreater(outside_rgb[2], 150, f"Expected blue outside the shape bounds, got {outside_rgb}")
         self.assertGreater(after[2], 150, f"Expected blue after shape, got {after}")
+
+class ExportSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.project = make_project(self.root)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_export_settings_override_profile_without_mutating_project(self):
+        original = dict(self.project["video_profile"])
+        plan = compile_render_plan(self.project, self.root, {
+            "width": 640,
+            "height": 360,
+            "fps_numerator": 30,
+            "fps_denominator": 1,
+            "quality": "high",
+        })
+        self.assertEqual((plan["width"], plan["height"]), (640, 360))
+        self.assertEqual((plan["fps_num"], plan["fps_den"]), (30, 1))
+        self.assertEqual(plan["quality"], "high")
+        self.assertEqual(self.project["video_profile"], original)
+
+    def test_export_settings_reject_odd_dimensions_and_unsupported_rates(self):
+        for settings in (
+            {"width": 641, "height": 360},
+            {"width": 640, "height": 360, "fps_numerator": 29, "fps_denominator": 1},
+            {"width": 640, "height": 360, "quality": "lossless"},
+        ):
+            with self.subTest(settings=settings):
+                with self.assertRaises(MltRenderError):
+                    compile_render_plan(self.project, self.root, settings)
+
