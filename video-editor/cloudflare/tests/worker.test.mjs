@@ -1494,7 +1494,16 @@ test("export history is limited to the requested saved project", async () => {
                 export_type: "audio", export_settings_json: JSON.stringify({ format: "m4a" }),
                 output_filename: "project-export-audio.m4a", output_content_type: "audio/mp4",
                 progress_percent: 100, created_at: "2026-11-30T10:00:00Z",
-                updated_at: "2026-11-30T10:01:00Z", run_url: null, output_asset_id: 900
+                updated_at: "2026-11-30T10:01:00Z", run_url: null, output_asset_id: 900,
+                quality_receipt_json: JSON.stringify({
+                  media_type: "audio", technical_status: "passed", file_size_bytes: 2048,
+                  sha256: "d".repeat(64), duration_seconds: 3,
+                  audio: { codec: "aac", sample_rate: 48000, channels: 2 },
+                  analysis_coverage_seconds: 3, black_intervals: [], freeze_intervals: [],
+                  silence_intervals: [], review_flags: [],
+                  semantic_visual_assessment: "not_evaluated",
+                  semantic_audio_assessment: "not_evaluated"
+                })
               }] }) };
             }
             throw new Error("Unexpected SQL in export history test: " + sql);
@@ -1514,6 +1523,8 @@ test("export history is limited to the requested saved project", async () => {
   assert.equal(payload.exports[0].export_type, "audio");
   assert.equal(payload.exports[0].settings.format, "m4a");
   assert.equal(payload.exports[0].progress_percent, 100);
+  assert.equal(payload.exports[0].quality_receipt.media_type, "audio");
+  assert.equal(payload.exports[0].quality_receipt.semantic_audio_assessment, "not_evaluated");
   assert.equal(payload.exports[0].download_url, "/api/v1/jobs/" + parentId + "/exports/" + "f".repeat(32) + "/download");
 });
 
