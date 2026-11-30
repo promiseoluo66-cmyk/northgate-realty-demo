@@ -2004,3 +2004,34 @@ test("authenticated job status exposes the validated technical quality receipt",
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).quality_receipt, receipt);
 });
+
+
+test("runner internal job endpoint refuses a tampered project checkpoint", async () => {
+  const id = "4".repeat(32);
+  let writes = 0;
+  const env = {
+    CALLBACK_SECRET: "test-callback-secret",
+    DB: { prepare(sql) {
+      if (sql.startsWith("SELECT id,status,message,instruction")) {
+        return { bind: () => ({ first: async () => ({
+          id, status: "failed", message: "Previous render failed.",
+          project_json: JSON.stringify({ revision: 6, assets: [], tracks: [] }),
+          project_revision: 6, project_checkpoint_sha256: "f".repeat(64),
+          history_state_json: JSON.stringify({ undo: [], redo: [] }),
+          history_state_sha256: "e".repeat(64), pending_plan_json: null,
+          confirmed_tools_json: "[]", job_type: "project"
+        }) }) };
+      }
+      writes += 1;
+      throw new Error("Tampered runner checkpoints must not be rewritten.");
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/internal/jobs/" + id, {
+      headers: { "X-Callback-Secret": "test-callback-secret" }
+    }), env
+  );
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /integrity check/i);
+  assert.equal(writes, 0);
+});
