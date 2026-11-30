@@ -1883,3 +1883,102 @@ test("quality receipt validation rejects unsupported fields and oversized output
     assert.equal(response.status, 400);
   }
 });
+
+
+test("authenticated project reads establish a legacy checkpoint baseline once", async () => {
+  const id = "1".repeat(32);
+  const project = { revision: 2, assets: [], tracks: [] };
+  const projectJson = JSON.stringify(project);
+  const historyJson = JSON.stringify({ undo: [], redo: [] });
+  let baselineValues = null;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    DB: { prepare(sql) {
+      if (sql.startsWith("SELECT project_json,project_revision,project_checkpoint_sha256")) {
+        return { bind: () => ({ first: async () => ({
+          project_json: projectJson, project_revision: 2,
+          project_checkpoint_sha256: null, history_state_json: historyJson,
+          history_state_sha256: null, updated_at: "2026-12-01T10:00:00Z"
+        }) }) };
+      }
+      if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+        return { bind(...args) {
+          baselineValues = args;
+          return { run: async () => ({ meta: { changes: 1 } }) };
+        }};
+      }
+      throw new Error("Unexpected SQL in legacy checkpoint test: " + sql);
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + id + "/project", {
+      headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.checkpoint_integrity, "baseline_established");
+  assert.equal(payload.revision, 2);
+  assert.equal(baselineValues[0], historyJson);
+  assert.match(baselineValues[1], /^[a-f0-9]{64}$/);
+  assert.match(baselineValues[2], /^[a-f0-9]{64}$/);
+});
+
+test("authenticated project reads fail closed when a saved checkpoint digest does not match", async () => {
+  const id = "2".repeat(32);
+  const projectJson = JSON.stringify({ revision: 3, assets: [], tracks: [] });
+  const historyJson = JSON.stringify({ undo: [], redo: [] });
+  let writes = 0;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    DB: { prepare(sql) {
+      if (sql.startsWith("SELECT project_json,project_revision,project_checkpoint_sha256")) {
+        return { bind: () => ({ first: async () => ({
+          project_json: projectJson, project_revision: 3,
+          project_checkpoint_sha256: "0".repeat(64),
+          history_state_json: historyJson, history_state_sha256: "1".repeat(64),
+          updated_at: "2026-12-01T10:00:00Z"
+        }) }) };
+      }
+      writes += 1;
+      throw new Error("A corrupt checkpoint must not be rewritten.");
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + id + "/project", {
+      headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /integrity check/i);
+  assert.equal(writes, 0);
+});
+
+test("authenticated job status exposes the validated technical quality receipt", async () => {
+  const receipt = {
+    media_type: "audio", technical_status: "passed",
+    file_size_bytes: 2048, sha256: "c".repeat(64), duration_seconds: 3,
+    audio: { codec: "aac", sample_rate: 48000, channels: 2 },
+    analysis_coverage_seconds: 3, black_intervals: [], freeze_intervals: [],
+    silence_intervals: [], review_flags: [],
+    semantic_visual_assessment: "not_evaluated",
+    semantic_audio_assessment: "not_evaluated"
+  };
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    DB: { prepare(sql) {
+      assert.match(sql, /quality_receipt_json/);
+      return { bind: () => ({ first: async () => ({
+        id: "3".repeat(32), status: "completed", job_type: "export",
+        quality_receipt_json: JSON.stringify(receipt), progress_percent: 100
+      }) }) };
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + "3".repeat(32), {
+      headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).quality_receipt, receipt);
+});
