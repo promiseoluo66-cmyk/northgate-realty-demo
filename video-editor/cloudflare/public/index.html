@@ -1004,6 +1004,24 @@ function renderExportHistory(exportsList) {
     detail.textContent = item.status.toUpperCase() + " · " + "stage estimate " + Number(item.progress_percent || 0) +
       "% · " + (item.message || "") + " · " + (item.updated_at || item.created_at || "");
     card.append(title, detail);
+    if (item.quality_receipt) {
+      const receipt = item.quality_receipt;
+      const quality = document.createElement("p");
+      quality.className = "hint";
+      const stream = receipt.video
+        ? receipt.video.codec + " · " + receipt.video.width + "×" + receipt.video.height
+        : receipt.audio
+          ? receipt.audio.codec + " · " + receipt.audio.sample_rate + " Hz · " + receipt.audio.channels + " channel(s)"
+          : receipt.media_type;
+      quality.textContent = "Technical verification: " + receipt.technical_status +
+        " · " + stream +
+        " · " + Number(receipt.duration_seconds || 0).toFixed(2) + " seconds" +
+        " · " + Number(receipt.file_size_bytes || 0).toLocaleString() + " bytes" +
+        " · SHA-256 " + String(receipt.sha256 || "unavailable") +
+        " · Review flags: " + ((receipt.review_flags || []).join(", ") || "none detected") +
+        " · Semantic quality not evaluated";
+      card.append(quality);
+    }
     if (item.status === "completed" && item.download_url) {
       const download = document.createElement("button");
       download.type = "button";
