@@ -738,6 +738,7 @@ function renderSavedProjects(projects){
     const name=document.createElement("strong");name.textContent=project.name||"Untitled project";
     const details=document.createElement("span");
     details.textContent="Revision "+project.revision+" · "+(project.status||"saved")+
+      " · Checkpoint "+(project.checkpoint_integrity||"not verified")+
       " · "+(project.width||"?")+"×"+(project.height||"?")+
       " · "+project.track_count+" tracks · "+project.clip_count+" clips · "+project.asset_count+" media";
     const updated=document.createElement("span");updated.textContent="Updated "+project.updated_at;
