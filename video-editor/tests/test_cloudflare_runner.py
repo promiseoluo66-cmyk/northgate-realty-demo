@@ -113,6 +113,7 @@ def test_render_receipt_probes_output_and_records_hash_and_review_flags(tmp_path
     ]
     assert receipt["semantic_visual_assessment"] == "not_evaluated"
     assert receipt["semantic_audio_assessment"] == "not_evaluated"
+    assert "waveform/silence analysis" in receipt["limitations"][0]
     assert len(calls) == 3
 
 
