@@ -1393,6 +1393,9 @@ test("export creation snapshots the parent project and dispatches a separate que
               insertArgs = args;
               return { run: async () => ({ meta: { changes: 1 } }) };
             }
+            if (sql.startsWith("UPDATE jobs SET status='failed'")) {
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
             throw new Error("Unexpected SQL in export creation test: " + sql);
           }
         };
@@ -1487,6 +1490,7 @@ test("export retry refuses a non-failed export", async () => {
   const exportId = "9".repeat(32);
   const env = {
     APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
     DB: {
       prepare(sql) {
         assert.match(sql, /WHERE id=\? AND job_type='export'/);
