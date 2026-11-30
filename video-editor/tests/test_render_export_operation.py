@@ -51,11 +51,12 @@ def test_render_export_executes_renderer_and_returns_receipt(tmp_path):
     expected_output = output_dir / "final-cut.mp4"
     receipt = {"duration_seconds": 2.0, "width": 720, "height": 1280}
 
-    def fake_render(project, asset_root, destination, *, timeout_seconds):
+    def fake_render(project, asset_root, destination, *, timeout_seconds, output_settings=None):
         assert project == executor.get_project()
         assert asset_root == (tmp_path / "assets").resolve()
         assert destination == expected_output
         assert timeout_seconds == 17
+        assert output_settings is None
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(b"mock mp4 output")
         return receipt
@@ -163,7 +164,12 @@ def test_render_export_runs_real_mlt_renderer_and_produces_probeable_mp4(tmp_pat
     )
 
     result = executor.execute_batch(
-        export_call("integration.mp4"),
+        [{"name": "render.export", "arguments": {
+            "output_filename": "integration.mp4",
+            "width": 640, "height": 360,
+            "fps_numerator": 24, "fps_denominator": 1,
+            "quality": "high",
+        }}],
         expected_revision=1,
         confirmed_tools={"render.export"},
     )
@@ -171,7 +177,7 @@ def test_render_export_runs_real_mlt_renderer_and_produces_probeable_mp4(tmp_pat
     probe = json.loads(subprocess.run(
         [
             "ffprobe", "-v", "error", "-show_entries",
-            "stream=codec_type,width,height", "-of", "json", str(output),
+            "stream=codec_type,codec_name,width,height,avg_frame_rate", "-of", "json", str(output),
         ],
         check=True, capture_output=True, text=True,
     ).stdout)
@@ -179,7 +185,9 @@ def test_render_export_runs_real_mlt_renderer_and_produces_probeable_mp4(tmp_pat
     assert output.is_file()
     assert output.stat().st_size > 1000
     video = next(stream for stream in probe["streams"] if stream["codec_type"] == "video")
-    assert (video["width"], video["height"]) == (320, 240)
+    assert (video["width"], video["height"]) == (640, 360)
+    assert video["avg_frame_rate"] == "24/1"
+    assert video["codec_name"] == "mpeg4"
     assert executor.revision == 1
 
 def test_render_export_accepts_and_passes_supported_output_settings(tmp_path):
