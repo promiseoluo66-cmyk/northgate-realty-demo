@@ -619,7 +619,7 @@ async function refreshJob(){
     $("job-card").classList.remove("hidden");
     const checkpointLabel=data.checkpoint_integrity||"not available";
     const checkpointError=data.checkpoint_error?"\\nCheckpoint error: "+data.checkpoint_error:"";
-    $("job-details").textContent="Job ID: "+data.job_id+"\\nStatus: "+data.status+"\\nRevision: "+(data.project_revision||"not initialized")+"\\nCheckpoint: "+checkpointLabel+checkpointError+"\n"+data.message+((data.status==="failed"&&data.project_revision&&["verified","baseline_established"].includes(data.checkpoint_integrity))?"\nRecovery checkpoint available. You can continue editing from the last saved revision.":"");
+    $("job-details").textContent="Job ID: "+data.job_id+"\nStatus: "+data.status+"\nRevision: "+(data.project_revision||"not initialized")+"\nCheckpoint: "+checkpointLabel+"\nSaved: "+(data.updated_at||"time unknown")+checkpointError+"\n"+data.message+((data.status==="failed"&&data.project_revision&&["verified","baseline_established"].includes(data.checkpoint_integrity))?"\nRecovery checkpoint available. You can continue editing from the last saved revision.":"");
     if(data.download_url)$("download-link").classList.remove("hidden");
     if(data.run_url){$("run-link").href=data.run_url;$("run-link").classList.remove("hidden");}
     const awaitingApproval=data.status==="awaiting_confirmation"&&data.pending_plan;
@@ -773,7 +773,7 @@ async function loadProject(showRaw=false){
   try{
     const data=await api("/api/v1/jobs/"+activeJobId+"/project");
     loadedProjectRevision=Number(data.revision);
-    if($("studio-project-meta"))$("studio-project-meta").textContent="Revision "+data.revision+" · Checkpoint "+(data.checkpoint_integrity||"not verified");
+    if($("studio-project-meta"))$("studio-project-meta").textContent="Revision "+data.revision+" · Checkpoint "+(data.checkpoint_integrity||"not verified")+" · Saved "+(data.updated_at||"time unknown");
     if(window.renderStudioProject)window.renderStudioProject(data.project,data.revision);
     if($("rename-project-name"))$("rename-project-name").value=data.project.name||"";
     if($("open-project-id"))$("open-project-id").value=activeJobId;
