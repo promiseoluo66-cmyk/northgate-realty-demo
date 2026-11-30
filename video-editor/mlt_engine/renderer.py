@@ -600,7 +600,11 @@ def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, A
     return accepted
 
 
-def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[str, Any]:
+def compile_render_plan(
+    project_document: Any,
+    asset_root: str | Path,
+    output_settings: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Validate a project and produce a safe, frame-based MLT render plan."""
     project = validate_project(project_document)
     root = Path(asset_root).resolve(strict=True)
@@ -608,8 +612,29 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
         raise MltRenderError("The media root must be an existing directory.")
 
     profile = project["video_profile"]
-    fps_num = profile["frame_rate"]["numerator"]
-    fps_den = profile["frame_rate"]["denominator"]
+    settings = output_settings or {}
+    if not isinstance(settings, dict) or set(settings) - {
+        "width", "height", "fps_numerator", "fps_denominator", "quality"
+    }:
+        raise MltRenderError("Video export settings contain unsupported fields.")
+    width = settings.get("width", profile["width"])
+    height = settings.get("height", profile["height"])
+    fps_num = settings.get("fps_numerator", profile["frame_rate"]["numerator"])
+    fps_den = settings.get("fps_denominator", profile["frame_rate"]["denominator"])
+    quality = settings.get("quality", "renderer_default")
+    if (isinstance(width, bool) or not isinstance(width, int) or
+        isinstance(height, bool) or not isinstance(height, int) or
+        width < 144 or height < 144 or width > 1920 or height > 1920 or
+        width % 2 or height % 2):
+        raise MltRenderError("Video export dimensions must be even whole numbers from 144 to 1920.")
+    if (isinstance(fps_num, bool) or not isinstance(fps_num, int) or
+        isinstance(fps_den, bool) or not isinstance(fps_den, int) or
+        (fps_num, fps_den) not in {
+            (24, 1), (25, 1), (30, 1), (50, 1), (60, 1), (30000, 1001), (60000, 1001)
+        }):
+        raise MltRenderError("Video export frame rate is not supported.")
+    if quality not in {"renderer_default", "draft", "standard", "high"}:
+        raise MltRenderError("Video export quality is not supported.")
     assets = {asset["id"]: asset for asset in project["assets"]}
 
     tracks = project["tracks"]
@@ -809,12 +834,12 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
                 )
                 _ffmpeg_text_transform_filters(
                     clip.get("keyframes", []), fps_num, fps_den, 0.0,
-                    profile["width"], profile["height"],
+                    width, height,
                 )
                 clip_transform = None
             else:
                 clip_transform = _compile_clip_transform(
-                    clip, profile["width"], profile["height"],
+                    clip, width, height,
                     fps_num, fps_den,
                     _frame_at_us(clip["start_us"] + clip["duration_us"], fps_num, fps_den)
                     - _frame_at_us(clip["start_us"], fps_num, fps_den),
@@ -953,10 +978,11 @@ def compile_render_plan(project_document: Any, asset_root: str | Path) -> dict[s
     return {
         "project_id": project["id"],
         "revision": project.get("revision", 1),
-        "width": profile["width"],
-        "height": profile["height"],
+        "width": width,
+        "height": height,
         "fps_num": fps_num,
         "fps_den": fps_den,
+        "quality": quality,
         "total_frames": maximum_end_frame,
         "tracks": planned_tracks,
     }
@@ -1772,7 +1798,7 @@ def _apply_text_overlay_images_ffmpeg(
         "-filter_complex", ";".join(filters),
         "-map", previous,
         "-map", "0:a?",
-        "-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p",
+        "-c:v", "mpeg4", "-q:v", String({"renderer_default": 3, "draft": 7, "standard": 3, "high": 1}[plan.get("quality", "renderer_default")]), "-pix_fmt", "yuv420p",
         "-c:a", "copy",
         "-t", f"{duration:.9f}",
         "-movflags", "+faststart",
@@ -1904,9 +1930,10 @@ def render_project(
     destination: str | Path,
     *,
     timeout_seconds: int = 120,
+    output_settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Render the supported project subset through the LGPL MLT Python API."""
-    plan = compile_render_plan(project_document, asset_root)
+    plan = compile_render_plan(project_document, asset_root, output_settings)
     target = Path(destination).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -2214,6 +2241,9 @@ def render_project(
     if not consumer.is_valid():
         raise MltRenderError("The MLT avformat output consumer is not installed.")
     consumer.set("vcodec", "mpeg4")
+    quality_scale = {"draft": 7, "standard": 3, "high": 1}.get(plan["quality"])
+    if quality_scale is not None:
+        consumer.set("qscale", quality_scale)
     consumer.set("pix_fmt", "yuv420p")
     consumer.set("acodec", "aac")
     consumer.set("ab", "128k")
@@ -2264,6 +2294,7 @@ def render_project(
         "width": plan["width"],
         "height": plan["height"],
         "fps": f"{plan['fps_num']}/{plan['fps_den']}",
+        "quality": plan["quality"],
         "frames": plan["total_frames"],
         "tracks": len(plan["tracks"]),
         "audio_tracks": len(audio_track_indexes),
