@@ -514,3 +514,9 @@ test("subtitle sidecar export validates size and sanitizes language suffixes", (
   assert.match(studioScript, /replace\(\/\[\^a-z0-9-\]\+\/g, "-"/);
 });
 
+test("Studio downloads use authenticated Worker streams instead of signed asset URLs", () => {
+  assert.doesNotMatch(html, /window\\.location\\.assign\\(data\\.download_url\\)/);
+  assert.match(html, /async function downloadJob\\(/);
+  assert.match(html, /async function downloadExport\\(/);
+  assert.match(html, /URL\\.createObjectURL\\(blob\\)/);
+});
