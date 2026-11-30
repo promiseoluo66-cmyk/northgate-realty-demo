@@ -500,7 +500,7 @@ test("Task 3.3 exposes video/audio export controls and durable export history", 
     "studio-create-audio-export", "studio-export-history",
     "studio-export-status"
   ]) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(studioScript, /\/exports/);
+  assert.match(html, /\/exports/);
   assert.match(html, /queueProjectExport\\("video"\\)/);
   assert.match(html, /queueProjectExport\\("audio"\\)/);
   assert.match(html, /refreshExports/);
