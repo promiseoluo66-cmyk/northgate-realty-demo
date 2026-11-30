@@ -337,16 +337,22 @@ def _run_export_job(
         "content_type": content_type,
         "receipt": receipt,
     }
-    (output_dir / "export-report.json").write_text(
-        json.dumps(report, indent=2), encoding="utf-8"
-    )
-    callback(
-        worker_url, callback_secret, job["job_id"], "completed",
-        "Export verified and saved to private storage.", output_asset_id,
-        project_json=project, project_revision=project["revision"],
-        history_state=executor.get_history_state(), ai_status="applied",
-        pending_plan=None, progress_percent=100,
-    )
+    try:
+        (output_dir / "export-report.json").write_text(
+            json.dumps(report, indent=2), encoding="utf-8"
+        )
+        callback(
+            worker_url, callback_secret, job["job_id"], "completed",
+            "Export verified and saved to private storage.", output_asset_id,
+            project_json=project, project_revision=project["revision"],
+            history_state=executor.get_history_state(), ai_status="applied",
+            pending_plan=None, progress_percent=100,
+        )
+    except Exception:
+        delete_release_asset(owner, repo, output_asset_id, github_token)
+        output_path.unlink(missing_ok=True)
+        (output_dir / "export-report.json").unlink(missing_ok=True)
+        raise
     print(json.dumps(report))
     return 0
 
