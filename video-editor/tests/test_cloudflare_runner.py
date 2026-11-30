@@ -591,3 +591,43 @@ def test_audio_project_export_renders_mix_encodes_and_uploads_private_audio(tmp_
     assert callbacks[-1][1]["progress_percent"] == 100
     assert len(commands) == 2
 
+def test_video_export_removes_private_asset_when_completion_callback_fails(tmp_path, monkeypatch):
+    import pytest
+    from cloudflare.runner import _run_export_job
+
+    project = {"id": "cleanup-project", "revision": 2, "assets": [], "tracks": []}
+    output = tmp_path / "project-export-" + Path("a" * 32 + ".mp4")
+    class Executor:
+        revision = 2
+        def get_project(self):
+            return project
+        def get_history_state(self):
+            return {"undo": [], "redo": []}
+        def execute_batch(self, *args, **kwargs):
+            output.write_bytes(b"verified mp4 bytes")
+            return {"ok": True, "results": [{"result": {"output_path": str(output)}}]}
+
+    monkeypatch.setattr("cloudflare.runner.inspect_render_output", lambda path: {"technical_status": "passed"})
+    monkeypatch.setattr("cloudflare.runner.upload_release_asset", lambda *args, **kwargs: 9876)
+    deleted = []
+    monkeypatch.setattr("cloudflare.runner.delete_release_asset", lambda *args: deleted.append(args[2]))
+    def fail_completion(*args, **kwargs):
+        if args[3] == "completed":
+            raise RuntimeError("Worker completion callback unavailable")
+    monkeypatch.setattr("cloudflare.runner.callback", fail_completion)
+
+    job = {
+        "job_id": "a" * 32, "parent_job_id": "b" * 32, "job_type": "export",
+        "export_type": "video", "export_settings": {"quality": "high"},
+        "output_filename": "project-export-" + "a" * 32 + ".mp4",
+        "release_id": 55
+    }
+    with pytest.raises(RuntimeError, match="callback unavailable"):
+        _run_export_job(
+            job, Executor(), tmp_path, "https://worker.test", "callback-secret",
+            "owner", "private-media", "github-secret"
+        )
+    assert deleted == [9876]
+    assert not output.exists()
+    assert not (tmp_path / "export-report.json").exists()
+
