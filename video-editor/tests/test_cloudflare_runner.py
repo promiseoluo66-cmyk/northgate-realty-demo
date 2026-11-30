@@ -85,7 +85,7 @@ def test_render_receipt_probes_output_and_records_hash_and_review_flags(tmp_path
                 "format": {"duration": "4.0"},
                 "streams": [
                     {"codec_type": "video", "codec_name": "h264",
-                     "width": 720, "height": 1280},
+                     "width": 720, "height": 1280, "avg_frame_rate": "30/1"},
                     {"codec_type": "audio", "codec_name": "aac"},
                 ],
             }), stderr="")
@@ -105,7 +105,7 @@ def test_render_receipt_probes_output_and_records_hash_and_review_flags(tmp_path
 
     assert receipt["technical_status"] == "passed"
     assert receipt["sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
-    assert receipt["video"] == {"codec": "h264", "width": 720, "height": 1280}
+    assert receipt["video"] == {"codec": "h264", "width": 720, "height": 1280, "frame_rate": "30/1"}
     assert receipt["review_flags"] == [
         "black_intervals_detected",
         "freeze_intervals_detected",
