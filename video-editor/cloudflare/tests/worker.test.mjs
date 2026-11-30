@@ -1507,3 +1507,42 @@ test("export retry refuses a non-failed export", async () => {
   assert.equal(response.status, 409);
 });
 
+test("export download and retry cannot cross the parent-project boundary", async () => {
+  const requestedParent = "a".repeat(32);
+  const actualParent = "b".repeat(32);
+  const exportId = "c".repeat(32);
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            return {
+              first: async () => ({
+                parent_job_id: actualParent,
+                id: exportId,
+                status: "failed"
+              })
+            };
+          }
+        };
+      }
+    }
+  };
+  const download = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + requestedParent +
+      "/exports/" + exportId + "/download", {
+      headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  const retry = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + requestedParent +
+      "/exports/" + exportId + "/retry", {
+      method: "POST", headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(download.status, 404);
+  assert.equal(retry.status, 404);
+});
+
