@@ -919,7 +919,39 @@ window.getActiveStudioJobId=()=>activeJobId;
 
 async function applyAIEdit(){const rawInstruction=$("next-instruction").value.trim();if(!rawInstruction)return message("render-status","Describe the next edit first.","error");const selectedContext=window.studioSelectedClipInstruction?window.studioSelectedClipInstruction():"";const instruction=selectedContext+"User request: "+rawInstruction;const button=$("apply-ai-edit");button.disabled=true;button.textContent="Queuing AI edit…";try{const project=await api("/api/v1/jobs/"+activeJobId+"/project");const data=await api("/api/v1/jobs/"+activeJobId+"/ai-edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instruction,expected_revision:project.revision})});$("next-instruction").value="";message("render-status",data.message,"success");await refreshJob();pollJob();}catch(e){message("render-status",e.message,"error");}finally{button.disabled=false;button.textContent="Ask AI to edit this project";}}
 async function approveAIEdit(){const button=$("approve-edit");button.disabled=true;button.textContent="Queuing approved changes…";try{const job=await api("/api/v1/jobs/"+activeJobId);const project=await api("/api/v1/jobs/"+activeJobId+"/project");const tools=job.pending_plan?.required_confirmations||[];const data=await api("/api/v1/jobs/"+activeJobId+"/ai-edit/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expected_revision:project.revision,confirmed_tools:tools})});message("render-status",data.message,"success");await refreshJob();pollJob();}catch(e){message("render-status",e.message,"error");}finally{button.disabled=false;button.textContent="Approve these changes";}}
-async function downloadJob(){if(!activeJobId)return;const button=$("download-link");button.disabled=true;button.textContent="Preparing download…";try{const response=await fetch("/api/v1/jobs/"+activeJobId+"/download",{headers:headers()});if(!response.ok){let detail="Download failed ("+response.status+")";try{const body=await response.json();detail=body.error||detail;}catch{}throw new Error(detail);}const type=response.headers.get("content-type")||"";if(type.includes("application/json")){const data=await response.json();if(!data.download_url)throw new Error("The secure download link was not returned.");window.location.assign(data.download_url);}else{const blob=await response.blob();const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download="edited-video.mp4";document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}}catch(e){message("render-status",e.message,"error");}finally{button.disabled=false;button.textContent="Download edited MP4";}}
+async function downloadJob() {
+  if (!activeJobId) return;
+  const button = $("download-link");
+  button.disabled = true;
+  button.textContent = "Preparing download…";
+  try {
+    const response = await fetch("/api/v1/jobs/" + activeJobId + "/download", { headers: headers() });
+    if (!response.ok) {
+      let detail = "Download failed (" + response.status + ")";
+      try { detail = (await response.json()).error || detail; } catch {}
+      throw new Error(detail);
+    }
+    const type = response.headers.get("content-type") || "";
+    if (type.includes("application/json")) {
+      const data = await response.json();
+      throw new Error(data.error || "The secure download did not return a media stream.");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "edited-video.mp4";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    message("render-status", error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Download edited MP4";
+  }
+}
 function pollJob(){if(pollHandle)clearTimeout(pollHandle);pollHandle=setTimeout(async()=>{await refreshJob();},8000);}
 async function importSkill(){const file=$("skill-file").files[0];if(!file)return message("skill-status","Choose a JSON skill file first.","error");try{const skill=JSON.parse(await file.text());const data=await api("/api/v1/skills/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({skill})});message("skill-status","Imported and saved: "+data.skill.name,"success");await connectSkills();}catch(e){message("skill-status",e.message,"error");}}
 
@@ -1014,7 +1046,10 @@ async function queueProjectExport(exportType) {
 
 async function downloadExport(exportId, filename) {
   try {
-    const response = await fetch("/api/v1/jobs/" + activeJobId + "/exports/" + exportId + "/download", { headers: headers() });
+    const response = await fetch(
+      "/api/v1/jobs/" + activeJobId + "/exports/" + exportId + "/download",
+      { headers: headers() }
+    );
     if (!response.ok) {
       let detail = "Download failed (" + response.status + ")";
       try { detail = (await response.json()).error || detail; } catch {}
@@ -1023,9 +1058,7 @@ async function downloadExport(exportId, filename) {
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
       const data = await response.json();
-      if (!data.download_url) throw new Error("The secure download link was not returned.");
-      window.location.assign(data.download_url);
-      return;
+      throw new Error(data.error || "The secure download did not return a media stream.");
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -1040,7 +1073,6 @@ async function downloadExport(exportId, filename) {
     message("studio-export-status", error.message, "error");
   }
 }
-
 async function retryProjectExport(exportId) {
   try {
     const result = await api("/api/v1/jobs/" + activeJobId + "/exports/" + exportId + "/retry", { method: "POST" });

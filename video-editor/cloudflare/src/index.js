@@ -474,24 +474,45 @@ async function downloadJob(request, env, id, expectedType = "project") {
   if (row.status !== "completed" || !row.output_asset_id) return json({ error: "The export is not ready yet." }, 409);
   const endpoint = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO +
     "/releases/assets/" + row.output_asset_id;
-  const response = await fetch(endpoint, {
-    headers: {
-      authorization: "Bearer " + env.GITHUB_TOKEN,
-      accept: "application/octet-stream",
-      "x-github-api-version": "2022-11-28",
-      "user-agent": "independent-video-editor"
-    },
-    redirect: "manual"
-  });
-  if ([301, 302, 303, 307, 308].includes(response.status)) {
-    const location = response.headers.get("location");
-    if (!location) return json({ error: "GitHub did not provide a download location." }, 502);
-    return json({ download_url: location, expires_soon: true }, 200);
+  let assetResponse;
+  try {
+    assetResponse = await fetch(endpoint, {
+      headers: {
+        authorization: "Bearer " + env.GITHUB_TOKEN,
+        accept: "application/octet-stream",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "independent-video-editor"
+      },
+      redirect: "manual"
+    });
+  } catch (_) {
+    return json({ error: "Could not retrieve output asset from private storage." }, 502);
   }
-  if (!response.ok) return json({ error: "Could not retrieve output asset (HTTP " + response.status + ")." }, 502);
+  if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
+    const location = assetResponse.headers.get("location") || "";
+    let assetUrl;
+    try { assetUrl = new URL(location); } catch (_) {
+      return json({ error: "GitHub returned an untrusted private asset redirect." }, 502);
+    }
+    if (assetUrl.protocol !== "https:" ||
+        !assetUrl.hostname.endsWith(".githubusercontent.com") ||
+        assetUrl.username || assetUrl.password || assetUrl.port) {
+      return json({ error: "GitHub returned an untrusted private asset redirect." }, 502);
+    }
+    try {
+      // Fetch the signed CDN URL server-side; never return it to the browser.
+      // Do not forward the GitHub API token to the asset host.
+      assetResponse = await fetch(assetUrl.toString(), { redirect: "error" });
+    } catch (_) {
+      return json({ error: "Could not retrieve the private output asset." }, 502);
+    }
+  }
+  if (!assetResponse.ok) {
+    return json({ error: "Could not retrieve output asset (HTTP " + assetResponse.status + ")." }, 502);
+  }
   const filename = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,110}$/.test(row.output_filename || "")
     ? row.output_filename : "export.bin";
-  return new Response(response.body, {
+  return new Response(assetResponse.body, {
     headers: {
       "content-type": row.output_content_type || "application/octet-stream",
       "content-disposition": 'attachment; filename="' + filename + '"',
@@ -499,7 +520,6 @@ async function downloadJob(request, env, id, expectedType = "project") {
     }
   });
 }
-
 async function generateSkill(request, env) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   if (!env.GEMINI_API_KEY) return json({ error: "Add GEMINI_API_KEY as a Worker secret to enable AI skill creation." }, 503);
