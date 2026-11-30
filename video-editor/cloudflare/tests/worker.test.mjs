@@ -668,7 +668,10 @@ test("private media asset URL returns a signed URL only for a stored project ass
     GITHUB_REPO: "private-media",
     DB: {
       prepare(sql) {
-        assert.match(sql, /SELECT input_asset_id,project_json FROM jobs WHERE id=\?/);
+        if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+          return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+        }
+        assert.match(sql, /project_checkpoint_sha256,history_state_json,history_state_sha256/);
         return { bind(id) {
           assert.equal(id, jobId);
           return { first: async () => ({
