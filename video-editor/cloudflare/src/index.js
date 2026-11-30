@@ -428,11 +428,17 @@ async function createJob(request, env) {
 async function getJob(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized. Enter your app/API token." }, 401);
   const row = await env.DB.prepare(
-    "SELECT id,status,message,instruction,skill_id,created_at,updated_at,run_url,artifact_url,output_asset_id,project_revision,ai_status,pending_plan_json,analysis_result_json FROM jobs WHERE id=?"
+    "SELECT id,status,message,instruction,skill_id,created_at,updated_at,run_url,artifact_url,output_asset_id,project_revision,ai_status,pending_plan_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type,progress_percent FROM jobs WHERE id=?"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
+  const isExport = row.job_type === "export";
   return json({
     job_id: row.id,
+    job_type: row.job_type || "project",
+    parent_job_id: row.parent_job_id || null,
+    export_type: row.export_type || null,
+    export_settings: row.export_settings_json ? JSON.parse(row.export_settings_json) : null,
+    progress_percent: Number(row.progress_percent || 0),
     status: row.ai_status === "awaiting_confirmation" ? "awaiting_confirmation" : row.status,
     ai_status: row.ai_status || "idle", message: row.message,
     instruction: row.instruction, skill_id: row.skill_id,
@@ -441,15 +447,19 @@ async function getJob(request, env, id) {
     analysis_result: row.analysis_result_json ? JSON.parse(row.analysis_result_json) : null,
     created_at: row.created_at, updated_at: row.updated_at,
     run_url: row.run_url, artifact_url: row.artifact_url,
-    download_url: row.output_asset_id ? "/api/v1/jobs/" + row.id + "/download" : null
+    output_filename: row.output_filename || "edited-video.mp4",
+    download_url: row.output_asset_id
+      ? (isExport ? "/api/v1/exports/" : "/api/v1/jobs/") + row.id + "/download" : null
   });
 }
 
-async function downloadJob(request, env, id) {
+async function downloadJob(request, env, id, expectedType = "project") {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
-  const row = await env.DB.prepare("SELECT status,output_asset_id FROM jobs WHERE id=?").bind(id).first();
-  if (!row) return json({ error: "Job not found." }, 404);
-  if (row.status !== "completed" || !row.output_asset_id) return json({ error: "The edited video is not ready yet." }, 409);
+  const row = await env.DB.prepare(
+    "SELECT status,output_asset_id,job_type,output_filename,output_content_type FROM jobs WHERE id=?"
+  ).bind(id).first();
+  if (!row || (row.job_type || "project") !== expectedType) return json({ error: "Export not found." }, 404);
+  if (row.status !== "completed" || !row.output_asset_id) return json({ error: "The export is not ready yet." }, 409);
   const endpoint = "https://api.github.com/repos/" + env.GITHUB_OWNER + "/" + env.GITHUB_REPO +
     "/releases/assets/" + row.output_asset_id;
   const response = await fetch(endpoint, {
@@ -464,16 +474,15 @@ async function downloadJob(request, env, id) {
   if ([301, 302, 303, 307, 308].includes(response.status)) {
     const location = response.headers.get("location");
     if (!location) return json({ error: "GitHub did not provide a download location." }, 502);
-    // Return the short-lived signed storage URL as JSON. The browser must first
-    // authenticate to this Worker, then navigate to the signed URL. A normal
-    // anchor cannot attach the required Bearer token to this Worker endpoint.
     return json({ download_url: location, expires_soon: true }, 200);
   }
   if (!response.ok) return json({ error: "Could not retrieve output asset (HTTP " + response.status + ")." }, 502);
+  const filename = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,110}$/.test(row.output_filename || "")
+    ? row.output_filename : "export.bin";
   return new Response(response.body, {
     headers: {
-      "content-type": "video/mp4",
-      "content-disposition": 'attachment; filename="edited-video.mp4"',
+      "content-type": row.output_content_type || "application/octet-stream",
+      "content-disposition": 'attachment; filename="' + filename + '"',
       "cache-control": "private, no-store"
     }
   });
@@ -531,11 +540,16 @@ async function saveSkill(env, skill) {
 async function internalJob(request, env, id) {
   if (!callbackAuthorized(request, env)) return json({ error: "Unauthorized worker." }, 401);
   const row = await env.DB.prepare(
-    "SELECT id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,pending_plan_json,confirmed_tools_json,history_state_json,analysis_result_json FROM jobs WHERE id=?"
+    "SELECT id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,pending_plan_json,confirmed_tools_json,history_state_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type FROM jobs WHERE id=?"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   return json({
     job_id: row.id, status: row.status, message: row.message,
+    job_type: row.job_type || "project", parent_job_id: row.parent_job_id || null,
+    export_type: row.export_type || null,
+    export_settings: row.export_settings_json ? JSON.parse(row.export_settings_json) : null,
+    output_filename: row.output_filename || "edited-video.mp4",
+    output_content_type: row.output_content_type || "video/mp4",
     instruction: row.instruction, skill_id: row.skill_id,
     skill: JSON.parse(row.skill_json),
     release_id: row.release_id, release_tag: row.release_tag,
@@ -586,6 +600,10 @@ async function internalCallback(request, env, id) {
     historyStateJson = JSON.stringify(body.history_state);
     if (historyStateJson.length > 900000) return json({ error: "Project history exceeds the 900 KB limit." }, 413);
   }
+  const progressPercent = body.progress_percent === undefined ? null : Number(body.progress_percent);
+  if (progressPercent !== null && (!Number.isInteger(progressPercent) || progressPercent < 0 || progressPercent > 100)) {
+    return json({ error: "progress_percent must be a whole number from 0 to 100." }, 400);
+  }
   const aiStatus = body.ai_status === undefined ? null : String(body.ai_status);
   if (aiStatus !== null && !["planning", "queued", "applied", "awaiting_confirmation", "error"].includes(aiStatus)) return json({ error: "Invalid AI status." }, 400);
   const hasPendingPlan = Object.prototype.hasOwnProperty.call(body, "pending_plan");
@@ -593,10 +611,10 @@ async function internalCallback(request, env, id) {
   if (pendingPlanJson && pendingPlanJson.length > 100000) return json({ error: "Pending AI plan exceeds the allowed size." }, 413);
   const now = new Date().toISOString();
   const result = await env.DB.prepare(
-    "UPDATE jobs SET status=?,message=?,output_asset_id=COALESCE(?,output_asset_id),run_url=COALESCE(?,run_url),artifact_url=COALESCE(?,artifact_url),updated_at=?,project_json=COALESCE(?,project_json),project_revision=COALESCE(?,project_revision),ai_status=COALESCE(?,ai_status),history_state_json=COALESCE(?,history_state_json),pending_plan_json=CASE WHEN ?=1 THEN ? ELSE pending_plan_json END,analysis_result_json=COALESCE(?,analysis_result_json) WHERE id=?"
+    "UPDATE jobs SET status=?,message=?,output_asset_id=COALESCE(?,output_asset_id),run_url=COALESCE(?,run_url),artifact_url=COALESCE(?,artifact_url),updated_at=?,project_json=COALESCE(?,project_json),project_revision=COALESCE(?,project_revision),ai_status=COALESCE(?,ai_status),history_state_json=COALESCE(?,history_state_json),pending_plan_json=CASE WHEN ?=1 THEN ? ELSE pending_plan_json END,analysis_result_json=COALESCE(?,analysis_result_json),progress_percent=COALESCE(?,progress_percent) WHERE id=?"
   ).bind(status, cleanText(body.message, 500), outputAssetId,
     cleanText(body.run_url, 500) || null, cleanText(body.artifact_url, 500) || null,
-    now, projectJson, projectRevision, aiStatus, historyStateJson, hasPendingPlan ? 1 : 0, pendingPlanJson, analysisResultJson, id).run();
+    now, projectJson, projectRevision, aiStatus, historyStateJson, hasPendingPlan ? 1 : 0, pendingPlanJson, analysisResultJson, progressPercent, id).run();
   if (!result.meta?.changes) return json({ error: "Job not found." }, 404);
   return json({ ok: true, project_revision: projectRevision });
 }
@@ -604,7 +622,7 @@ async function internalCallback(request, env, id) {
 async function listProjects(request, env) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   const result = await env.DB.prepare(
-    "SELECT id,status,updated_at,project_revision,project_json FROM jobs WHERE project_json IS NOT NULL ORDER BY updated_at DESC LIMIT 100"
+    "SELECT id,status,updated_at,project_revision,project_json FROM jobs WHERE job_type='project' AND project_json IS NOT NULL ORDER BY updated_at DESC LIMIT 100"
   ).all();
   const projects = [];
   for (const row of result.results || []) {
@@ -1373,6 +1391,13 @@ export default {
       if (path === "/api/v1/skills/generate" && request.method === "POST") {
         return await generateSkill(request, env);
       }
+      const exportCollectionMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})\/exports$/);
+      if (exportCollectionMatch && request.method === "GET") return await listExports(request, env, exportCollectionMatch[1]);
+      if (exportCollectionMatch && request.method === "POST") return await createExport(request, env, exportCollectionMatch[1]);
+      const exportDownloadMatch = path.match(/^\/api\/v1\/exports\/([a-f0-9]{32})\/download$/);
+      if (exportDownloadMatch && request.method === "GET") return await downloadExport(request, env, exportDownloadMatch[1]);
+      const exportRetryMatch = path.match(/^\/api\/v1\/exports\/([a-f0-9]{32})\/retry$/);
+      if (exportRetryMatch && request.method === "POST") return await retryExport(request, env, exportRetryMatch[1]);
       const jobMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})$/);
       if (jobMatch && request.method === "GET") return await getJob(request, env, jobMatch[1]);
       const downloadMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})\/download$/);
