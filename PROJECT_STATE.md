@@ -1,9 +1,9 @@
 # Project State — New-Chat Handoff
 
-**Last reconciled:** 2026-11-29 (Task 3.1 offline/code acceptance recorded)  
+**Last reconciled:** 2026-11-30 (Task 3.2 offline/code acceptance recorded)  
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
-**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 complete for offline/code acceptance; Stage 3 in progress; Task 3.1 passed offline/code acceptance.
+**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 complete for offline/code acceptance; Stage 3 in progress; Tasks 3.1 and 3.2 passed offline/code acceptance.
 
 > This file is the quick handoff for a new ChatGPT conversation. It is a current-state summary, not a replacement for the detailed plans, source code, tests, or architecture records linked below. Verify the live GitHub state before acting.
 
@@ -75,7 +75,7 @@ The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the
 
 Stage 2 is complete for the agreed offline/code acceptance scope. Tasks 2.1–2.4, 2.6–2.9, 2.11 and 2.13 are offline-CI accepted. Tasks 2.5, 2.10 and 2.12 have completed feasibility assessments and remain intentionally `gated_optional`; no optional AI provider is enabled. Tasks 2.14 and 2.15 passed final full-suite verification in run #46254440374 (458 Python, 93 Node, 0 failures/skips, D1 migrations passed).
 
-Stage 3 has not started and requires the user's separate authorization. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
+Stage 3 is in progress under the user's approved 14-task roadmap. Tasks 3.1 and 3.2 are offline/code accepted; Tasks 3.3–3.14 have not started. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
 
 ## 6. Task 2.4 authorization and evidence reconciliation
 
@@ -445,3 +445,18 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - **Review outcome:** PASS WITH DEFERRED MINORS. No Critical or Important implementation/security/cost findings were identified. The TDD red-phase CI observation is recorded as a process minor.
 - **Deferred acceptance:** Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding. No deployment, merge, release, production infrastructure change, paid service, billing activation or new runtime dependency was introduced.
 - **Branch boundary:** All work remains on `video-editor-lab`; `main` and unrelated repositories were not modified.
+
+
+## 18. Stage 3 Task 3.2 closeout — 2026-11-30
+
+- **Stage 3 status:** In progress. Task 3.1 and Task 3.2 are offline/code accepted; Tasks 3.3–3.14 remain not started. Stage 3 is not complete.
+- **Task 3.2:** Timeline Editing Completion. Added confirmed ripple delete, Previous/Next Edit, Fit Timeline, accessible track-label selection and timeline-scoped keyboard navigation.
+- **Safety reuse:** The new locked-track regression test confirmed the existing `ProjectToolExecutor._find_clip` guard already rejects ripple deletion on locked tracks without mutating project state. No duplicate backend guard was added; `video-editor/project_tool_executor.py` remains unchanged.
+- **Changed application/test files:** `video-editor/cloudflare/public/index.html`; `video-editor/cloudflare/public/studio.js`; `video-editor/cloudflare/tests/studio-ui.test.mjs`; `video-editor/tests/test_project_tool_extensions.py`.
+- **Plan:** `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editing-completion.md`.
+- **Final implementation commit:** `3851c72607cfb2f6b7f33a92da3e957ba05c8f01`.
+- **TDD record:** Actions run #334 observed the expected UI red phase because the new controls were absent. The backend locked-track regression passed immediately due to the existing guard, so no backend implementation change was needed.
+- **Final offline verification:** [GitHub Actions run #336](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367399076) passed on the final implementation commit: **459 Python tests; 98 Node tests; 0 failures;** JavaScript syntax checks passed; all checked-in D1 migrations applied successfully to in-memory SQLite.
+- **Review outcome:** PASS for offline/code acceptance. Architecture, research/docs, implementation, debugging, testing, security/cost and final QA perspectives were completed by this same ChatGPT session, not independent agents. No Critical or Important findings remain.
+- **Deferred acceptance:** Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding.
+- **Release boundary:** No merge, deployment, publication, release, production infrastructure change, paid service or billing activation. All work remains on `video-editor-lab`; `main` and unrelated repositories were not modified.

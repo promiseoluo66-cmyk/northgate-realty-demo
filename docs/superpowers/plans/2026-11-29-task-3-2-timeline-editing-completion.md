@@ -3,7 +3,7 @@
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Branch:** `video-editor-lab`  
 **Planning baseline:** `348f189d29c151113ad38c823dd920b983728349`  
-**Status:** Approved by user for implementation on 2026-11-30; implementation and first full CI verification passed, final UI-state correction in progress  
+**Status:** `offline_ci_passed` — implementation and final verification completed on 2026-11-30  
 **Budget:** $0; no paid services, billing activation, or new runtime dependencies  
 **Release boundary:** No merge, deployment, publication, or release
 
@@ -116,3 +116,40 @@ No other files are authorised by this plan. If inspection during implementation 
 Review the implementation using all perspectives in `docs/superpowers/REVIEW_CHECKLIST.md` (performed by this same ChatGPT session, not independent agents). Record findings with severity, path, evidence, correction and verification.
 
 The task may be marked `offline_ci_passed` only after the accepted implementation is read back, exact diff is inspected, focused and full tests pass, and fresh CI evidence is tied to the final implementation commit. Record any hosted or Android-device checks still outstanding separately. Stage 3 remains in progress until Task 3.14 and its acceptance requirements are complete.
+
+
+## 10. Completion record
+
+**Status:** Offline/code acceptance passed.  
+**Final implementation commit:** `3851c72607cfb2f6b7f33a92da3e957ba05c8f01`  
+**Fresh verification:** [GitHub Actions run #336](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367399076) — success on the final implementation commit.
+
+### Implemented
+
+- Added a separate ripple-delete action; ordinary Delete remains unchanged. The Studio asks for explicit confirmation and states that only later clips on the same track move left.
+- The ripple-delete control is disabled for a locked selected track and rechecks the lock before requesting the edit.
+- Reused the existing confirmation-required `timeline.ripple_delete_clip` operation.
+- Added Previous Edit and Next Edit navigation across clip boundaries and timeline markers.
+- Added Fit Timeline using the current viewport and existing 50–200 zoom range; the timeline end now accounts for markers as well as clips.
+- Made track labels keyboard-operable selection targets that synchronise the existing track manager selector.
+- Added timeline-surface-only Left/Right frame stepping and Home/End navigation. Frame duration uses the project frame rate with a 30 fps fallback; focused form controls and buttons are not intercepted.
+
+### Safety finding and backend reuse
+
+- The initial audit suspected ripple delete lacked locked-track protection. The regression test proved the existing `ProjectToolExecutor._find_clip` guard already rejects a clip on a locked track before any edit operation receives it.
+- The new backend regression test passed immediately and confirms the project remains unchanged. No duplicate guard was added and `video-editor/project_tool_executor.py` was not modified.
+- Existing overlap rejection, same-track-only ripple behavior, transition cleanup and group cleanup remain in place.
+
+### Verification and TDD record
+
+- The test-first commit `7f654f372f2e5268a26afe95c8dbdf585e6bad26` produced the expected UI red result in Actions run #334: 97 Node tests passed and the new Task 3.2 UI test failed because its controls were not yet present. The backend locked-track regression passed immediately because the guard already existed.
+- Final Actions run #336 passed: **459 Python tests**, **98 Node tests**, **0 failures**, both JavaScript syntax checks, and all checked-in D1 migrations against in-memory SQLite.
+- The final UI-state correction ensures the generic clip-control enablement does not accidentally re-enable ripple delete on a locked track; a regression assertion covers this.
+- Exact final implementation diff from the Task 3.2 planning baseline contains only the approved plan, Studio HTML/JavaScript, and the two regression test files. The execution ledger and project handoff are updated in the documentation reconciliation commit.
+
+### Review and deferred acceptance
+
+- Review outcome: **PASS** for offline/code acceptance. Architecture, research/docs, implementation, debugging, testing, security/cost and final QA perspectives were completed by this same ChatGPT session, not independent agents.
+- No Critical or Important findings remain. No new API, database migration, project schema, renderer, storage system, runtime dependency, paid service, billing requirement or secret was introduced.
+- Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding.
+- No merge, deployment, publication, release or production infrastructure change occurred. All changes remain on `video-editor-lab`; `main` and unrelated repositories were untouched.

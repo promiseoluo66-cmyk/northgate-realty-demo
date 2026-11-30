@@ -16,7 +16,7 @@ Complete the next set of professional editing workflows by extending the existin
 | Task | Scope | Status | Notes |
 |---|---|---|---|
 | 3.1 | Project and Media Management | **offline_ci_passed** | Existing project checkpoints/revision persistence, autosave-after-successful-edit, project recovery/open/rename, media import, media-bin search, folder/tag organisation and relinking were reused. Added saved-project name/ID search and status filtering. |
-| 3.2 | Timeline Editing Completion | not_started | Missing clip operations, ripple workflows, track controls and timeline navigation |
+| 3.2 | Timeline Editing Completion | **offline_ci_passed** | Added confirmed ripple delete using existing locked-track protection, edit navigation, fit-to-timeline, track-label selection and scoped keyboard navigation. Run #336 passed: 459 Python, 98 Node, JS syntax and D1 migration checks. Hosted/Android acceptance remains deferred. |
 | 3.3 | Export and Delivery System | not_started | Export settings, audio export, caption export, export queue, project/video delivery |
 | 3.4 | Project Quality and Recovery | not_started | Technical inspection, workflow quality receipts and recovery validation |
 | 3.5 | Advanced Transform and Animation | not_started | Crop, framing, keyframe controls, animation presets and graph navigation |
@@ -63,6 +63,45 @@ Complete the next set of professional editing workflows by extending the existin
 - Hosted Worker/private-media lifecycle acceptance remains outstanding.
 - Real Android-device acceptance remains outstanding.
 - No deployment, merge, release, or production infrastructure change was performed.
+
+## Task 3.2 — Timeline Editing Completion
+
+**Status:** `offline_ci_passed`  
+**Final implementation commit:** `3851c72607cfb2f6b7f33a92da3e957ba05c8f01`  
+**Verification:** [GitHub Actions run #336](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367399076) — success.
+
+### Implemented
+
+- Added a distinct, confirmation-gated **Ripple delete — close gap** action; ordinary Delete remains separate.
+- Disabled ripple delete when the selected clip belongs to a locked track. The handler also checks the lock before submitting.
+- Reused the existing `timeline.ripple_delete_clip` operation and its existing confirmation metadata.
+- Added Previous Edit / Next Edit navigation across clip boundaries and markers.
+- Added Fit Timeline using the visible viewport and the existing 50–200 zoom range.
+- Made track labels keyboard-operable and synchronised them with the existing track manager selector.
+- Added timeline-focused Left/Right frame stepping and Home/End navigation, with a safe 30 fps fallback and guards against intercepting focused controls.
+- Extended timeline end/seek calculations to include marker positions.
+
+### Safety finding and reuse
+
+- The initial audit suspected that ripple delete did not reject locked tracks. Inspection and the new regression test proved the existing `ProjectToolExecutor._find_clip` guard already rejects all edits targeting a locked track before mutation.
+- The backend regression test passed immediately and verified that the project remains unchanged. No duplicate guard was added; `video-editor/project_tool_executor.py` was not modified.
+- Existing overlap rejection, same-track-only shifting, transition cleanup and group cleanup remain unchanged.
+
+### Changed application/test files
+
+- `video-editor/cloudflare/public/index.html`
+- `video-editor/cloudflare/public/studio.js`
+- `video-editor/cloudflare/tests/studio-ui.test.mjs`
+- `video-editor/tests/test_project_tool_extensions.py`
+
+The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editing-completion.md`. No new API, operation, schema, D1 migration, runtime dependency, paid service or billing requirement was introduced.
+
+### Verification and review
+
+- Actions run #334 observed the expected UI red phase: the new Task 3.2 UI test failed because the controls were absent; 97 other Node tests passed. The backend locked-track regression passed immediately because the existing guard already provided the behavior.
+- Final Actions run #336 passed on the final implementation commit: **459 Python tests**, **98 Node tests**, **0 failures**, JavaScript syntax checks and all checked-in D1 migrations applied to in-memory SQLite.
+- Review outcome: **PASS** for offline/code acceptance. Specialist perspectives were completed by this same ChatGPT session, not independent agents. No Critical or Important findings remain.
+- Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding. No merge, deployment, publication or release occurred; `main` remains untouched.
 
 ## Completion rules
 
