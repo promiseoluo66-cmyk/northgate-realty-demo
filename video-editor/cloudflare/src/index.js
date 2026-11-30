@@ -839,7 +839,7 @@ async function renameProject(request, env, id) {
     return json({ error: "Load the project and send its current revision before renaming." }, 400);
   }
   const row = await env.DB.prepare(
-    "SELECT status,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
+    "SELECT status,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Project not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json) {
@@ -850,16 +850,10 @@ async function renameProject(request, env, id) {
   if (revision !== expectedRevision) {
     return json({ error: "Project revision conflict. Reload before renaming.", current_revision: revision }, 409);
   }
-  let project, history;
-  try {
-    project = JSON.parse(row.project_json);
-    history = JSON.parse(row.history_state_json || '{"undo":[],"redo":[]}');
-  } catch (_) {
-    return json({ error: "The saved project or history data is invalid." }, 500);
-  }
-  if (!Array.isArray(history.undo) || !Array.isArray(history.redo)) {
-    return json({ error: "The saved project history is invalid." }, 500);
-  }
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  const project = checkpoint.project;
+  const history = checkpoint.history;
   if (project.name === name) {
     return json({ project, revision, changed: false, message: "Project name is already up to date." });
   }
@@ -872,13 +866,15 @@ async function renameProject(request, env, id) {
   project.revision = revision + 1;
   const projectJson = JSON.stringify(project);
   const historyJson = JSON.stringify(history);
+  const projectCheckpointSha256 = await sha256Hex(projectJson);
+  const historyStateSha256 = await sha256Hex(historyJson);
   if (projectJson.length > 1500000 || historyJson.length > 900000) {
     return json({ error: "The project or its history exceeds the saved-size limit." }, 413);
   }
   const now = new Date().toISOString();
   const update = await env.DB.prepare(
-    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
-  ).bind(projectJson, project.revision, historyJson, now, id, revision).run();
+    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,project_checkpoint_sha256=?,history_state_sha256=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+  ).bind(projectJson, project.revision, historyJson, projectCheckpointSha256, historyStateSha256, now, id, revision).run();
   if (!update.meta?.changes) {
     return json({ error: "The project changed while renaming. Reload and try again." }, 409);
   }
@@ -892,10 +888,12 @@ async function renameProject(request, env, id) {
 
 async function getProject(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
-  const row = await env.DB.prepare("SELECT project_json,project_revision,updated_at FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
+  const row = await env.DB.prepare("SELECT project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,updated_at FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!row.project_json) return json({ error: "The canonical project has not been initialized yet." }, 409);
-  return json({ project: JSON.parse(row.project_json), revision: row.project_revision || 1, updated_at: row.updated_at });
+  const checkpoint = await verifyCheckpoint(env, row, id);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  return json({ project: checkpoint.project, revision: row.project_revision || 1, updated_at: row.updated_at, checkpoint_integrity: checkpoint.status });
 }
 
 
