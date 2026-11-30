@@ -1635,3 +1635,116 @@ test("audio export downloads preserve private authenticated MIME and filename he
   }
 });
 
+test("private audio downloads proxy GitHub redirects without exposing signed asset URLs", async () => {
+  const parentId = "e".repeat(32);
+  const exportId = "f".repeat(32);
+  const signedUrl = "https://release-assets.githubusercontent.com/private/export?signature=secret";
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            if (sql.startsWith("SELECT parent_job_id FROM jobs")) {
+              return { first: async () => ({ parent_job_id: parentId }) };
+            }
+            if (sql.startsWith("SELECT status,output_asset_id,job_type")) {
+              return { first: async () => ({
+                status: "completed", output_asset_id: 456, job_type: "export",
+                output_filename: "project-export-audio.m4a", output_content_type: "audio/mp4"
+              }) };
+            }
+            throw new Error("Unexpected SQL in redirect download test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (calls.length === 1) {
+      assert.match(String(url), /releases\\/assets\\/456$/);
+      assert.equal(options.redirect, "manual");
+      return new Response(null, { status: 302, headers: { location: signedUrl } });
+    }
+    assert.equal(String(url), signedUrl);
+    return new Response("verified private audio bytes", { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + parentId +
+        "/exports/" + exportId + "/download", {
+        headers: { Authorization: "Bearer test-app-token" }
+      }), env
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "audio/mp4");
+    assert.equal(response.headers.get("content-disposition"),
+      'attachment; filename="project-export-audio.m4a"');
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(response.headers.has("location"), false);
+    assert.equal(await response.text(), "verified private audio bytes");
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("private downloads reject untrusted GitHub redirect hosts without following them", async () => {
+  const parentId = "1".repeat(32);
+  const exportId = "2".repeat(32);
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "private-media",
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            if (sql.startsWith("SELECT parent_job_id FROM jobs")) {
+              return { first: async () => ({ parent_job_id: parentId }) };
+            }
+            if (sql.startsWith("SELECT status,output_asset_id,job_type")) {
+              return { first: async () => ({
+                status: "completed", output_asset_id: 789, job_type: "export",
+                output_filename: "project-export-video.mp4", output_content_type: "video/mp4"
+              }) };
+            }
+            throw new Error("Unexpected SQL in untrusted redirect test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    return new Response(null, {
+      status: 302,
+      headers: { location: "https://attacker.example/private-file?token=not-for-client" }
+    });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + parentId +
+        "/exports/" + exportId + "/download", {
+        headers: { Authorization: "Bearer test-app-token" }
+      }), env
+    );
+    assert.equal(response.status, 502);
+    assert.equal(calls.length, 1);
+    const body = await response.text();
+    assert.equal(body.includes("attacker.example"), false);
+    assert.equal(body.includes("not-for-client"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
