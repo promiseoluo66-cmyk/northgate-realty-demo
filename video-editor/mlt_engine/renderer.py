@@ -622,17 +622,19 @@ def compile_render_plan(
     fps_num = settings.get("fps_numerator", profile["frame_rate"]["numerator"])
     fps_den = settings.get("fps_denominator", profile["frame_rate"]["denominator"])
     quality = settings.get("quality", "renderer_default")
-    if (isinstance(width, bool) or not isinstance(width, int) or
-        isinstance(height, bool) or not isinstance(height, int) or
-        width < 144 or height < 144 or width > 1920 or height > 1920 or
-        width % 2 or height % 2):
-        raise MltRenderError("Video export dimensions must be even whole numbers from 144 to 1920.")
-    if (isinstance(fps_num, bool) or not isinstance(fps_num, int) or
-        isinstance(fps_den, bool) or not isinstance(fps_den, int) or
-        (fps_num, fps_den) not in {
-            (24, 1), (25, 1), (30, 1), (50, 1), (60, 1), (30000, 1001), (60000, 1001)
-        }):
-        raise MltRenderError("Video export frame rate is not supported.")
+    if "width" in settings or "height" in settings:
+        if (isinstance(width, bool) or not isinstance(width, int) or
+            isinstance(height, bool) or not isinstance(height, int) or
+            width < 144 or height < 144 or width > 1920 or height > 1920 or
+            width % 2 or height % 2):
+            raise MltRenderError("Video export dimensions must be even whole numbers from 144 to 1920.")
+    if "fps_numerator" in settings or "fps_denominator" in settings:
+        if (isinstance(fps_num, bool) or not isinstance(fps_num, int) or
+            isinstance(fps_den, bool) or not isinstance(fps_den, int) or
+            (fps_num, fps_den) not in {
+                (24, 1), (25, 1), (30, 1), (50, 1), (60, 1), (30000, 1001), (60000, 1001)
+            }):
+            raise MltRenderError("Video export frame rate is not supported.")
     if quality not in {"renderer_default", "draft", "standard", "high"}:
         raise MltRenderError("Video export quality is not supported.")
     assets = {asset["id"]: asset for asset in project["assets"]}
@@ -1798,7 +1800,7 @@ def _apply_text_overlay_images_ffmpeg(
         "-filter_complex", ";".join(filters),
         "-map", previous,
         "-map", "0:a?",
-        "-c:v", "mpeg4", "-q:v", String({"renderer_default": 3, "draft": 7, "standard": 3, "high": 1}[plan.get("quality", "renderer_default")]), "-pix_fmt", "yuv420p",
+        "-c:v", "mpeg4", "-q:v", str({"renderer_default": 3, "draft": 7, "standard": 3, "high": 1}[plan.get("quality", "renderer_default")]), "-pix_fmt", "yuv420p",
         "-c:a", "copy",
         "-t", f"{duration:.9f}",
         "-movflags", "+faststart",
