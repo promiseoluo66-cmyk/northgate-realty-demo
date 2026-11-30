@@ -1332,3 +1332,173 @@ test("export download and retry endpoints require the app token", async () => {
   assert.equal(retry.status, 401);
 });
 
+test("export creation validates bounded settings before reading project data", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + "a".repeat(32) + "/exports", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-app-token",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        request_id: "b".repeat(32),
+        export_type: "video",
+        settings: { width: 641, height: 360, fps_numerator: 30, fps_denominator: 1 }
+      })
+    }),
+    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder" }
+  );
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /even whole numbers/);
+});
+
+test("export creation snapshots the parent project and dispatches a separate queue job", async () => {
+  const originalFetch = globalThis.fetch;
+  let insertSql = "";
+  let insertArgs = null;
+  let dispatchCount = 0;
+  const project = {
+    schema_version: 1, id: "project-export-test", name: "Export test", revision: 4,
+    timeline_timebase: "microseconds",
+    video_profile: { width: 720, height: 1280, frame_rate: { numerator: 30, denominator: 1 } },
+    assets: [], tracks: [], transitions: []
+  };
+  const parent = {
+    id: "c".repeat(32), job_type: "project", status: "completed",
+    skill_id: "clean-shorts", skill_json: JSON.stringify({ id: "clean-shorts" }),
+    release_id: 77, release_tag: "private-project", input_asset_id: 88,
+    input_filename: "source.mp4", project_json: JSON.stringify(project),
+    project_revision: 4, history_state_json: JSON.stringify({ undo: [], redo: [] }),
+    pending_plan_json: null
+  };
+  const env = {
+    APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner", GITHUB_REPO: "private-media",
+    GITHUB_WORKFLOW: "video-editor-render.yml", GITHUB_REF: "video-editor-lab",
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            if (sql.startsWith("SELECT id,status,skill_id,skill_json")) {
+              return { first: async () => parent };
+            }
+            if (sql.startsWith("SELECT id,status,message,export_type")) {
+              return { first: async () => null };
+            }
+            if (sql.startsWith("SELECT COUNT(*) AS total")) {
+              return { first: async () => ({ total: 0, active: 0 }) };
+            }
+            if (sql.startsWith("INSERT INTO jobs")) {
+              insertSql = sql;
+              insertArgs = args;
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
+            throw new Error("Unexpected SQL in export creation test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  globalThis.fetch = async (url, options) => {
+    assert.match(String(url), /api\.github\.com\/repos\/owner\/repo\/actions\/workflows/);
+    assert.equal(options.method, "POST");
+    dispatchCount += 1;
+    return new Response(null, { status: 204 });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + parent.id + "/exports", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer test-app-token",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          request_id: "d".repeat(32),
+          export_type: "video",
+          settings: {
+            width: 640, height: 360, fps_numerator: 24,
+            fps_denominator: 1, quality: "high"
+          }
+        })
+      }),
+      env
+    );
+    assert.equal(response.status, 202);
+    const payload = await response.json();
+    assert.match(payload.export_id, /^[a-f0-9]{32}$/);
+    assert.match(insertSql, /job_type,parent_job_id,export_type,export_settings_json/);
+    assert.equal(insertArgs[18], "export");
+    assert.equal(insertArgs[19], parent.id);
+    assert.equal(insertArgs[20], "video");
+    assert.equal(JSON.parse(insertArgs[21]).width, 640);
+    assert.equal(insertArgs[22], "d".repeat(32));
+    assert.match(insertArgs[23], /\.mp4$/);
+    assert.equal(insertArgs[24], "video/mp4");
+    assert.equal(insertArgs[25], 0);
+    assert.equal(dispatchCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("export history is limited to the requested saved project", async () => {
+  const parentId = "e".repeat(32);
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            if (sql.startsWith("SELECT id,job_type FROM jobs")) {
+              return { first: async () => ({ id: parentId, job_type: "project" }) };
+            }
+            if (sql.includes("WHERE parent_job_id=? AND job_type='export'")) {
+              assert.equal(args[0], parentId);
+              return { all: async () => ({ results: [{
+                id: "f".repeat(32), status: "completed", message: "Verified",
+                export_type: "audio", export_settings_json: JSON.stringify({ format: "m4a" }),
+                output_filename: "project-export-audio.m4a", output_content_type: "audio/mp4",
+                progress_percent: 100, created_at: "2026-11-30T10:00:00Z",
+                updated_at: "2026-11-30T10:01:00Z", run_url: null, output_asset_id: 900
+              }] }) };
+            }
+            throw new Error("Unexpected SQL in export history test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + parentId + "/exports", {
+      headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.exports.length, 1);
+  assert.equal(payload.exports[0].export_type, "audio");
+  assert.equal(payload.exports[0].settings.format, "m4a");
+  assert.equal(payload.exports[0].progress_percent, 100);
+  assert.equal(payload.exports[0].download_url, "/api/v1/exports/" + "f".repeat(32) + "/download");
+});
+
+test("export retry refuses a non-failed export", async () => {
+  const exportId = "9".repeat(32);
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /WHERE id=\? AND job_type='export'/);
+        return { bind: () => ({ first: async () => ({ id: exportId, status: "completed" }) }) };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/exports/" + exportId + "/retry", {
+      method: "POST", headers: { Authorization: "Bearer test-app-token" }
+    }), env
+  );
+  assert.equal(response.status, 409);
+});
+
