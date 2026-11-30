@@ -732,8 +732,7 @@ def main()->int:
             project_json=project_document,
             project_revision=project_document["revision"],
             history_state=executor.get_history_state(),
-            ai_status="applied",pending_plan=None,
-            quality_receipt={"media_type":"video", **render_receipt})
+            ai_status="applied",pending_plan=None)
 
         export_plan = {
             "summary": "Render the latest saved project checkpoint.",
@@ -782,7 +781,8 @@ def main()->int:
             output_asset_id,project_json=project_document,
             project_revision=project_document["revision"],
             history_state=executor.get_history_state(),
-            ai_status="applied",pending_plan=None)
+            ai_status="applied",pending_plan=None,
+            quality_receipt={"media_type":"video", **render_receipt})
         print(json.dumps(report)); return 0
     except Exception as exc:
         try:
