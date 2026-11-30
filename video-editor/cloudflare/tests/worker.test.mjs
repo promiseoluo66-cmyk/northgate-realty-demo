@@ -156,6 +156,7 @@ test("project media import stores a private asset and an undoable project revisi
     transitions: []
   };
   let updateValues = null;
+  let updateSql = "";
   const env = {
     APP_API_TOKEN: "test-app-token",
     GITHUB_TOKEN: "github-test-token",
@@ -180,6 +181,7 @@ test("project media import stores a private asset and an undoable project revisi
               return { run: async () => ({ meta: { changes: 1 } }) };
             }
             if (sql.startsWith("UPDATE jobs SET project_json")) {
+              updateSql = sql;
               updateValues = args;
               return { run: async () => ({ meta: { changes: 1 } }) };
             }
@@ -228,6 +230,10 @@ test("project media import stores a private asset and an undoable project revisi
     assert.equal(payload.asset.media_type, "video");
     assert.equal(payload.asset.release_asset_id, 456);
     assert.equal(payload.project_revision, 3);
+    assert.match(updateSql, /project_checkpoint_sha256/);
+    assert.match(updateSql, /history_state_sha256/);
+    assert.match(updateValues[3], /^[a-f0-9]{64}$/);
+    assert.match(updateValues[4], /^[a-f0-9]{64}$/);
     const savedProject = JSON.parse(updateValues[0]);
     const savedHistory = JSON.parse(updateValues[2]);
     assert.equal(savedProject.revision, 3);
@@ -463,6 +469,10 @@ test("saved-project rename checks revision and persists an undo snapshot", async
   assert.equal(savedHistory.undo[0].name, "Old name");
   assert.equal(savedHistory.undo[0].revision, 2);
   assert.deepEqual(savedHistory.redo, []);
+  assert.match(updateValues[3], /^[a-f0-9]{64}$/);
+  assert.match(updateValues[4], /^[a-f0-9]{64}$/);
+  assert.match(updateValues[8], /^[a-f0-9]{64}$/);
+  assert.match(updateValues[9], /^[a-f0-9]{64}$/);
 });
 
 test("saved-project rename rejects a stale project revision", async () => {
