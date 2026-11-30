@@ -121,8 +121,8 @@ The task may be marked `offline_ci_passed` only after the accepted implementatio
 ## 10. Completion record
 
 **Status:** Offline/code acceptance passed.  
-**Final implementation commit:** `3851c72607cfb2f6b7f33a92da3e957ba05c8f01`  
-**Fresh verification:** [GitHub Actions run #336](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367399076) — success on the final implementation commit.
+**Final implementation commit:** `934513c836c26c586b78fd05e7abcc90f4b074a0`  
+**Fresh verification:** [GitHub Actions run #338](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367888478) — success on the final implementation commit.
 
 ### Implemented
 
@@ -131,7 +131,7 @@ The task may be marked `offline_ci_passed` only after the accepted implementatio
 - Reused the existing confirmation-required `timeline.ripple_delete_clip` operation.
 - Added Previous Edit and Next Edit navigation across clip boundaries and timeline markers.
 - Added Fit Timeline using the current viewport and existing 50–200 zoom range; the timeline end now accounts for markers as well as clips.
-- Made track labels keyboard-operable selection targets that synchronise the existing track manager selector.
+- Made track labels keyboard-operable selection targets that synchronise the existing track manager selector; changing the manager dropdown also keeps each label's accessible pressed state in sync.
 - Added timeline-surface-only Left/Right frame stepping and Home/End navigation. Frame duration uses the project frame rate with a 30 fps fallback; focused form controls and buttons are not intercepted.
 
 ### Safety finding and backend reuse
@@ -144,7 +144,7 @@ The task may be marked `offline_ci_passed` only after the accepted implementatio
 
 - The test-first commit `7f654f372f2e5268a26afe95c8dbdf585e6bad26` produced the expected UI red result in Actions run #334: 97 Node tests passed and the new Task 3.2 UI test failed because its controls were not yet present. The backend locked-track regression passed immediately because the guard already existed.
 - Final Actions run #336 passed: **459 Python tests**, **98 Node tests**, **0 failures**, both JavaScript syntax checks, and all checked-in D1 migrations against in-memory SQLite.
-- The final UI-state correction ensures the generic clip-control enablement does not accidentally re-enable ripple delete on a locked track; a regression assertion covers this.
+- The final UI-state correction ensures the generic clip-control enablement does not accidentally re-enable ripple delete on a locked track; a regression assertion covers this. Track-label pressed state also stays synchronised when selection changes through either the label or the existing manager dropdown.
 - Exact final implementation diff from the Task 3.2 planning baseline contains only the approved plan, Studio HTML/JavaScript, and the two regression test files. The execution ledger and project handoff are updated in the documentation reconciliation commit.
 
 ### Review and deferred acceptance

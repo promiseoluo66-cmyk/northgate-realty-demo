@@ -67,8 +67,8 @@ Complete the next set of professional editing workflows by extending the existin
 ## Task 3.2 — Timeline Editing Completion
 
 **Status:** `offline_ci_passed`  
-**Final implementation commit:** `3851c72607cfb2f6b7f33a92da3e957ba05c8f01`  
-**Verification:** [GitHub Actions run #336](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367399076) — success.
+**Final implementation commit:** `934513c836c26c586b78fd05e7abcc90f4b074a0`  
+**Verification:** [GitHub Actions run #338](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367888478) — success.
 
 ### Implemented
 
@@ -77,7 +77,7 @@ Complete the next set of professional editing workflows by extending the existin
 - Reused the existing `timeline.ripple_delete_clip` operation and its existing confirmation metadata.
 - Added Previous Edit / Next Edit navigation across clip boundaries and markers.
 - Added Fit Timeline using the visible viewport and the existing 50–200 zoom range.
-- Made track labels keyboard-operable and synchronised them with the existing track manager selector.
+- Made track labels keyboard-operable and synchronised them with the existing track manager selector in both directions, including accessible pressed state.
 - Added timeline-focused Left/Right frame stepping and Home/End navigation, with a safe 30 fps fallback and guards against intercepting focused controls.
 - Extended timeline end/seek calculations to include marker positions.
 

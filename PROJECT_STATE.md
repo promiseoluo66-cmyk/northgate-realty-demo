@@ -450,13 +450,13 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 ## 18. Stage 3 Task 3.2 closeout — 2026-11-30
 
 - **Stage 3 status:** In progress. Task 3.1 and Task 3.2 are offline/code accepted; Tasks 3.3–3.14 remain not started. Stage 3 is not complete.
-- **Task 3.2:** Timeline Editing Completion. Added confirmed ripple delete, Previous/Next Edit, Fit Timeline, accessible track-label selection and timeline-scoped keyboard navigation.
+- **Task 3.2:** Timeline Editing Completion. Added confirmed ripple delete, Previous/Next Edit, Fit Timeline, accessible track-label selection with two-way selector-state synchronisation, and timeline-scoped keyboard navigation.
 - **Safety reuse:** The new locked-track regression test confirmed the existing `ProjectToolExecutor._find_clip` guard already rejects ripple deletion on locked tracks without mutating project state. No duplicate backend guard was added; `video-editor/project_tool_executor.py` remains unchanged.
 - **Changed application/test files:** `video-editor/cloudflare/public/index.html`; `video-editor/cloudflare/public/studio.js`; `video-editor/cloudflare/tests/studio-ui.test.mjs`; `video-editor/tests/test_project_tool_extensions.py`.
 - **Plan:** `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editing-completion.md`.
-- **Final implementation commit:** `3851c72607cfb2f6b7f33a92da3e957ba05c8f01`.
+- **Final implementation commit:** `934513c836c26c586b78fd05e7abcc90f4b074a0`.
 - **TDD record:** Actions run #334 observed the expected UI red phase because the new controls were absent. The backend locked-track regression passed immediately due to the existing guard, so no backend implementation change was needed.
-- **Final offline verification:** [GitHub Actions run #336](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367399076) passed on the final implementation commit: **459 Python tests; 98 Node tests; 0 failures;** JavaScript syntax checks passed; all checked-in D1 migrations applied successfully to in-memory SQLite.
+- **Final offline verification:** [GitHub Actions run #338](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46367888478) passed on the final implementation commit: **459 Python tests; 98 Node tests; 0 failures;** JavaScript syntax checks passed; all checked-in D1 migrations applied successfully to in-memory SQLite.
 - **Review outcome:** PASS for offline/code acceptance. Architecture, research/docs, implementation, debugging, testing, security/cost and final QA perspectives were completed by this same ChatGPT session, not independent agents. No Critical or Important findings remain.
 - **Deferred acceptance:** Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding.
 - **Release boundary:** No merge, deployment, publication, release, production infrastructure change, paid service or billing activation. All work remains on `video-editor-lab`; `main` and unrelated repositories were not modified.
