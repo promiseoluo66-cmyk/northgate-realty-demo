@@ -99,6 +99,7 @@ function validateQualityReceipt(input) {
     throw new Error("Quality receipt must disclose that semantic quality was not evaluated.");
   }
   if (input.media_type === "video") {
+    if (input.audio !== undefined) throw new Error("Video quality receipt cannot contain standalone audio metadata.");
     if (input.audio_stream_count !== undefined &&
         (!Number.isInteger(input.audio_stream_count) || input.audio_stream_count < 0 || input.audio_stream_count > 8)) {
       throw new Error("Video quality receipt audio-stream count is invalid.");
@@ -121,6 +122,9 @@ function validateQualityReceipt(input) {
       }
     }
   } else {
+    if (input.video !== undefined || input.audio_stream_count !== undefined) {
+      throw new Error("Audio quality receipt cannot contain video-stream metadata.");
+    }
     const audio = input.audio;
     if (!audio || typeof audio !== "object" || Array.isArray(audio) ||
         Object.keys(audio).some(key => !["codec", "sample_rate", "channels"].includes(key)) ||
