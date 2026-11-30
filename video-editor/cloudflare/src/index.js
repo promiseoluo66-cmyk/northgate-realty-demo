@@ -676,7 +676,7 @@ async function renameProject(request, env, id) {
     return json({ error: "Load the project and send its current revision before renaming." }, 400);
   }
   const row = await env.DB.prepare(
-    "SELECT status,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=?"
+    "SELECT status,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Project not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json) {
@@ -714,7 +714,7 @@ async function renameProject(request, env, id) {
   }
   const now = new Date().toISOString();
   const update = await env.DB.prepare(
-    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
   ).bind(projectJson, project.revision, historyJson, now, id, revision).run();
   if (!update.meta?.changes) {
     return json({ error: "The project changed while renaming. Reload and try again." }, 409);
@@ -729,7 +729,7 @@ async function renameProject(request, env, id) {
 
 async function getProject(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
-  const row = await env.DB.prepare("SELECT project_json,project_revision,updated_at FROM jobs WHERE id=?").bind(id).first();
+  const row = await env.DB.prepare("SELECT project_json,project_revision,updated_at FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!row.project_json) return json({ error: "The canonical project has not been initialized yet." }, 409);
   return json({ project: JSON.parse(row.project_json), revision: row.project_revision || 1, updated_at: row.updated_at });
@@ -907,7 +907,7 @@ async function importMediaAsset(request, env, id) {
   }
   if (!request.body) return json({ error: "The media file body is missing." }, 400);
   const row = await env.DB.prepare(
-    "SELECT status,release_id,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=?"
+    "SELECT status,release_id,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json) {
@@ -992,7 +992,7 @@ async function importMediaAsset(request, env, id) {
     project.assets.push(asset);
     project.revision = revision + 1;
     const update = await env.DB.prepare(
-      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
     ).bind(
       JSON.stringify(project), project.revision, JSON.stringify(history),
       new Date().toISOString(), id, revision
@@ -1043,7 +1043,7 @@ async function updateMediaPreview(request, env, id, assetId) {
     return json({ error: "No preview metadata was supplied." }, 400);
   }
   const row = await env.DB.prepare(
-    "SELECT status,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=?"
+    "SELECT status,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Project not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json || row.pending_plan_json) {
@@ -1069,7 +1069,7 @@ async function updateMediaPreview(request, env, id, assetId) {
   if (body.waveform !== undefined) asset.waveform = body.waveform;
   project.revision = expectedRevision + 1;
   const update = await env.DB.prepare(
-    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+    "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
   ).bind(JSON.stringify(project), project.revision, JSON.stringify(history), new Date().toISOString(), id, expectedRevision).run();
   if (!update.meta?.changes) return json({ error: "Project changed while saving media previews. Reload and retry." }, 409);
   return json({ project_revision: project.revision, asset_id: assetId, message: "Media preview metadata saved." });
@@ -1104,7 +1104,7 @@ async function relinkMediaAsset(request, env, id, assetId) {
     if (!Number.isSafeInteger(durationUs) || durationUs < 1) return json({ error: "Replacement duration must be a positive integer." }, 400);
   }
   const row = await env.DB.prepare(
-    "SELECT status,release_id,input_asset_id,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=?"
+    "SELECT status,release_id,input_asset_id,project_json,project_revision,history_state_json,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Project not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json || row.pending_plan_json) {
@@ -1162,7 +1162,7 @@ async function relinkMediaAsset(request, env, id, assetId) {
     project.revision = expectedRevision + 1;
     const nextInputAssetId = assetId === "source-video" ? newReleaseAssetId : row.input_asset_id;
     const update = await env.DB.prepare(
-      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,input_asset_id=?,updated_at=? WHERE id=? AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+      "UPDATE jobs SET project_json=?,project_revision=?,history_state_json=?,input_asset_id=?,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
     ).bind(JSON.stringify(project), project.revision, JSON.stringify(history), nextInputAssetId, new Date().toISOString(), id, expectedRevision).run();
     if (!update.meta?.changes) throw new Error("The project changed during relinking. Reload and retry.");
     if (oldReleaseAssetId > 0 && oldReleaseAssetId !== newReleaseAssetId) {
@@ -1183,7 +1183,7 @@ async function getAssetUrl(request, env, id, assetId) {
     return json({ error: "Private media storage is not configured." }, 503);
   }
   const row = await env.DB.prepare(
-    "SELECT input_asset_id,project_json FROM jobs WHERE id=?"
+    "SELECT input_asset_id,project_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   let releaseAssetId = null;
@@ -1288,7 +1288,7 @@ async function queueManualEdit(request, env, id) {
     }, 409);
   }
   const row = await env.DB.prepare(
-    "SELECT status,project_json,project_revision,pending_plan_json FROM jobs WHERE id=?"
+    "SELECT status,project_json,project_revision,pending_plan_json FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!["completed", "failed"].includes(row.status) || !row.project_json) {
@@ -1304,7 +1304,7 @@ async function queueManualEdit(request, env, id) {
     tool_calls: calls
   };
   const update = await env.DB.prepare(
-    "UPDATE jobs SET status='queued',message='Direct Studio operation queued.',instruction='Apply the manually selected Studio operation.',ai_status='queued',pending_plan_json=?,confirmed_tools_json=?,analysis_result_json=NULL,updated_at=? WHERE id=? AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
+    "UPDATE jobs SET status='queued',message='Direct Studio operation queued.',instruction='Apply the manually selected Studio operation.',ai_status='queued',pending_plan_json=?,confirmed_tools_json=?,analysis_result_json=NULL,updated_at=? WHERE id=? AND job_type='project' AND status IN ('completed','failed') AND project_revision=? AND pending_plan_json IS NULL"
   ).bind(
     JSON.stringify(pending), JSON.stringify(supplied), new Date().toISOString(), id, expectedRevision
   ).run();
@@ -1312,7 +1312,7 @@ async function queueManualEdit(request, env, id) {
   try {
     await dispatchRender(env, id);
   } catch (error) {
-    await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=?")
+    await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=? AND job_type='project'")
       .bind("Could not start Studio edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
     return json({ error: "The Studio edit could not be queued. " + error.message }, 502);
   }
@@ -1327,7 +1327,7 @@ async function requestAiEdit(request, env, id) {
   const instruction = cleanText(body.instruction, 4000), expectedRevision = Number(body.expected_revision);
   if (!instruction) return json({ error: "Describe the edit you want." }, 400);
   if (!Number.isInteger(expectedRevision) || expectedRevision < 1) return json({ error: "A valid expected_revision is required. Load the project before editing." }, 400);
-  const row = await env.DB.prepare("SELECT status,project_json,project_revision,ai_status,pending_plan_json FROM jobs WHERE id=?").bind(id).first();
+  const row = await env.DB.prepare("SELECT status,project_json,project_revision,ai_status,pending_plan_json FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (!row.project_json) return json({ error: "The project is not ready for another AI edit." }, 409);
   if (!["completed", "failed"].includes(row.status)) return json({ error: "Wait for the current edit to stop before starting another edit." }, 409);
@@ -1337,7 +1337,7 @@ async function requestAiEdit(request, env, id) {
     .bind("A new AI edit has been queued.", instruction, new Date().toISOString(), id).run();
   try { await dispatchRender(env, id); }
   catch (error) {
-    await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=?").bind("Could not start AI edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
+    await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=? AND job_type='project'").bind("Could not start AI edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
     return json({ error: "The AI edit could not be queued. " + error.message }, 502);
   }
   return json({ job_id: id, status: "queued", message: "AI edit queued." }, 202);
@@ -1347,7 +1347,7 @@ async function confirmAiEdit(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   let body;
   try { body = await request.json(); } catch (_) { return json({ error: "Send valid JSON." }, 400); }
-  const row = await env.DB.prepare("SELECT status,project_revision,pending_plan_json FROM jobs WHERE id=?").bind(id).first();
+  const row = await env.DB.prepare("SELECT status,project_revision,pending_plan_json FROM jobs WHERE id=? AND job_type='project'").bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   if (row.status !== "running" || !row.pending_plan_json) return json({ error: "There is no pending AI edit awaiting approval." }, 409);
   const expectedRevision = Number(body.expected_revision);
@@ -1358,11 +1358,11 @@ async function confirmAiEdit(request, env, id) {
   if (!required.length || required.length !== supplied.length || required.some(name => !supplied.includes(name))) return json({ error: "Approval must match every operation listed in the pending plan." }, 400);
   const permitted = new Set(["timeline.delete_clip", "timeline.ripple_delete_clip", "timeline.remove_track", "transcript.apply_cut", "transcript.apply_silence_cut"]);
   if (supplied.some(name => !permitted.has(name))) return json({ error: "The pending plan requested an unsupported approval." }, 400);
-  await env.DB.prepare("UPDATE jobs SET status='queued',message='Approved AI edit queued for execution.',ai_status='queued',confirmed_tools_json=?,updated_at=? WHERE id=?")
+  await env.DB.prepare("UPDATE jobs SET status='queued',message='Approved AI edit queued for execution.',ai_status='queued',confirmed_tools_json=?,updated_at=? WHERE id=? AND job_type='project'")
     .bind(JSON.stringify(supplied), new Date().toISOString(), id).run();
   try { await dispatchRender(env, id); }
   catch (error) {
-    await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=?").bind("Could not restart approved AI edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
+    await env.DB.prepare("UPDATE jobs SET status='failed',ai_status='error',message=?,updated_at=? WHERE id=? AND job_type='project'").bind("Could not restart approved AI edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
     return json({ error: "The approved AI edit could not be queued. " + error.message }, 502);
   }
   return json({ job_id: id, status: "queued", message: "Approved edit queued." }, 202);
