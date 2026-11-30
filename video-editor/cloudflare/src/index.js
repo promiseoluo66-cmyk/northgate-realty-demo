@@ -232,6 +232,7 @@ function validateExportRequest(body) {
 function exportSummary(row) {
   return {
     export_id: row.id,
+    parent_job_id: row.parent_job_id || null,
     status: row.status,
     message: row.message,
     export_type: row.export_type,
@@ -243,7 +244,7 @@ function exportSummary(row) {
     updated_at: row.updated_at,
     run_url: row.run_url || null,
     download_url: row.status === "completed" && row.output_asset_id
-      ? "/api/v1/exports/" + row.id + "/download" : null
+      ? "/api/v1/jobs/" + row.parent_job_id + "/exports/" + row.id + "/download" : null
   };
 }
 
@@ -277,7 +278,7 @@ async function createExport(request, env, parentId) {
   ).bind(parentId).first();
   if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
   const existing = await env.DB.prepare(
-    "SELECT id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND export_request_id=? AND job_type='export'"
+    "SELECT id,parent_job_id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND export_request_id=? AND job_type='export'"
   ).bind(parentId, validated.requestId).first();
   if (existing) return json({ ...exportSummary(existing), reused: true }, 200);
   if (!["completed", "failed"].includes(parent.status) || !parent.project_json || parent.pending_plan_json) {
@@ -314,18 +315,18 @@ async function listExports(request, env, parentId) {
   const parent = await env.DB.prepare("SELECT id,job_type FROM jobs WHERE id=?").bind(parentId).first();
   if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
   const result = await env.DB.prepare(
-    "SELECT id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND job_type='export' ORDER BY created_at DESC LIMIT 50"
+    "SELECT id,parent_job_id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND job_type='export' ORDER BY created_at DESC LIMIT 50"
   ).bind(parentId).all();
   return json({ exports: (result.results || []).map(exportSummary) });
 }
 
-async function retryExport(request, env, exportId) {
+async function retryExport(request, env, parentId, exportId) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   if (!env.GITHUB_TOKEN) return json({ error: "The private render queue is not configured." }, 503);
   const failed = await env.DB.prepare(
     "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,history_state_json,parent_job_id,export_type,export_settings_json,output_content_type FROM jobs WHERE id=? AND job_type='export'"
   ).bind(exportId).first();
-  if (!failed) return json({ error: "Export not found." }, 404);
+  if (!failed || failed.parent_job_id !== parentId) return json({ error: "Export not found for this project." }, 404);
   if (failed.status !== "failed") return json({ error: "Only failed exports can be retried." }, 409);
   if (!failed.project_json || !failed.parent_job_id) return json({ error: "The saved export checkpoint is unavailable." }, 409);
   const counts = await env.DB.prepare(
@@ -353,8 +354,13 @@ async function retryExport(request, env, exportId) {
   return json({ export_id: exportIdNew, status: "queued", message: "A new retry export has been queued." }, 202);
 }
 
-async function downloadExport(request, env, id) {
-  return downloadJob(request, env, id, "export");
+async function downloadExport(request, env, parentId, exportId) {
+  if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
+  const row = await env.DB.prepare(
+    "SELECT parent_job_id FROM jobs WHERE id=? AND job_type='export'"
+  ).bind(exportId).first();
+  if (!row || row.parent_job_id !== parentId) return json({ error: "Export not found for this project." }, 404);
+  return downloadJob(request, env, exportId, "export");
 }
 
 async function getSkill(env, id) {
@@ -1394,10 +1400,10 @@ export default {
       const exportCollectionMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})\/exports$/);
       if (exportCollectionMatch && request.method === "GET") return await listExports(request, env, exportCollectionMatch[1]);
       if (exportCollectionMatch && request.method === "POST") return await createExport(request, env, exportCollectionMatch[1]);
-      const exportDownloadMatch = path.match(/^\/api\/v1\/exports\/([a-f0-9]{32})\/download$/);
-      if (exportDownloadMatch && request.method === "GET") return await downloadExport(request, env, exportDownloadMatch[1]);
-      const exportRetryMatch = path.match(/^\/api\/v1\/exports\/([a-f0-9]{32})\/retry$/);
-      if (exportRetryMatch && request.method === "POST") return await retryExport(request, env, exportRetryMatch[1]);
+      const exportDownloadMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})\/exports\/([a-f0-9]{32})\/download$/);
+      if (exportDownloadMatch && request.method === "GET") return await downloadExport(request, env, exportDownloadMatch[1], exportDownloadMatch[2]);
+      const exportRetryMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})\/exports\/([a-f0-9]{32})\/retry$/);
+      if (exportRetryMatch && request.method === "POST") return await retryExport(request, env, exportRetryMatch[1], exportRetryMatch[2]);
       const jobMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})$/);
       if (jobMatch && request.method === "GET") return await getJob(request, env, jobMatch[1]);
       const downloadMatch = path.match(/^\/api\/v1\/jobs\/([a-f0-9]{32})\/download$/);
