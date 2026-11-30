@@ -1346,7 +1346,7 @@ test("export creation validates bounded settings before reading project data", a
         settings: { width: 641, height: 360, fps_numerator: 30, fps_denominator: 1 }
       })
     }),
-    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder" }
+    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder", GITHUB_OWNER: "owner", GITHUB_REPO: "private-media", CALLBACK_SECRET: "callback-secret" }
   );
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /even whole numbers/);
