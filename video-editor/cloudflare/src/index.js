@@ -1365,16 +1365,16 @@ async function getAssetUrl(request, env, id, assetId) {
     return json({ error: "Private media storage is not configured." }, 503);
   }
   const row = await env.DB.prepare(
-    "SELECT input_asset_id,project_json FROM jobs WHERE id=? AND job_type='project'"
+    "SELECT input_asset_id,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256 FROM jobs WHERE id=? AND job_type='project'"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
+  const checkpoint = row.project_json ? await verifyCheckpoint(env, row, id) : null;
+  if (checkpoint && !checkpoint.ok) return json({ error: checkpoint.error }, 409);
   let releaseAssetId = null;
   if (assetId === "source-video") {
     releaseAssetId = row.input_asset_id;
-  } else if (row.project_json) {
-    let project;
-    try { project = JSON.parse(row.project_json); }
-    catch (_) { return json({ error: "Saved project metadata is invalid." }, 500); }
+  } else if (checkpoint) {
+    const project = checkpoint.project;
     const asset = (project.assets || []).find(item => item.id === assetId);
     if (!asset) return json({ error: "Media asset not found." }, 404);
     releaseAssetId = asset.release_asset_id;
