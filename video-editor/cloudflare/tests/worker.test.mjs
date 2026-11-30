@@ -173,6 +173,9 @@ test("project media import stores a private asset and an undoable project revisi
                 pending_plan_json: null
               }) };
             }
+            if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
             if (sql.startsWith("UPDATE jobs SET project_json")) {
               updateValues = args;
               return { run: async () => ({ meta: { changes: 1 } }) };
@@ -374,6 +377,9 @@ test("saved-project listing returns safe project summaries", async () => {
     APP_API_TOKEN: "test-app-token",
     DB: {
       prepare(sql) {
+        if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+          return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+        }
         assert.match(sql, /SELECT id,status,updated_at,project_revision,project_json/);
         return { all: async () => ({ results: [{
           id: "f".repeat(32), status: "completed",
@@ -411,7 +417,7 @@ test("saved-project rename checks revision and persists an undo snapshot", async
       prepare(sql) {
         return {
           bind(...args) {
-            if (sql.startsWith("SELECT status,project_json,project_revision,history_state_json,pending_plan_json")) {
+            if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json")) {
               return { first: async () => ({
                 status: "completed",
                 project_json: JSON.stringify(project),
@@ -496,6 +502,9 @@ test("saved project list includes recoverable checkpoints from in-progress jobs"
     DB: {
       prepare(sql) {
         query = sql;
+        if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+          return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+        }
         return {
           all: async () => ({ results: [
             {
@@ -584,7 +593,7 @@ test("manual Studio edits can resume from a failed project's saved checkpoint", 
     GITHUB_REF: "video-editor-lab",
     DB: {
       prepare(sql) {
-        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
           return { bind: () => ({ first: async () => ({
             status: "failed", project_json: JSON.stringify({ revision: 3 }),
             project_revision: 3, pending_plan_json: null
@@ -753,7 +762,7 @@ test("manual Studio queues a read-only silence review without asking for edit co
     GITHUB_REF: "video-editor-lab",
     DB: {
       prepare(sql) {
-        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
           return { bind: () => ({ first: async () => ({
             status: "completed", project_json: JSON.stringify({ revision: 3 }),
             project_revision: 3, pending_plan_json: null
@@ -802,7 +811,7 @@ test("manual Studio requires confirmation for transcript word and silence cuts",
     GITHUB_REF: "video-editor-lab",
     DB: {
       prepare(sql) {
-        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
           return { bind: () => ({ first: async () => ({
             status: "completed", project_json: JSON.stringify({ revision: 3 }),
             project_revision: 3, pending_plan_json: null
@@ -907,7 +916,7 @@ test("manual Studio queues transcript search and range previews as read-only ana
     GITHUB_REF: "video-editor-lab",
     DB: {
       prepare(sql) {
-        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
           return { bind: () => ({ first: async () => ({
             status: "completed", project_json: JSON.stringify({ revision: 3 }),
             project_revision: 3, pending_plan_json: null
@@ -922,7 +931,7 @@ test("manual Studio queues transcript search and range previews as read-only ana
     for (const name of ["transcript.search", "transcript.propose_cut"]) {
       let updateSql = "";
       env.DB.prepare = (sql) => {
-        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
           return { bind: () => ({ first: async () => ({
             status: "completed", project_json: JSON.stringify({ revision: 3 }),
             project_revision: 3, pending_plan_json: null
@@ -1061,7 +1070,7 @@ test("manual Studio requires approval for destructive clip and track operations"
     GITHUB_REF: "video-editor-lab",
     DB: {
       prepare(sql) {
-        if (sql.startsWith("SELECT status,project_json,project_revision,pending_plan_json")) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
           return { bind: () => ({ first: async () => ({
             status: "completed", project_json: JSON.stringify({ revision: 3 }),
             project_revision: 3, pending_plan_json: null
