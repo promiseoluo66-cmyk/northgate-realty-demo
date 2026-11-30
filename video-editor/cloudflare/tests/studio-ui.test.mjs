@@ -501,9 +501,9 @@ test("Task 3.3 exposes video/audio export controls and durable export history", 
     "studio-export-status"
   ]) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(studioScript, /\/exports/);
-  assert.match(studioScript, /studio-create-video-export/);
-  assert.match(studioScript, /studio-create-audio-export/);
-  assert.match(studioScript, /studio-export-history/);
+  assert.match(html, /queueProjectExport\\("video"\\)/);
+  assert.match(html, /queueProjectExport\\("audio"\\)/);
+  assert.match(html, /refreshExports/);
 });
 
 test("subtitle sidecar export validates size and sanitizes language suffixes", () => {
