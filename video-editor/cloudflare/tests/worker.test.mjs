@@ -276,6 +276,9 @@ test("image sticker import streams a validated PNG to private storage and persis
       prepare(sql) {
         return {
           bind(...args) {
+            if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
             if (sql.startsWith("SELECT status,release_id,project_json")) {
               return { first: async () => ({
                 status:"completed",release_id:987,project_json:JSON.stringify(project),
@@ -1176,6 +1179,9 @@ test("media import enforces the 100-asset project limit before upload", async ()
     GITHUB_REPO: "private-media",
     DB: {
       prepare(sql) {
+        if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+          return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+        }
         assert.match(sql, /SELECT status,release_id,project_json,project_revision/);
         return {bind: () => ({first: async () => ({
           status: "completed", release_id: 123, project_json: JSON.stringify(project),
@@ -1302,6 +1308,9 @@ test("media import enforces the project-wide storage limit before upload", async
     GITHUB_REPO: "private-media",
     DB: {
       prepare(sql) {
+        if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+          return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
+        }
         assert.match(sql, /SELECT status,release_id,project_json,project_revision/);
         return {bind: () => ({first: async () => ({
           status: "completed", release_id: 123, project_json: JSON.stringify(project),
