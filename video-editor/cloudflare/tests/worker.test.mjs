@@ -1614,7 +1614,7 @@ test("audio export downloads preserve private authenticated MIME and filename he
     }
   };
   globalThis.fetch = async (url, options) => {
-    assert.match(String(url), /releases\/assets\/456$/);
+      assert.ok(String(url).endsWith("/releases/assets/456"));
     assert.equal(options.redirect, "manual");
     return new Response("verified audio bytes", { status: 200 });
   };
@@ -1668,7 +1668,7 @@ test("private audio downloads proxy GitHub redirects without exposing signed ass
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), options });
     if (calls.length === 1) {
-      assert.match(String(url), /releases\\/assets\\/456$/);
+      assert.ok(String(url).endsWith("/releases/assets/456"));
       assert.equal(options.redirect, "manual");
       return new Response(null, { status: 302, headers: { location: signedUrl } });
     }
