@@ -99,18 +99,30 @@ function validateQualityReceipt(input) {
   }
   if (input.media_type === "video") {
     const video = input.video;
-    if (!video || typeof video !== "object" || typeof video.codec !== "string" ||
-        video.codec.length > 32 || !Number.isInteger(video.width) ||
-        !Number.isInteger(video.height) || video.width < 1 || video.height < 1 ||
-        video.width > 7680 || video.height > 7680) {
+    if (!video || typeof video !== "object" || Array.isArray(video) ||
+        Object.keys(video).some(key => !["codec", "width", "height", "frame_rate"].includes(key)) ||
+        typeof video.codec !== "string" || video.codec.length > 32 ||
+        !Number.isInteger(video.width) || !Number.isInteger(video.height) ||
+        video.width < 1 || video.height < 1 || video.width > 7680 || video.height > 7680) {
       throw new Error("Video quality receipt metadata is invalid.");
+    }
+    if (video.frame_rate !== undefined && video.frame_rate !== null) {
+      if (typeof video.frame_rate !== "string" || !/^\\d{1,6}\\/\\d{1,6}$/.test(video.frame_rate)) {
+        throw new Error("Video quality receipt frame rate is invalid.");
+      }
+      const [numerator, denominator] = video.frame_rate.split("/").map(Number);
+      if (numerator < 1 || denominator < 1 || numerator / denominator > 240) {
+        throw new Error("Video quality receipt frame rate is invalid.");
+      }
     }
   } else {
     const audio = input.audio;
-    if (!audio || typeof audio !== "object" || typeof audio.codec !== "string" ||
-        audio.codec.length > 32 || !Number.isInteger(audio.sample_rate) ||
-        audio.sample_rate < 8000 || audio.sample_rate > 384000 ||
-        !Number.isInteger(audio.channels) || audio.channels < 1 || audio.channels > 32) {
+    if (!audio || typeof audio !== "object" || Array.isArray(audio) ||
+        Object.keys(audio).some(key => !["codec", "sample_rate", "channels"].includes(key)) ||
+        typeof audio.codec !== "string" || audio.codec.length > 32 ||
+        !Number.isInteger(audio.sample_rate) || audio.sample_rate < 8000 ||
+        audio.sample_rate > 384000 || !Number.isInteger(audio.channels) ||
+        audio.channels < 1 || audio.channels > 32) {
       throw new Error("Audio quality receipt metadata is invalid.");
     }
   }
