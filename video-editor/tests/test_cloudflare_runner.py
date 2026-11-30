@@ -510,3 +510,84 @@ def test_transcript_search_and_cut_preview_are_read_only_analysis_plans():
         "mode": "manual",
         "tool_calls": [{"name": "timeline.move_clip", "arguments": {}}],
     })
+
+def test_inspect_audio_export_requires_verified_audio_only_stream(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import json
+    from cloudflare.runner import inspect_audio_export
+    output = tmp_path / "mix.m4a"
+    output.write_bytes(b"audio-export")
+    monkeypatch.setattr(
+        "cloudflare.runner.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps({
+            "format": {"duration": "3.5"},
+            "streams": [{"codec_type": "audio", "codec_name": "aac",
+                        "sample_rate": "48000", "channels": 2}]
+        }))
+    )
+    receipt = inspect_audio_export(output)
+    assert receipt["duration_seconds"] == 3.5
+    assert receipt["codec"] == "aac"
+    assert receipt["channels"] == 2
+
+
+def test_audio_project_export_renders_mix_encodes_and_uploads_private_audio(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from cloudflare.runner import _run_export_job
+
+    project = {"id": "audio-project", "revision": 3, "assets": [], "tracks": []}
+    class Executor:
+        revision = 3
+        def get_project(self):
+            return project
+        def get_history_state(self):
+            return {"undo": [], "redo": []}
+
+    def fake_render(document, asset_root, destination, *, timeout_seconds):
+        assert document is project
+        destination.write_bytes(b"temporary mixed project video")
+        return {"audio": "mixed", "width": 320, "height": 240}
+
+    commands = []
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        if command[0] == "ffmpeg":
+            Path(command[-1]).write_bytes(b"encoded m4a audio")
+            return SimpleNamespace(stdout="", stderr="")
+        return SimpleNamespace(stdout=json.dumps({
+            "format": {"duration": "3.0"},
+            "streams": [{"codec_type": "audio", "codec_name": "aac",
+                         "sample_rate": "48000", "channels": 2}]
+        }), stderr="")
+
+    uploads = []
+    def fake_upload(owner, repo, release_id, token, path, asset_name=None, content_type="video/mp4"):
+        uploads.append((path.name, asset_name, content_type, path.read_bytes()))
+        return 4321
+
+    callbacks = []
+    monkeypatch.setattr("mlt_engine.renderer.render_project", fake_render)
+    monkeypatch.setattr("cloudflare.runner.subprocess.run", fake_run)
+    monkeypatch.setattr("cloudflare.runner.upload_release_asset", fake_upload)
+    monkeypatch.setattr("cloudflare.runner.callback", lambda *args, **kwargs: callbacks.append((args, kwargs)))
+
+    job = {
+        "job_id": "a" * 32, "parent_job_id": "b" * 32, "job_type": "export",
+        "export_type": "audio", "export_settings": {"format": "m4a"},
+        "output_filename": "project-export-" + "a" * 32 + ".m4a",
+        "release_id": 55
+    }
+    result = _run_export_job(
+        job, Executor(), tmp_path, "https://worker.test", "callback-secret",
+        "owner", "private-media", "github-secret"
+    )
+    assert result == 0
+    assert uploads == [(
+        job["output_filename"], job["output_filename"], "audio/mp4", b"encoded m4a audio"
+    )]
+    assert not (tmp_path / ("audio-mix-" + job["job_id"] + ".mp4")).exists()
+    assert callbacks[-1][0][3] == "completed"
+    assert callbacks[-1][1]["progress_percent"] == 100
+    assert len(commands) == 2
+
