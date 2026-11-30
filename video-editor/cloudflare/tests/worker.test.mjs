@@ -1303,3 +1303,32 @@ test("media import enforces the project-wide storage limit before upload", async
     globalThis.fetch = originalFetch;
   }
 });
+
+test("export queue endpoints require the app token", async () => {
+  const id = "f".repeat(32);
+  const list = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + id + "/exports"), {}
+  );
+  const create = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + id + "/exports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ request_id: "request-123", export_type: "video" })
+    }), {}
+  );
+  assert.equal(list.status, 401);
+  assert.equal(create.status, 401);
+});
+
+test("export download and retry endpoints require the app token", async () => {
+  const id = "f".repeat(32);
+  const download = await worker.fetch(
+    new Request("https://studio.test/api/v1/exports/" + id + "/download"), {}
+  );
+  const retry = await worker.fetch(
+    new Request("https://studio.test/api/v1/exports/" + id + "/retry", { method: "POST" }), {}
+  );
+  assert.equal(download.status, 401);
+  assert.equal(retry.status, 401);
+});
+
