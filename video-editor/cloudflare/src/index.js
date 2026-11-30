@@ -1337,7 +1337,7 @@ async function requestAiEdit(request, env, id) {
   if (!["completed", "failed"].includes(row.status)) return json({ error: "Wait for the current edit to stop before starting another edit." }, 409);
   if (row.ai_status === "awaiting_confirmation" || row.pending_plan_json) return json({ error: "Approve or reject the pending AI plan before requesting another edit." }, 409);
   if (Number(row.project_revision) !== expectedRevision) return json({ error: "Project revision conflict. Reload the project before editing.", current_revision: row.project_revision }, 409);
-  await env.DB.prepare("UPDATE jobs SET status='queued',message=?,instruction=?,ai_status='queued',pending_plan_json=NULL,confirmed_tools_json='[]',updated_at=? WHERE id=? AND job_type='project')
+  await env.DB.prepare("UPDATE jobs SET status='queued',message=?,instruction=?,ai_status='queued',pending_plan_json=NULL,confirmed_tools_json='[]',updated_at=? WHERE id=? AND job_type='project'")
     .bind("A new AI edit has been queued.", instruction, new Date().toISOString(), id).run();
   try { await dispatchRender(env, id); }
   catch (error) {
