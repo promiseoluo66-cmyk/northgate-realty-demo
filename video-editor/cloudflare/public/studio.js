@@ -64,8 +64,7 @@
   }
 
   function setPlayhead(value, syncPreview = true) {
-    const maxUs = flattenClips(currentProject || {}).reduce((end, item) =>
-      Math.max(end, Number(item.clip.start_us || 0) + Number(item.clip.duration_us || 0)), 0);
+    const maxUs = timelineEndUs();
     playheadUs = Math.max(0, Math.min(Number(value) || 0, maxUs || Number(value) || 0));
     const slider = byId("timeline-seek");
     const output = byId("playhead-time");
@@ -125,8 +124,7 @@
   function fitTimelineToViewport() {
     const zoomInput = byId("timeline-zoom");
     if (!zoomInput || !currentProject) return;
-    const endUs = flattenClips(currentProject).reduce((end, item) =>
-      Math.max(end, Number(item.clip.start_us || 0) + Number(item.clip.duration_us || 0)), 0);
+    const endUs = timelineEndUs();
     if (endUs <= 0) {
       zoomInput.value = "100";
     } else {
@@ -591,7 +589,7 @@
     const clipControls = [
       "clip-start-seconds", "clip-speed", "clip-source-in", "clip-source-out", "clip-slip-offset",
       "studio-move-clip", "studio-trim-clip", "studio-slip-clip", "studio-apply-speed", "studio-split-clip",
-      "studio-duplicate-clip", "studio-delete-clip", "studio-ripple-delete-clip", "studio-remove-keyframe",
+      "studio-duplicate-clip", "studio-delete-clip", "studio-remove-keyframe",
       "studio-toggle-track-enabled", "studio-toggle-track-muted",
       "studio-copy-keyframes", "studio-paste-keyframes", "studio-apply-motion-preset", "clip-framing",
       "clip-horizontal", "clip-vertical",
@@ -763,10 +761,7 @@
     const tracks = (Array.isArray(currentProject.tracks) ? currentProject.tracks : [])
       .slice().sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
     const entries = flattenClips(currentProject);
-    const endUs = entries.reduce((end, item) => Math.max(
-      end,
-      Number(item.clip.start_us || 0) + Number(item.clip.duration_us || 0)
-    ), 0);
+    const endUs = timelineEndUs();
     const durationSeconds = Math.max(5, endUs / 1000000);
     const zoomInput = byId("timeline-zoom");
     const zoom = zoomInput ? Math.max(50, Math.min(200, Number(zoomInput.value || 100))) : 100;

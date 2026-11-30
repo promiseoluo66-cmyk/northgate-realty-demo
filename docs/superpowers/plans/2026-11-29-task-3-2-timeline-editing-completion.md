@@ -3,7 +3,7 @@
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Branch:** `video-editor-lab`  
 **Planning baseline:** `348f189d29c151113ad38c823dd920b983728349`  
-**Status:** Approved by user for implementation on 2026-11-30; implementation in progress  
+**Status:** Approved by user for implementation on 2026-11-30; implementation and first full CI verification passed, final UI-state correction in progress  
 **Budget:** $0; no paid services, billing activation, or new runtime dependencies  
 **Release boundary:** No merge, deployment, publication, or release
 
@@ -22,7 +22,7 @@ The following capabilities already exist and must be preserved rather than rebui
 - A registered `timeline.ripple_delete_clip` operation and confirmation-required tool metadata.
 - Backend tests proving ripple delete closes the gap only on the target track and rejects overlapping clips without mutation.
 
-The audit found a backend safety gap: `timeline.ripple_delete_clip` does not currently reject a locked target track, even though ordinary timeline editing and the UI expose track locking. Task 3.2 will close this gap before wiring the operation into the Studio.
+The initial audit flagged a possible locked-track safety gap. Tracing the actual execution path showed that the existing `_find_clip` helper already rejects a locked target track before returning the clip to any edit operation. The new regression test confirms `timeline.ripple_delete_clip` is rejected without mutating project state, so this task reuses the existing guard and adds no duplicate backend check.
 
 ## 3. Approved implementation scope
 
@@ -72,9 +72,9 @@ No other files are authorised by this plan. If inspection during implementation 
 ## 5. Test-first implementation sequence
 
 1. Add the backend locked-track regression test and UI regression assertions before implementation.
-2. Run focused existing test commands and confirm the new locked-track test fails for the expected reason. Capture the exact failure; do not alter the test to force a failure.
-3. Add the minimal executor lock guard and verify the focused backend tests pass.
-4. Add the accessible UI controls and interactions.
+2. Run the focused backend regression test and confirm the existing `_find_clip` guard rejects a locked track without mutation. This test may pass immediately because the guard already exists; do not add duplicate executor logic.
+3. Confirm the new UI assertions fail because the controls and navigation are not yet present. Capture the expected red result.
+4. Add the accessible UI controls and interactions while reusing the existing operation and selector.
 5. Run the focused Node Studio UI tests and JavaScript syntax checks.
 6. Run the full Python and Node test suites using the repository's existing scripts/workflow. Do not add dependencies or change CI workflow configuration.
 7. Inspect test output and resolve all Critical/Important findings before completion.
