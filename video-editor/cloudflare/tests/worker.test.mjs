@@ -177,9 +177,6 @@ test("project media import stores a private asset and an undoable project revisi
             if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
               return { run: async () => ({ meta: { changes: 1 } }) };
             }
-            if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
-              return { run: async () => ({ meta: { changes: 1 } }) };
-            }
             if (sql.startsWith("UPDATE jobs SET project_json")) {
               updateSql = sql;
               updateValues = args;
