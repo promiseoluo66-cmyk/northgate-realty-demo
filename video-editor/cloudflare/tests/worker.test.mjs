@@ -1491,7 +1491,7 @@ test("export retry refuses a non-failed export", async () => {
   const parentId = "8".repeat(32);
   const env = {
     APP_API_TOKEN: "test-app-token",
-    GITHUB_TOKEN: "github-test-token", CALLBACK_SECRET: "callback-secret",
+    GITHUB_TOKEN: "github-test-token", GITHUB_OWNER: "owner", GITHUB_REPO: "private-media", CALLBACK_SECRET: "callback-secret",
     DB: {
       prepare(sql) {
         assert.match(sql, /WHERE id=\? AND job_type='export'/);
@@ -1513,7 +1513,7 @@ test("export download and retry cannot cross the parent-project boundary", async
   const exportId = "c".repeat(32);
   const env = {
     APP_API_TOKEN: "test-app-token",
-    GITHUB_TOKEN: "github-test-token",
+    GITHUB_TOKEN: "github-test-token", GITHUB_OWNER: "owner", GITHUB_REPO: "private-media", CALLBACK_SECRET: "callback-secret",
     DB: {
       prepare(sql) {
         return {
