@@ -181,3 +181,37 @@ def test_render_export_runs_real_mlt_renderer_and_produces_probeable_mp4(tmp_pat
     video = next(stream for stream in probe["streams"] if stream["codec_type"] == "video")
     assert (video["width"], video["height"]) == (320, 240)
     assert executor.revision == 1
+
+def test_render_export_accepts_and_passes_supported_output_settings(tmp_path):
+    executor = make_export_executor(tmp_path)
+    output_dir = tmp_path / "exports"
+    expected_output = output_dir / "configured.mp4"
+    settings = {
+        "width": 640,
+        "height": 360,
+        "fps_numerator": 24,
+        "fps_denominator": 1,
+        "quality": "high",
+    }
+
+    def fake_render(project, asset_root, destination, *, timeout_seconds, output_settings):
+        assert destination == expected_output
+        assert output_settings == settings
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(b"configured mock mp4")
+        return {"width": 640, "height": 360, "fps": "24/1", "quality": "high"}
+
+    with patch("mlt_engine.renderer.render_project", side_effect=fake_render) as renderer:
+        result = executor.execute_batch(
+            [{"name": "render.export", "arguments": {
+                "output_filename": "configured.mp4", **settings
+            }}],
+            expected_revision=1,
+            confirmed_tools={"render.export"},
+        )
+
+    renderer.assert_called_once()
+    assert result["changed"] is False
+    assert executor.revision == 1
+    assert result["results"][0]["result"]["render"]["width"] == 640
+
