@@ -678,19 +678,19 @@ async function verifyCheckpoint(env, row, id) {
   const hasHistoryDigest = Boolean(row.history_state_sha256);
   if (!hasProjectDigest && !hasHistoryDigest) {
     const baseline = await env.DB.prepare(
-      "UPDATE jobs SET history_state_json=COALESCE(history_state_json,?),project_checkpoint_sha256=?,history_state_sha256=? WHERE id=? AND project_checkpoint_sha256 IS NULL AND history_state_sha256 IS NULL AND project_json=?"
-    ).bind(historyJson, projectDigest, historyDigest, id, row.project_json).run();
+      "UPDATE jobs SET history_state_json=COALESCE(history_state_json,?),project_checkpoint_sha256=?,history_state_sha256=? WHERE id=? AND project_checkpoint_sha256 IS NULL AND history_state_sha256 IS NULL AND project_json=? AND (history_state_json=? OR history_state_json IS NULL)"
+    ).bind(historyJson, projectDigest, historyDigest, id, row.project_json, row.history_state_json || null).run();
     if (!baseline.meta?.changes) {
       return { ok: false, error: "The checkpoint changed during integrity verification. Reload and try again." };
     }
-    return { ok: true, status: "baseline_established", project, history, history_json: historyJson };
+    return { ok: true, status: "baseline_established", project, history, history_json: historyJson, project_digest: projectDigest, history_digest: historyDigest };
   }
   if (!hasProjectDigest || !hasHistoryDigest ||
       projectDigest !== row.project_checkpoint_sha256 ||
       historyDigest !== row.history_state_sha256) {
     return { ok: false, error: "The saved project checkpoint failed its integrity check. Editing and recovery are blocked." };
   }
-  return { ok: true, status: "verified", project, history, history_json: historyJson };
+  return { ok: true, status: "verified", project, history, history_json: historyJson, project_digest: projectDigest, history_digest: historyDigest };
 }
 
 async function internalJob(request, env, id) {
@@ -776,6 +776,7 @@ async function internalCallback(request, env, id) {
   }
   const projectCheckpointSha256 = projectJson ? await sha256Hex(projectJson) : null;
   const historyStateSha256 = historyStateJson ? await sha256Hex(historyStateJson) : null;
+  if (projectJson && !historyStateJson) return json({ error: "Project checkpoint updates must include undo and redo history." }, 400);
   const progressPercent = body.progress_percent === undefined ? null : Number(body.progress_percent);
   if (progressPercent !== null && (!Number.isInteger(progressPercent) || progressPercent < 0 || progressPercent > 100)) {
     return json({ error: "progress_percent must be a whole number from 0 to 100." }, 400);
