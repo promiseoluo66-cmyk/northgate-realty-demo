@@ -2071,3 +2071,33 @@ test("completed audio export callback accepts and persists verified audio metada
   assert.equal(response.status, 200);
   assert.deepEqual(JSON.parse(savedReceipt), receipt);
 });
+
+
+test("failed callbacks cannot persist a successful output quality receipt", async () => {
+  let writes = 0;
+  const env = {
+    CALLBACK_SECRET: "test-callback-secret",
+    DB: { prepare() {
+      writes += 1;
+      throw new Error("Failed output receipts must not reach storage.");
+    }}
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/internal/jobs/" + "9".repeat(32), {
+      method: "POST",
+      headers: { "X-Callback-Secret": "test-callback-secret", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "failed", output_asset_id: 987, message: "Output failed validation.",
+        quality_receipt: {
+          media_type: "audio", technical_status: "passed", file_size_bytes: 100,
+          sha256: "a".repeat(64), duration_seconds: 1,
+          audio: { codec: "aac", sample_rate: 48000, channels: 2 },
+          analysis_coverage_seconds: 1, review_flags: [],
+          semantic_visual_assessment: "not_evaluated", semantic_audio_assessment: "not_evaluated"
+        }
+      })
+    }), env
+  );
+  assert.equal(response.status, 400);
+  assert.equal(writes, 0);
+});
