@@ -45,6 +45,11 @@ function callbackAuthorized(request, env) {
   return equalSecret(request.headers.get("x-callback-secret") || "", env.CALLBACK_SECRET || "");
 }
 
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function validateSkill(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Skill must be a JSON object.");
   const id = String(input.id || "");
@@ -622,6 +627,7 @@ async function internalCallback(request, env, id) {
     projectRevision = Number(body.project_revision ?? body.project_json.revision);
     if (!Number.isInteger(projectRevision) || projectRevision < 1) return json({ error: "Project revision must be a positive integer." }, 400);
     if (projectRevision !== body.project_json.revision) return json({ error: "Project revision must match the project revision in the checkpoint." }, 400);
+    if (!Number.isInteger(body.project_json.revision)) return json({ error: "Checkpoint project revision must be a positive integer." }, 400);
   }
   let historyStateJson = null;
   if (body.history_state !== undefined && body.history_state !== null) {
@@ -633,6 +639,8 @@ async function internalCallback(request, env, id) {
     historyStateJson = JSON.stringify(body.history_state);
     if (historyStateJson.length > 900000) return json({ error: "Project history exceeds the 900 KB limit." }, 413);
   }
+  const projectCheckpointSha256 = projectJson ? await sha256Hex(projectJson) : null;
+  const historyStateSha256 = historyStateJson ? await sha256Hex(historyStateJson) : null;
   const progressPercent = body.progress_percent === undefined ? null : Number(body.progress_percent);
   if (progressPercent !== null && (!Number.isInteger(progressPercent) || progressPercent < 0 || progressPercent > 100)) {
     return json({ error: "progress_percent must be a whole number from 0 to 100." }, 400);
@@ -644,10 +652,10 @@ async function internalCallback(request, env, id) {
   if (pendingPlanJson && pendingPlanJson.length > 100000) return json({ error: "Pending AI plan exceeds the allowed size." }, 413);
   const now = new Date().toISOString();
   const result = await env.DB.prepare(
-    "UPDATE jobs SET status=?,message=?,output_asset_id=COALESCE(?,output_asset_id),run_url=COALESCE(?,run_url),artifact_url=COALESCE(?,artifact_url),updated_at=?,project_json=COALESCE(?,project_json),project_revision=COALESCE(?,project_revision),ai_status=COALESCE(?,ai_status),history_state_json=COALESCE(?,history_state_json),pending_plan_json=CASE WHEN ?=1 THEN ? ELSE pending_plan_json END,analysis_result_json=COALESCE(?,analysis_result_json),progress_percent=COALESCE(?,progress_percent) WHERE id=?"
+    "UPDATE jobs SET status=?,message=?,output_asset_id=COALESCE(?,output_asset_id),run_url=COALESCE(?,run_url),artifact_url=COALESCE(?,artifact_url),updated_at=?,project_json=COALESCE(?,project_json),project_revision=COALESCE(?,project_revision),ai_status=COALESCE(?,ai_status),history_state_json=COALESCE(?,history_state_json),pending_plan_json=CASE WHEN ?=1 THEN ? ELSE pending_plan_json END,analysis_result_json=COALESCE(?,analysis_result_json),progress_percent=COALESCE(?,progress_percent),project_checkpoint_sha256=COALESCE(?,project_checkpoint_sha256),history_state_sha256=COALESCE(?,history_state_sha256) WHERE id=?"
   ).bind(status, cleanText(body.message, 500), outputAssetId,
     cleanText(body.run_url, 500) || null, cleanText(body.artifact_url, 500) || null,
-    now, projectJson, projectRevision, aiStatus, historyStateJson, hasPendingPlan ? 1 : 0, pendingPlanJson, analysisResultJson, progressPercent, id).run();
+    now, projectJson, projectRevision, aiStatus, historyStateJson, hasPendingPlan ? 1 : 0, pendingPlanJson, analysisResultJson, progressPercent, projectCheckpointSha256, historyStateSha256, id).run();
   if (!result.meta?.changes) return json({ error: "Job not found." }, 404);
   return json({ ok: true, project_revision: projectRevision });
 }
