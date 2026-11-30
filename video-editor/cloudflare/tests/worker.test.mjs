@@ -1459,7 +1459,7 @@ test("export history is limited to the requested saved project", async () => {
             if (sql.includes("WHERE parent_job_id=? AND job_type='export'")) {
               assert.equal(args[0], parentId);
               return { all: async () => ({ results: [{
-                id: "f".repeat(32), status: "completed", message: "Verified",
+                id: "f".repeat(32), parent_job_id: parentId, status: "completed", message: "Verified",
                 export_type: "audio", export_settings_json: JSON.stringify({ format: "m4a" }),
                 output_filename: "project-export-audio.m4a", output_content_type: "audio/mp4",
                 progress_percent: 100, created_at: "2026-11-30T10:00:00Z",
