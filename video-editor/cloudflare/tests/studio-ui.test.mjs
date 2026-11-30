@@ -26,6 +26,30 @@ test("Studio controls have unique element IDs", () => {
   assert.equal(ids.length, new Set(ids).size, "HTML element IDs must not be duplicated");
 });
 
+test("Task 3.2 exposes safe ripple delete and accessible timeline navigation", () => {
+  for (const id of [
+    "studio-ripple-delete-clip",
+    "studio-previous-edit",
+    "studio-next-edit",
+    "studio-fit-timeline"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(html, /id="timeline-scroll"[^>]*tabindex="0"/);
+  assert.match(html, /aria-label="Timeline navigation surface"/);
+  assert.match(studioScript, /timeline\.ripple_delete_clip/);
+  assert.match(studioScript, /window\.confirm/);
+  assert.match(studioScript, /confirmedTools/);
+  assert.match(studioScript, /studio-previous-edit/);
+  assert.match(studioScript, /studio-next-edit/);
+  assert.match(studioScript, /studio-fit-timeline/);
+  assert.match(studioScript, /role", "button"/);
+  assert.match(studioScript, /timeline-scroll/);
+  assert.match(studioScript, /event\.key === "ArrowLeft"/);
+  assert.match(studioScript, /event\.key === "ArrowRight"/);
+  assert.match(studioScript, /event\.key === "Home"/);
+  assert.match(studioScript, /event\.key === "End"/);
+  assert.match(studioScript, /INPUT|SELECT|TEXTAREA|BUTTON/);
+});
+
 test("Timeline, media bin, zoom and clip selection are wired", () => {
   assert.match(studioScript, /project\.tracks/);
   assert.match(studioScript, /track\.clips/);

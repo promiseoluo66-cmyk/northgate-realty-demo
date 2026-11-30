@@ -560,6 +560,18 @@ class EditorToolExpansionTests(unittest.TestCase):
         # A clip on another track is not shifted.
         self.assertEqual(self.executor.get_project()["tracks"][2]["clips"][0]["start_us"], 500_000)
 
+    def test_ripple_delete_rejects_locked_target_track_without_mutation(self):
+        project = self.executor.get_project()
+        project["tracks"][0]["locked"] = True
+        self.executor = ProjectToolExecutor(project)
+        before = self.executor.get_project()
+        with self.assertRaisesRegex(ProjectToolExecutionError, "locked"):
+            self.run_tool(
+                "timeline.ripple_delete_clip", {"clip_id": "main-clip"},
+                confirmed_tools={"timeline.ripple_delete_clip"},
+            )
+        self.assertEqual(self.executor.get_project(), before)
+
     def test_ripple_delete_rejects_overlapping_clips_without_mutation(self):
         project = self.executor.get_project()
         overlapping = {
