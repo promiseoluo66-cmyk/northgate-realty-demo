@@ -816,7 +816,14 @@ TOOL_DEFINITIONS = (
     ToolDefinition(
         "render.export", "export",
         "Render the current canonical project to MP4 using the verified MLT adapter.",
-        _schema({"output_filename": _field("string", max_length=100)}, ("output_filename",)),
+        _schema({
+            "output_filename": _field("string", max_length=100),
+            "width": _field("integer", minimum=144, maximum=1920),
+            "height": _field("integer", minimum=144, maximum=1920),
+            "fps_numerator": _field("integer", minimum=1, maximum=60),
+            "fps_denominator": _field("integer", minimum=1, maximum=1001),
+            "quality": _field("string", choices=("renderer_default", "draft", "standard", "high")),
+        }, ("output_filename",)),
         requires_confirmation=True,
     ),
 )
