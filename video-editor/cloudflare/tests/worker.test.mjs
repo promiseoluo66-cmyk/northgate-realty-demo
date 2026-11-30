@@ -654,10 +654,12 @@ test("private media asset URL returns a signed URL only for a stored project ass
   const originalFetch = globalThis.fetch;
   const jobId = "e".repeat(32);
   const project = {
+    revision: 1,
     assets: [{
       id: "proxy-123", media_type: "video", release_asset_id: 4567,
       proxy_for_media_id: "source-video"
-    }]
+    }],
+    tracks: []
   };
   const env = {
     APP_API_TOKEN: "test-app-token",
@@ -671,7 +673,8 @@ test("private media asset URL returns a signed URL only for a stored project ass
           assert.equal(id, jobId);
           return { first: async () => ({
             input_asset_id: 1234,
-            project_json: JSON.stringify(project)
+            project_json: JSON.stringify(project), project_revision: 1,
+            history_state_json: JSON.stringify({ undo: [], redo: [] })
           }) };
         }};
       }
@@ -715,6 +718,7 @@ test("private media asset URL refuses a public storage repository", async () => 
   const originalFetch = globalThis.fetch;
   const jobId = "f".repeat(32);
   const project = {
+    revision: 1, tracks: [],
     assets: [{ id: "proxy-public-check", media_type: "video", release_asset_id: 789 }]
   };
   let assetFetchCalled = false;
@@ -724,11 +728,12 @@ test("private media asset URL refuses a public storage repository", async () => 
     GITHUB_OWNER: "owner",
     GITHUB_REPO: "media-repository",
     DB: {
-      prepare() {
+      prepare(sql) {
+        if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) return { bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }) };
         return { bind() {
           return { first: async () => ({
-            input_asset_id: 123,
-            project_json: JSON.stringify(project)
+            input_asset_id: 123, project_json: JSON.stringify(project), project_revision: 1,
+            history_state_json: JSON.stringify({ undo: [], redo: [] })
           }) };
         }};
       }
