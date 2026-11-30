@@ -535,3 +535,10 @@ test("Studio only enables recovery editing for verified or baseline-established 
   assert.match(html, /baseline_established/);
   assert.match(html, /Checkpoint error:/);
 });
+
+
+test("export history renders technical quality receipts as safe text", () => {
+  assert.match(html, /if \(item\.quality_receipt\)/);
+  assert.match(html, /quality\.textContent = "Technical verification:/);
+  assert.match(html, /Semantic quality not evaluated/);
+});
