@@ -631,3 +631,73 @@ def test_video_export_removes_private_asset_when_completion_callback_fails(tmp_p
     assert not output.exists()
     assert not (tmp_path / "export-report.json").exists()
 
+def test_real_mlt_project_audio_mix_exports_as_audio_only_m4a(tmp_path, monkeypatch):
+    import importlib.util
+    import json
+    import shutil
+    import subprocess
+    import pytest
+    from cloudflare.runner import _build_initial_project, _run_export_job, inspect_audio_export
+    from project_tool_executor import ProjectToolExecutor
+
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg and ffprobe are required for the real audio export integration test.")
+    if importlib.util.find_spec("mlt7") is None:
+        pytest.skip("MLT Python bindings are not installed.")
+
+    source = tmp_path / "input-video.mp4"
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=2",
+         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+         "-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac", "-b:a", "128k",
+         "-shortest", str(source)],
+        check=True, capture_output=True, text=True, timeout=60,
+    )
+    project = _build_initial_project(
+        {"job_id": "audio-integration", "input_filename": "source.mp4", "skill": {}},
+        duration_us=2_000_000, fps_num=25, fps_den=1,
+        source_width=320, source_height=240, size_bytes=source.stat().st_size,
+    )
+    project["assets"][0]["storage_key"] = source.name
+    project["video_profile"]["width"] = 320
+    project["video_profile"]["height"] = 240
+    executor = ProjectToolExecutor(
+        project, asset_root=tmp_path, output_dir=tmp_path,
+        render_timeout_seconds=1200,
+    )
+
+    uploaded = []
+    monkeypatch.setattr("cloudflare.runner.upload_release_asset",
+                        lambda owner, repo, release_id, token, path, asset_name=None, content_type="video/mp4":
+                        uploaded.append((path, asset_name, content_type)) or 54321)
+    callbacks = []
+    monkeypatch.setattr("cloudflare.runner.callback",
+                        lambda *args, **kwargs: callbacks.append((args, kwargs)))
+    job_id = "a" * 32
+    job = {
+        "job_id": job_id, "parent_job_id": "b" * 32, "job_type": "export",
+        "export_type": "audio", "export_settings": {"format": "m4a"},
+        "output_filename": "project-export-" + job_id + ".m4a",
+        "release_id": 55,
+    }
+    assert _run_export_job(
+        job, executor, tmp_path, "https://worker.test", "callback-secret",
+        "owner", "private-media", "github-secret",
+    ) == 0
+
+    output_path, asset_name, content_type = uploaded[0]
+    receipt = inspect_audio_export(output_path)
+    assert asset_name == job["output_filename"]
+    assert content_type == "audio/mp4"
+    assert receipt["codec"] == "aac"
+    assert receipt["duration_seconds"] > 1.5
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+         "-of", "json", str(output_path)],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    streams = json.loads(probe.stdout)["streams"]
+    assert [item["codec_type"] for item in streams] == ["audio"]
+    assert callbacks[-1][0][3] == "completed"
+
