@@ -50,6 +50,80 @@ async function sha256Hex(value) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function validateQualityReceipt(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Quality receipt must be an object.");
+  }
+  const allowed = new Set([
+    "media_type", "technical_status", "file_size_bytes", "sha256", "duration_seconds",
+    "video", "audio", "audio_stream_count", "analysis_coverage_seconds",
+    "black_intervals", "freeze_intervals", "silence_intervals", "review_flags",
+    "semantic_visual_assessment", "semantic_audio_assessment", "limitations"
+  ]);
+  if (Object.keys(input).some(key => !allowed.has(key))) throw new Error("Quality receipt contains unsupported fields.");
+  if (!["video", "audio"].includes(input.media_type) || input.technical_status !== "passed") {
+    throw new Error("Quality receipt must describe a passed video or audio output.");
+  }
+  if (!Number.isInteger(input.file_size_bytes) || input.file_size_bytes < 1 || input.file_size_bytes > 300 * 1024 * 1024) {
+    throw new Error("Quality receipt file size is invalid.");
+  }
+  if (typeof input.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(input.sha256)) {
+    throw new Error("Quality receipt checksum is invalid.");
+  }
+  if (typeof input.duration_seconds !== "number" || !Number.isFinite(input.duration_seconds) ||
+      input.duration_seconds <= 0 || input.duration_seconds > 1800) {
+    throw new Error("Quality receipt duration is invalid.");
+  }
+  if (typeof input.analysis_coverage_seconds !== "number" ||
+      !Number.isFinite(input.analysis_coverage_seconds) ||
+      input.analysis_coverage_seconds < 0 || input.analysis_coverage_seconds > input.duration_seconds) {
+    throw new Error("Quality receipt analysis coverage is invalid.");
+  }
+  if (!Array.isArray(input.review_flags) || input.review_flags.length > 3 ||
+      input.review_flags.some(flag => !["black_intervals_detected", "freeze_intervals_detected", "silence_intervals_detected"].includes(flag))) {
+    throw new Error("Quality receipt review flags are invalid.");
+  }
+  for (const key of ["black_intervals", "freeze_intervals", "silence_intervals"]) {
+    const intervals = input[key] ?? [];
+    if (!Array.isArray(intervals) || intervals.length > 100 || intervals.some(item =>
+      !item || typeof item !== "object" ||
+      typeof item.start_seconds !== "number" || !Number.isFinite(item.start_seconds) ||
+      typeof item.end_seconds !== "number" || !Number.isFinite(item.end_seconds) ||
+      item.start_seconds < 0 || item.end_seconds < item.start_seconds ||
+      item.end_seconds > input.duration_seconds
+    )) throw new Error("Quality receipt intervals are invalid.");
+  }
+  if (input.semantic_visual_assessment !== "not_evaluated" ||
+      input.semantic_audio_assessment !== "not_evaluated") {
+    throw new Error("Quality receipt must disclose that semantic quality was not evaluated.");
+  }
+  if (input.media_type === "video") {
+    const video = input.video;
+    if (!video || typeof video !== "object" || typeof video.codec !== "string" ||
+        video.codec.length > 32 || !Number.isInteger(video.width) ||
+        !Number.isInteger(video.height) || video.width < 1 || video.height < 1 ||
+        video.width > 7680 || video.height > 7680) {
+      throw new Error("Video quality receipt metadata is invalid.");
+    }
+  } else {
+    const audio = input.audio;
+    if (!audio || typeof audio !== "object" || typeof audio.codec !== "string" ||
+        audio.codec.length > 32 || !Number.isInteger(audio.sample_rate) ||
+        audio.sample_rate < 8000 || audio.sample_rate > 384000 ||
+        !Number.isInteger(audio.channels) || audio.channels < 1 || audio.channels > 32) {
+      throw new Error("Audio quality receipt metadata is invalid.");
+    }
+  }
+  const receipt = JSON.parse(JSON.stringify(input));
+  if (receipt.limitations !== undefined) {
+    if (!Array.isArray(receipt.limitations) || receipt.limitations.length > 8 ||
+        receipt.limitations.some(item => typeof item !== "string" || item.length > 300)) {
+      throw new Error("Quality receipt limitations are invalid.");
+    }
+  }
+  return receipt;
+}
+
 function validateSkill(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Skill must be a JSON object.");
   const id = String(input.id || "");
@@ -607,6 +681,18 @@ async function internalCallback(request, env, id) {
   const status = String(body.status || "");
   if (!["running", "completed", "failed"].includes(status)) return json({ error: "Invalid job status." }, 400);
   const outputAssetId = body.output_asset_id ? Number(body.output_asset_id) : null;
+  let qualityReceiptJson = null;
+  if (body.quality_receipt !== undefined) {
+    if (status !== "completed" || !Number.isInteger(outputAssetId) || outputAssetId <= 0) {
+      return json({ error: "Quality receipts are accepted only for completed outputs with a stored asset." }, 400);
+    }
+    try {
+      qualityReceiptJson = JSON.stringify(validateQualityReceipt(body.quality_receipt));
+    } catch (error) {
+      return json({ error: error.message }, 400);
+    }
+    if (qualityReceiptJson.length > 50000) return json({ error: "Quality receipt exceeds the 50 KB limit." }, 413);
+  }
   let analysisResultJson = null;
   if (body.analysis_result !== undefined) {
     if (!body.analysis_result || typeof body.analysis_result !== "object" || Array.isArray(body.analysis_result)) {
@@ -652,10 +738,10 @@ async function internalCallback(request, env, id) {
   if (pendingPlanJson && pendingPlanJson.length > 100000) return json({ error: "Pending AI plan exceeds the allowed size." }, 413);
   const now = new Date().toISOString();
   const result = await env.DB.prepare(
-    "UPDATE jobs SET status=?,message=?,output_asset_id=COALESCE(?,output_asset_id),run_url=COALESCE(?,run_url),artifact_url=COALESCE(?,artifact_url),updated_at=?,project_json=COALESCE(?,project_json),project_revision=COALESCE(?,project_revision),ai_status=COALESCE(?,ai_status),history_state_json=COALESCE(?,history_state_json),pending_plan_json=CASE WHEN ?=1 THEN ? ELSE pending_plan_json END,analysis_result_json=COALESCE(?,analysis_result_json),progress_percent=COALESCE(?,progress_percent),project_checkpoint_sha256=COALESCE(?,project_checkpoint_sha256),history_state_sha256=COALESCE(?,history_state_sha256) WHERE id=?"
+    "UPDATE jobs SET status=?,message=?,output_asset_id=COALESCE(?,output_asset_id),run_url=COALESCE(?,run_url),artifact_url=COALESCE(?,artifact_url),updated_at=?,project_json=COALESCE(?,project_json),project_revision=COALESCE(?,project_revision),ai_status=COALESCE(?,ai_status),history_state_json=COALESCE(?,history_state_json),pending_plan_json=CASE WHEN ?=1 THEN ? ELSE pending_plan_json END,analysis_result_json=COALESCE(?,analysis_result_json),progress_percent=COALESCE(?,progress_percent),project_checkpoint_sha256=COALESCE(?,project_checkpoint_sha256),history_state_sha256=COALESCE(?,history_state_sha256),quality_receipt_json=COALESCE(?,quality_receipt_json) WHERE id=?"
   ).bind(status, cleanText(body.message, 500), outputAssetId,
     cleanText(body.run_url, 500) || null, cleanText(body.artifact_url, 500) || null,
-    now, projectJson, projectRevision, aiStatus, historyStateJson, hasPendingPlan ? 1 : 0, pendingPlanJson, analysisResultJson, progressPercent, projectCheckpointSha256, historyStateSha256, id).run();
+    now, projectJson, projectRevision, aiStatus, historyStateJson, hasPendingPlan ? 1 : 0, pendingPlanJson, analysisResultJson, progressPercent, projectCheckpointSha256, historyStateSha256, qualityReceiptJson, id).run();
   if (!result.meta?.changes) return json({ error: "Job not found." }, 404);
   return json({ ok: true, project_revision: projectRevision });
 }
