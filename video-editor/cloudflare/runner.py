@@ -215,6 +215,142 @@ def persist_generated_project_assets(
     return uploaded
 
 
+
+def inspect_audio_export(path: Path) -> dict[str, Any]:
+    """Verify a standalone audio export before it is stored as complete."""
+    size = path.stat().st_size
+    if size <= 0 or size > MAX_RENDER_OUTPUT:
+        raise ValueError("Audio export is empty or exceeds the 300 MB output limit.")
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration:stream=codec_type,codec_name,sample_rate,channels",
+         "-of", "json", str(path)],
+        check=True, capture_output=True, text=True, timeout=60,
+    )
+    data = json.loads(probe.stdout)
+    streams = data.get("streams", [])
+    audio = [item for item in streams if item.get("codec_type") == "audio"]
+    if not audio or any(item.get("codec_type") == "video" for item in streams):
+        raise ValueError("Audio export must contain audio and no video stream.")
+    duration = float(data.get("format", {}).get("duration") or 0)
+    if not 0 < duration <= 1800:
+        raise ValueError("Audio export duration is missing or exceeds the 30-minute limit.")
+    return {
+        "duration_seconds": duration,
+        "codec": audio[0].get("codec_name"),
+        "sample_rate": audio[0].get("sample_rate"),
+        "channels": audio[0].get("channels"),
+        "bytes": size,
+    }
+
+
+def _run_export_job(
+    job: dict[str, Any],
+    executor: ProjectToolExecutor,
+    output_dir: Path,
+    worker_url: str,
+    callback_secret: str,
+    owner: str,
+    repo: str,
+    github_token: str,
+) -> int:
+    """Render one immutable project snapshot without invoking any AI provider."""
+    export_type = job.get("export_type")
+    settings = job.get("export_settings") or {}
+    filename = job.get("output_filename") or ""
+    if (not isinstance(filename, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,110}", filename)
+        or Path(filename).name != filename):
+        raise ValueError("The queued export filename is not a safe basename.")
+    output_path = output_dir / filename
+    if output_path.exists():
+        raise ValueError("Refusing to overwrite an existing export output.")
+    callback(worker_url, callback_secret, job["job_id"], "running",
+             "Preparing the saved project for export.", progress_percent=5)
+    project = executor.get_project()
+    if export_type == "video":
+        if not filename.lower().endswith(".mp4"):
+            raise ValueError("Video exports must use the MP4 extension.")
+        arguments = {"output_filename": filename, **settings}
+        result = executor.execute_batch(
+            [{"name": "render.export", "arguments": arguments}],
+            expected_revision=executor.revision,
+            confirmed_tools={"render.export"},
+        )
+        if not result.get("ok"):
+            raise RuntimeError(result.get("error") or "The video export operation failed.")
+        output_path = Path(result["results"][0]["result"]["output_path"])
+        if not output_path.is_file():
+            raise RuntimeError("The MLT renderer did not create the requested MP4.")
+        receipt = inspect_render_output(output_path)
+        content_type = "video/mp4"
+    elif export_type == "audio":
+        audio_format = settings.get("format")
+        codecs = {
+            "m4a": (["-c:a", "aac", "-b:a", "192k"], "audio/mp4"),
+            "mp3": (["-c:a", "libmp3lame", "-q:a", "2"], "audio/mpeg"),
+            "wav": (["-c:a", "pcm_s16le"], "audio/wav"),
+        }
+        if audio_format not in codecs or not filename.lower().endswith("." + str(audio_format)):
+            raise ValueError("The requested audio format is not supported.")
+        mixed_video = output_dir / ("audio-mix-" + job["job_id"] + ".mp4")
+        try:
+            from mlt_engine.renderer import render_project
+            render_receipt = render_project(
+                project, output_dir, mixed_video, timeout_seconds=1200
+            )
+            if render_receipt.get("audio") != "mixed":
+                raise ValueError("The saved project has no enabled audio tracks to export.")
+            callback(worker_url, callback_secret, job["job_id"], "running",
+                     "Project audio mix rendered. Encoding the audio-only file.",
+                     progress_percent=70)
+            codec_args, content_type = codecs[audio_format]
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-n",
+                 "-i", str(mixed_video), "-map", "0:a:0", "-vn",
+                 *codec_args, str(output_path)],
+                check=True, capture_output=True, text=True, timeout=300,
+            )
+            receipt = inspect_audio_export(output_path)
+        except Exception:
+            output_path.unlink(missing_ok=True)
+            raise
+        finally:
+            mixed_video.unlink(missing_ok=True)
+    else:
+        raise ValueError("The queued export type is unsupported.")
+
+    callback(worker_url, callback_secret, job["job_id"], "running",
+             "Export verified. Uploading to private storage.", progress_percent=90)
+    output_asset_id = upload_release_asset(
+        owner, repo, int(job["release_id"]), github_token,
+        output_path, asset_name=filename, content_type=content_type,
+    )
+    report = {
+        "job_id": job["job_id"],
+        "parent_job_id": job.get("parent_job_id"),
+        "export_type": export_type,
+        "project_id": project["id"],
+        "project_revision": project["revision"],
+        "output_asset_id": output_asset_id,
+        "output_filename": filename,
+        "content_type": content_type,
+        "receipt": receipt,
+    }
+    (output_dir / "export-report.json").write_text(
+        json.dumps(report, indent=2), encoding="utf-8"
+    )
+    callback(
+        worker_url, callback_secret, job["job_id"], "completed",
+        "Export verified and saved to private storage.", output_asset_id,
+        project_json=project, project_revision=project["revision"],
+        history_state=executor.get_history_state(), ai_status="applied",
+        pending_plan=None, progress_percent=100,
+    )
+    print(json.dumps(report))
+    return 0
+
+
 def callback(worker_url: str, secret: str, job_id: str, status: str, message: str,
              output_asset_id: int | None = None, **extra: Any) -> None:
     body: dict[str, Any] = {"status":status,"message":message}
@@ -470,6 +606,12 @@ def main()->int:
         executor=ProjectToolExecutor(project,asset_root=output_dir,output_dir=output_dir,
                                      render_timeout_seconds=1200,
                                      history_state=job.get("history_state"))
+
+        if job.get("job_type") == "export":
+            return _run_export_job(
+                job, executor, output_dir, worker_url, callback_secret,
+                owner, repo, github_token,
+            )
 
         # Save the initialized/base project before AI planning or any render work.
         # This gives recovery a valid revision even if planning or rendering stops early.
