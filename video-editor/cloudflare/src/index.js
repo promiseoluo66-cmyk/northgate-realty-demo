@@ -805,6 +805,7 @@ async function internalCallback(request, env, id) {
   let historyStateJson = null;
   if (body.history_state !== undefined && body.history_state !== null) {
     if (!body.history_state || typeof body.history_state !== "object" || Array.isArray(body.history_state)
+        || Object.keys(body.history_state).some(key => !["undo", "redo"].includes(key))
         || !Array.isArray(body.history_state.undo) || !Array.isArray(body.history_state.redo)
         || body.history_state.undo.length > 10 || body.history_state.redo.length > 10) {
       return json({ error: "history_state must contain at most ten undo and redo project snapshots." }, 400);
