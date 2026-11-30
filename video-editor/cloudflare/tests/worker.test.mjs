@@ -1879,7 +1879,8 @@ test("quality receipt validation rejects unsupported fields and oversized output
   };
   for (const receipt of [
     { ...base, unexpected_private_path: "/tmp/output.mp4" },
-    { ...base, file_size_bytes: 301 * 1024 * 1024 }
+    { ...base, file_size_bytes: 301 * 1024 * 1024 },
+    { ...base, video: { ...base.video, frame_rate: "0/0" } }
   ]) {
     const response = await worker.fetch(
       new Request("https://studio.test/api/internal/jobs/" + "5".repeat(32), {
