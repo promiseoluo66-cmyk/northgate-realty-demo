@@ -319,6 +319,7 @@ function exportSummary(row) {
     output_filename: row.output_filename,
     output_content_type: row.output_content_type,
     progress_percent: Number(row.progress_percent || 0),
+    quality_receipt: row.quality_receipt_json ? JSON.parse(row.quality_receipt_json) : null,
     created_at: row.created_at,
     updated_at: row.updated_at,
     run_url: row.run_url || null,
@@ -398,7 +399,7 @@ async function listExports(request, env, parentId) {
   const parent = await env.DB.prepare("SELECT id,job_type FROM jobs WHERE id=?").bind(parentId).first();
   if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
   const result = await env.DB.prepare(
-    "SELECT id,parent_job_id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND job_type='export' ORDER BY created_at DESC LIMIT 50"
+    "SELECT id,parent_job_id,status,message,export_type,export_settings_json,output_filename,output_content_type,progress_percent,quality_receipt_json,created_at,updated_at,run_url,output_asset_id FROM jobs WHERE parent_job_id=? AND job_type='export' ORDER BY created_at DESC LIMIT 50"
   ).bind(parentId).all();
   return json({ exports: (result.results || []).map(exportSummary) });
 }
@@ -517,7 +518,7 @@ async function createJob(request, env) {
 async function getJob(request, env, id) {
   if (!authorized(request, env)) return json({ error: "Unauthorized. Enter your app/API token." }, 401);
   const row = await env.DB.prepare(
-    "SELECT id,status,message,instruction,skill_id,created_at,updated_at,run_url,artifact_url,output_asset_id,project_revision,ai_status,pending_plan_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type,progress_percent FROM jobs WHERE id=?"
+    "SELECT id,status,message,instruction,skill_id,created_at,updated_at,run_url,artifact_url,output_asset_id,project_revision,ai_status,pending_plan_json,analysis_result_json,job_type,parent_job_id,export_type,export_settings_json,output_filename,output_content_type,progress_percent,quality_receipt_json FROM jobs WHERE id=?"
   ).bind(id).first();
   if (!row) return json({ error: "Job not found." }, 404);
   const isExport = row.job_type === "export";
@@ -534,6 +535,7 @@ async function getJob(request, env, id) {
     project_revision: row.project_revision || null,
     pending_plan: row.pending_plan_json ? JSON.parse(row.pending_plan_json) : null,
     analysis_result: row.analysis_result_json ? JSON.parse(row.analysis_result_json) : null,
+    quality_receipt: row.quality_receipt_json ? JSON.parse(row.quality_receipt_json) : null,
     created_at: row.created_at, updated_at: row.updated_at,
     run_url: row.run_url, artifact_url: row.artifact_url,
     output_filename: row.output_filename || "edited-video.mp4",
