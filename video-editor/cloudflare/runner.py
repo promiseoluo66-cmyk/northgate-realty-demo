@@ -235,11 +235,35 @@ def inspect_audio_export(path: Path) -> dict[str, Any]:
     duration = float(data.get("format", {}).get("duration") or 0)
     if not 0 < duration <= 1800:
         raise ValueError("Audio export duration is missing or exceeds the 30-minute limit.")
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    codec = str(audio[0].get("codec_name") or "")
+    sample_rate = int(audio[0].get("sample_rate") or 0)
+    channels = int(audio[0].get("channels") or 0)
+    if not codec or not 8000 <= sample_rate <= 384000 or not 1 <= channels <= 32:
+        raise ValueError("Audio export stream metadata is incomplete or invalid.")
     return {
-        "duration_seconds": duration,
-        "codec": audio[0].get("codec_name"),
-        "sample_rate": audio[0].get("sample_rate"),
-        "channels": audio[0].get("channels"),
+        "technical_status": "passed",
+        "file_size_bytes": size,
+        "sha256": digest.hexdigest(),
+        "duration_seconds": round(duration, 3),
+        "audio": {"codec": codec, "sample_rate": sample_rate, "channels": channels},
+        "analysis_coverage_seconds": round(duration, 3),
+        "black_intervals": [],
+        "freeze_intervals": [],
+        "silence_intervals": [],
+        "review_flags": [],
+        "semantic_visual_assessment": "not_evaluated",
+        "semantic_audio_assessment": "not_evaluated",
+        "limitations": [
+            "Audio stream and duration were technically verified; semantic audio quality was not evaluated."
+        ],
+        # Preserve the existing inspection helper's compatibility fields.
+        "codec": codec,
+        "sample_rate": str(sample_rate),
+        "channels": channels,
         "bytes": size,
     }
 
@@ -347,6 +371,7 @@ def _run_export_job(
             project_json=project, project_revision=project["revision"],
             history_state=executor.get_history_state(), ai_status="applied",
             pending_plan=None, progress_percent=100,
+            quality_receipt={"media_type": export_type, **receipt},
         )
     except Exception:
         delete_release_asset(owner, repo, output_asset_id, github_token)
@@ -688,7 +713,8 @@ def main()->int:
             project_json=project_document,
             project_revision=project_document["revision"],
             history_state=executor.get_history_state(),
-            ai_status="applied",pending_plan=None)
+            ai_status="applied",pending_plan=None,
+            quality_receipt={"media_type":"video", **render_receipt})
 
         export_plan = {
             "summary": "Render the latest saved project checkpoint.",
