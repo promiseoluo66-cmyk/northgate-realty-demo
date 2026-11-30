@@ -350,6 +350,17 @@ def _run_export_job(
         owner, repo, int(job["release_id"]), github_token,
         output_path, asset_name=filename, content_type=content_type,
     )
+    quality_receipt = {
+        "media_type": export_type,
+        **{
+            key: receipt[key] for key in (
+                "technical_status", "file_size_bytes", "sha256", "duration_seconds",
+                "video", "audio", "audio_stream_count", "analysis_coverage_seconds",
+                "black_intervals", "freeze_intervals", "silence_intervals", "review_flags",
+                "semantic_visual_assessment", "semantic_audio_assessment", "limitations",
+            ) if key in receipt
+        },
+    }
     report = {
         "job_id": job["job_id"],
         "parent_job_id": job.get("parent_job_id"),
@@ -371,7 +382,7 @@ def _run_export_job(
             project_json=project, project_revision=project["revision"],
             history_state=executor.get_history_state(), ai_status="applied",
             pending_plan=None, progress_percent=100,
-            quality_receipt={"media_type": export_type, **receipt},
+            quality_receipt=quality_receipt,
         )
     except Exception:
         delete_release_asset(owner, repo, output_asset_id, github_token)
