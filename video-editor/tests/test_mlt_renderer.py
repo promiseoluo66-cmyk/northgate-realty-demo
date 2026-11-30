@@ -2158,6 +2158,8 @@ class ExportSettingsTests(unittest.TestCase):
     def test_export_settings_reject_odd_dimensions_and_unsupported_rates(self):
         for settings in (
             {"width": 641, "height": 360},
+            {"width": 640},
+            {"fps_numerator": 30},
             {"width": 640, "height": 360, "fps_numerator": 29, "fps_denominator": 1},
             {"width": 640, "height": 360, "quality": "lossless"},
         ):
