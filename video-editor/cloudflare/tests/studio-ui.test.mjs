@@ -491,3 +491,18 @@ test("Saved-project inline application script has valid JavaScript syntax", () =
   assert.ok(inlineScript, "Expected the existing inline application script");
   assert.doesNotThrow(() => new Function(inlineScript[1]));
 });
+
+test("Task 3.3 exposes video/audio export controls and durable export history", () => {
+  for (const id of [
+    "studio-export-video-width", "studio-export-video-height",
+    "studio-export-video-fps", "studio-export-video-quality",
+    "studio-export-audio-format", "studio-create-video-export",
+    "studio-create-audio-export", "studio-export-history",
+    "studio-export-status"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(studioScript, /\/exports/);
+  assert.match(studioScript, /studio-create-video-export/);
+  assert.match(studioScript, /studio-create-audio-export/);
+  assert.match(studioScript, /studio-export-history/);
+});
+
