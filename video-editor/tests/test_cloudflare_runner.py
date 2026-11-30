@@ -596,7 +596,7 @@ def test_video_export_removes_private_asset_when_completion_callback_fails(tmp_p
     from cloudflare.runner import _run_export_job
 
     project = {"id": "cleanup-project", "revision": 2, "assets": [], "tracks": []}
-    output = tmp_path / "project-export-" + Path("a" * 32 + ".mp4")
+    output = tmp_path / ("project-export-" + "a" * 32 + ".mp4")
     class Executor:
         revision = 2
         def get_project(self):
