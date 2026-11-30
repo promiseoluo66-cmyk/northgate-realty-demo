@@ -1372,7 +1372,7 @@ test("export creation snapshots the parent project and dispatches a separate que
     pending_plan_json: null
   };
   const env = {
-    APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token",
+    APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token", CALLBACK_SECRET: "callback-secret",
     GITHUB_OWNER: "owner", GITHUB_REPO: "private-media",
     GITHUB_WORKFLOW: "video-editor-render.yml", GITHUB_REF: "video-editor-lab",
     DB: {
@@ -1491,7 +1491,7 @@ test("export retry refuses a non-failed export", async () => {
   const parentId = "8".repeat(32);
   const env = {
     APP_API_TOKEN: "test-app-token",
-    GITHUB_TOKEN: "github-test-token",
+    GITHUB_TOKEN: "github-test-token", CALLBACK_SECRET: "callback-secret",
     DB: {
       prepare(sql) {
         assert.match(sql, /WHERE id=\? AND job_type='export'/);
