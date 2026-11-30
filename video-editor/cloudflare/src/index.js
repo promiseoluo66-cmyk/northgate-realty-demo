@@ -332,14 +332,14 @@ async function insertExportJob(env, parent, exportId, requestId, exportType, set
   const now = new Date().toISOString();
   const outputFilename = "project-export-" + exportId + "." + extension;
   await env.DB.prepare(
-    "INSERT INTO jobs (id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,created_at,updated_at,project_json,project_revision,pending_plan_json,confirmed_tools_json,history_state_json,ai_status,job_type,parent_job_id,export_type,export_settings_json,export_request_id,output_filename,output_content_type,progress_percent) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    "INSERT INTO jobs (id,status,message,instruction,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,created_at,updated_at,project_json,project_revision,project_checkpoint_sha256,pending_plan_json,confirmed_tools_json,history_state_json,history_state_sha256,ai_status,job_type,parent_job_id,export_type,export_settings_json,export_request_id,output_filename,output_content_type,progress_percent) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
   ).bind(
     exportId, "queued", "Export queued. Waiting for the private cloud renderer.",
     "Render the saved project as a " + exportType + " export.",
     parent.skill_id, parent.skill_json, parent.release_id, parent.release_tag,
     parent.input_asset_id, parent.input_filename, now, now, parent.project_json,
-    Number(parent.project_revision), null, "[]",
-    parent.history_state_json || '{"undo":[],"redo":[]}', "queued",
+    Number(parent.project_revision), parent.project_checkpoint_sha256, null, "[]",
+    parent.history_state_json || '{"undo":[],"redo":[]}', parent.history_state_sha256, "queued",
     "export", parent.id, exportType, JSON.stringify(settings), requestId,
     outputFilename, contentType, 0
   ).run();
@@ -358,7 +358,7 @@ async function createExport(request, env, parentId) {
   const validated = validateExportRequest(body);
   if (validated.error) return json({ error: validated.error }, 400);
   const parent = await env.DB.prepare(
-    "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,history_state_json,pending_plan_json,job_type FROM jobs WHERE id=?"
+    "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,pending_plan_json,job_type FROM jobs WHERE id=?"
   ).bind(parentId).first();
   if (!parent || parent.job_type !== "project") return json({ error: "Saved project not found." }, 404);
   const existing = await env.DB.prepare(
@@ -368,6 +368,11 @@ async function createExport(request, env, parentId) {
   if (!["completed", "failed"].includes(parent.status) || !parent.project_json || parent.pending_plan_json) {
     return json({ error: "Wait until the project is idle and has a saved checkpoint before exporting." }, 409);
   }
+  const checkpoint = await verifyCheckpoint(env, parent, parentId);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  parent.project_checkpoint_sha256 = checkpoint.project_digest;
+  parent.history_state_sha256 = checkpoint.history_digest;
+  parent.history_state_json = checkpoint.history_json;
   const counts = await env.DB.prepare(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('queued','running') THEN 1 ELSE 0 END) AS active FROM jobs WHERE parent_job_id=? AND job_type='export'"
   ).bind(parentId).first();
@@ -408,11 +413,16 @@ async function retryExport(request, env, parentId, exportId) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401);
   if (!renderQueueConfigured(env)) return json({ error: "The private render queue or callback authentication is not configured." }, 503);
   const failed = await env.DB.prepare(
-    "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,history_state_json,parent_job_id,export_type,export_settings_json,output_content_type FROM jobs WHERE id=? AND job_type='export'"
+    "SELECT id,status,skill_id,skill_json,release_id,release_tag,input_asset_id,input_filename,project_json,project_revision,project_checkpoint_sha256,history_state_json,history_state_sha256,parent_job_id,export_type,export_settings_json,output_content_type FROM jobs WHERE id=? AND job_type='export'"
   ).bind(exportId).first();
   if (!failed || failed.parent_job_id !== parentId) return json({ error: "Export not found for this project." }, 404);
   if (failed.status !== "failed") return json({ error: "Only failed exports can be retried." }, 409);
   if (!failed.project_json || !failed.parent_job_id) return json({ error: "The saved export checkpoint is unavailable." }, 409);
+  const checkpoint = await verifyCheckpoint(env, failed, exportId);
+  if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
+  failed.project_checkpoint_sha256 = checkpoint.project_digest;
+  failed.history_state_sha256 = checkpoint.history_digest;
+  failed.history_state_json = checkpoint.history_json;
   const counts = await env.DB.prepare(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('queued','running') THEN 1 ELSE 0 END) AS active FROM jobs WHERE parent_job_id=? AND job_type='export'"
   ).bind(failed.parent_job_id).first();
