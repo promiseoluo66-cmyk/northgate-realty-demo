@@ -137,8 +137,8 @@ def _compile_speed_segments(
         key=lambda item: item["time_us"],
     )
 
-    if keyframes and clip["kind"] != "video":
-        raise MltRenderError("Speed-ramp keyframes are currently supported on video clips only.")
+    if keyframes and clip["kind"] not in {"video", "audio"}:
+        raise MltRenderError("Speed-ramp keyframes require a video or audio clip.")
     if keyframes and any(
         item["property"] in _VISUAL_KEYFRAME_PROPERTIES
         for item in clip.get("keyframes", [])
@@ -405,7 +405,7 @@ def _compile_audio_keyframes(
     ]
     unsupported = [
         item["property"] for item in clip.get("keyframes", [])
-        if item["property"] != "volume_db"
+        if item["property"] not in {"volume_db", "playback_rate"}
     ]
     if unsupported:
         raise MltRenderError(
@@ -947,6 +947,7 @@ def compile_render_plan(
                 "render_in_frame": render_in_frame,
                 "render_out_frame": render_out_frame,
                 "playback_rate": playback_rate,
+                "preserve_pitch": bool(clip.get("preserve_pitch", False)),
                 "speed_segments": speed_segments,
                 "effects": effects,
                 "transform": clip_transform,
@@ -2057,9 +2058,9 @@ def render_project(
                         raise MltRenderError(
                             f"MLT timewarp could not open source clip {clip['id']}."
                         )
-                    # Do not set warp_pitch: MLT's timewarp already retains
-                    # source pitch in this render path. warp_pitch=1 applies a
-                    # second correction and halves the tone in real renders.
+                    # MLT's documented warp_pitch option enables pitch
+                    # compensation. The default remains off for old projects.
+                    producer.set("warp_pitch", 1 if clip.get("preserve_pitch") else 0)
                 else:
                     producer = mlt.Producer(profile, str(clip["path"]))
                     if not producer.is_valid():
