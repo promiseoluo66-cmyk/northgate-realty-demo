@@ -2334,7 +2334,7 @@
       Math.round(localUs * Number(clip.playback_rate || 1));
     return run([{name:"timeline.create_freeze_frame",arguments:{
       media_id:clip.media_id,track_id:overlay.id,timestamp_us:sourceTimestampUs,
-      start_us:playheadUs,duration_us:durationUs
+      start_us:Math.round(playheadUs),duration_us:durationUs
     }}]);
   });
   click("studio-split-clip", () => {
