@@ -17,7 +17,7 @@ def _make_test_media(video_path: Path, audio_path: Path) -> None:
     subprocess.run(
         [
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", "color=c=blue:s=160x144:r=10:d=2",
+            "-f", "lavfi", "-i", "color=c=blue:s=160x144:r=10:d=3",
             "-an", "-c:v", "libx264", "-preset", "ultrafast",
             "-pix_fmt", "yuv420p", str(video_path),
         ],
@@ -47,7 +47,7 @@ def _tone_project(video_path: Path, audio_path: Path) -> dict:
             "file_name": video_path.name,
             "storage_key": video_path.name,
             "size_bytes": video_path.stat().st_size,
-            "duration_us": 2_000_000,
+            "duration_us": 3_000_000,
         },
         {
             "id": "tone-audio",
@@ -151,6 +151,50 @@ def _measure_tone_hz(rendered_video: Path) -> float:
 
 
 class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
+    def test_linked_video_and_audio_speed_curve_stays_synchronized(self):
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.fail("The linked speed-curve integration test requires FFmpeg and FFprobe.")
+
+        with tempfile.TemporaryDirectory(prefix="linked-speed-curve-mlt-test-") as directory:
+            root = Path(directory)
+            video = root / "blue-video.mp4"
+            audio = root / "tone-source.wav"
+            output = root / "linked-speed-curve.mp4"
+            _make_test_media(video, audio)
+
+            executor = ProjectToolExecutor(
+                _tone_project(video, audio),
+                asset_root=root,
+            )
+            executor.execute("timeline.group_clips", {
+                "clip_ids": ["base-clip", "speed-clip"],
+            })
+            for time_us, value in ((0, 1.0), (1_999_999, 2.0)):
+                executor.execute("animation.set_keyframe", {
+                    "clip_id": "base-clip",
+                    "property": "playback_rate",
+                    "time_us": time_us,
+                    "value": value,
+                    "sync_linked": True,
+                })
+
+            project = executor.get_project()
+            video_clip = project["tracks"][0]["clips"][0]
+            audio_clip = project["tracks"][1]["clips"][0]
+            self.assertEqual(video_clip["keyframes"], audio_clip["keyframes"])
+            self.assertEqual(video_clip["source_out_us"], 3_000_000)
+            self.assertEqual(audio_clip["source_out_us"], 3_000_000)
+            self.assertEqual(video_clip["playback_rate"], audio_clip["playback_rate"])
+
+            result = render_project(project, root, output)
+            self.assertEqual(result["backend"], "MLT Python API")
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+            measured_hz = _measure_tone_hz(output)
+            print(f"LINKED_PITCH_ACCEPTANCE rendered={measured_hz:.1f}Hz")
+            self.assertGreater(measured_hz, 390.0)
+            self.assertLess(measured_hz, 490.0)
+
     def test_double_speed_keeps_a_440_hz_source_tone_near_440_hz(self):
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.fail("The pitch-preserving integration test requires FFmpeg and FFprobe.")
