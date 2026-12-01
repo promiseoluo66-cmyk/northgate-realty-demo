@@ -2488,9 +2488,9 @@
     const windowUs=Math.min(600000,duration);
     const calls=[];
     const add=(property,time_us,value,interpolation="ease_in_out")=>{
-      calls.push({name:"animation.set_keyframe",arguments:{
-        clip_id:clip.id,property,time_us,value,interpolation
-      }});
+      const arguments_={clip_id:clip.id,property,time_us,value,interpolation};
+      if(property==="playback_rate") arguments_.sync_linked=Boolean(byId("keyframe-sync-linked-speed")?.checked);
+      calls.push({name:"animation.set_keyframe",arguments:arguments_});
     };
     if(preset==="fade_in"||preset==="fade_out"){
       if(!["video","image","text"].includes(clip.kind))throw new Error("Fade presets require a visual or text clip.");
