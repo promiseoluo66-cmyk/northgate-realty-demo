@@ -42,6 +42,7 @@ def test_valid_scene_is_normalized_without_mutating_input():
     lambda s: s["camera_path"].append(dict(s["camera_path"][0])),
     lambda s: s["camera_path"][0].update(position=[float("nan"), 0, 0]),
     lambda s: s["camera_path"][0].update(target=[0, -8, 3]),
+    lambda s: s["camera_path"][0].update(up=[0, 8, -3]),
     lambda s: s["objects"][0].update(type="arbitrary_script"),
 ])
 def test_invalid_scene_is_rejected(mutate):
