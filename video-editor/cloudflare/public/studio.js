@@ -675,7 +675,7 @@
       ["Source media", asset ? asset.file_name : (clip.media_id || "Text clip")],
       ["Playback speed", clip.playback_rate ? Number(clip.playback_rate).toFixed(2) + "×" : "1.00×"],
       ...(["video", "audio"].includes(clip.kind)
-        ? [["Pitch", clip.preserve_pitch ? "Preserved" : "Speed-shifted"]]
+        ? [["Pitch", (clip.preserve_pitch ?? true) ? "Preserved" : "Speed-shifted"]]
         : []),
       ["Effects", Array.isArray(clip.effects) ? String(clip.effects.length) : "0"],
       ["Keyframes", Array.isArray(clip.keyframes) ? String(clip.keyframes.length) : "0"]
@@ -724,7 +724,7 @@
     }
     setValue("clip-start-seconds", Number(clip.start_us || 0) / 1000000);
     setValue("clip-speed", Number(clip.playback_rate || 1));
-    if (byId("clip-preserve-pitch")) byId("clip-preserve-pitch").checked = Boolean(clip.preserve_pitch);
+    if (byId("clip-preserve-pitch")) byId("clip-preserve-pitch").checked = Boolean(clip.preserve_pitch ?? true);
     setValue("clip-source-in", Number(clip.source_in_us || 0) / 1000000);
     setValue("clip-source-out", Number(clip.source_out_us ??
       (Number(clip.source_in_us || 0) + Number(clip.duration_us || 0) * Number(clip.playback_rate || 1))) / 1000000);
