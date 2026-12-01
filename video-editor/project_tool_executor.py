@@ -315,9 +315,9 @@ def _refresh_speed_source_range(project: dict[str, Any], clip: dict[str, Any]) -
     """Keep the source out-point consistent with the clip's current speed curve."""
     from mlt_engine.renderer import _compile_speed_segments, _frame_at_us
 
-    profile = project["video_profile"]
-    fps_num = int(profile["fps_numerator"])
-    fps_den = int(profile["fps_denominator"])
+    frame_rate = project["video_profile"]["frame_rate"]
+    fps_num = int(frame_rate["numerator"])
+    fps_den = int(frame_rate["denominator"])
     start_frame = _frame_at_us(int(clip["start_us"]), fps_num, fps_den)
     end_frame = _frame_at_us(
         int(clip["start_us"]) + int(clip["duration_us"]), fps_num, fps_den
