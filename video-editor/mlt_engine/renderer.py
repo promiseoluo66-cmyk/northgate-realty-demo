@@ -799,6 +799,15 @@ def compile_render_plan(
                     source_dimensions = _probe_media_dimensions(visual_media_path)
             if not 0.05 <= playback_rate <= 16.0:
                 raise MltRenderError("Playback speed must be between 0.05x and 16x.")
+            if clip.get("preserve_pitch") and (
+                playback_rate < 0.1 or any(
+                    frame["property"] == "playback_rate" and float(frame["value"]) < 0.1
+                    for frame in clip.get("keyframes", [])
+                )
+            ):
+                raise MltRenderError(
+                    "MLT pitch compensation is supported from 0.1x speed upward."
+                )
             if clip["kind"] in {"image", "text", "graphic"} and not math.isclose(
                 playback_rate, 1.0, abs_tol=1e-9
             ):
