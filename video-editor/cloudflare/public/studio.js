@@ -499,7 +499,8 @@
             }
             const calls = [];
             if (movedTime) calls.push({name:"animation.remove_keyframe",arguments:{
-              clip_id:clip.id,property,time_us:Number(frame.time_us)
+              clip_id:clip.id,property,time_us:Number(frame.time_us),
+              sync_linked:property === "playback_rate" && Boolean(byId("keyframe-sync-linked-speed")?.checked)
             }});
             const args = {
               clip_id:clip.id,property,time_us:movedTime?nextTime:Number(frame.time_us),
@@ -2419,15 +2420,19 @@
   });
   click("studio-remove-keyframe", () => {
     const item = selected(); if (!item) throw new Error("Select a clip first.");
+    const property = byId("keyframe-property").value;
     return run([{name:"animation.remove_keyframe",arguments:{
-      clip_id:item.clip.id,property:byId("keyframe-property").value,
-      time_us:secondsToUs(numeric("keyframe-time"))
+      clip_id:item.clip.id,property,
+      time_us:secondsToUs(numeric("keyframe-time")),
+      sync_linked:property === "playback_rate" && Boolean(byId("keyframe-sync-linked-speed")?.checked)
     }}]);
   });
   click("studio-reset-keyframes", () => {
     const item=selected();if(!item)throw new Error("Select a clip first.");
+    const property = byId("keyframe-property").value;
     return run([{name:"animation.clear_keyframes",arguments:{
-      clip_id:item.clip.id,property:byId("keyframe-property").value
+      clip_id:item.clip.id,property,
+      sync_linked:property === "playback_rate" && Boolean(byId("keyframe-sync-linked-speed")?.checked)
     }}]);
   });
   click("studio-reset-all-keyframes", () => {
