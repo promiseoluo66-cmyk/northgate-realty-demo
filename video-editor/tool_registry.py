@@ -689,7 +689,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "animation.set_keyframe", "animation",
-        "Add or replace a visual, volume or video/audio playback-speed keyframe; optionally sync the speed curve to linked AV clips.",
+        "Add or replace a visual, volume or video/audio playback-speed keyframe; optionally sync linked AV clips and their pitch mode.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "property": _field("string", choices=(
@@ -707,6 +707,7 @@ TOOL_DEFINITIONS = (
                 "smoothstep", "bezier",
             )),
             "sync_linked": _field("boolean"),
+            "preserve_pitch": _field("boolean"),
             "bezier": _field("object", nested={
                 "properties": {
                     "x1": _field("number", minimum=0, maximum=1),
