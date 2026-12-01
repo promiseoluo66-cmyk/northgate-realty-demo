@@ -18,7 +18,7 @@ Complete the next set of professional editing workflows by extending the existin
 | 3.1 | Project and Media Management | **offline_ci_passed** | Existing project checkpoints/revision persistence, autosave-after-successful-edit, project recovery/open/rename, media import, media-bin search, folder/tag organisation and relinking were reused. Added saved-project name/ID search and status filtering. |
 | 3.2 | Timeline Editing Completion | **offline_ci_passed** | Added confirmed ripple delete using existing locked-track protection, edit navigation, fit-to-timeline, track-label selection and scoped keyboard navigation. Run #336 passed: 459 Python, 98 Node, JS syntax and D1 migration checks. Hosted/Android acceptance remains deferred. |
 | 3.3 | Export and Delivery System | **offline_ci_passed** | Added supported MP4 export profile/quality settings, real MLT video verification, project audio-mix M4A/MP3/WAV delivery, safe SRT/VTT sidecars, durable parent-scoped export jobs/history/retry/downloads, bounded progress and private-storage safeguards. Final CI run #387 passed 467 Python tests, 110 Node tests and D1 migration validation. Hosted/Android acceptance remains deferred. |
-| 3.4 | Project Quality and Recovery | not_started | Technical inspection, workflow quality receipts and recovery validation |
+| 3.4 | Project Quality and Recovery | **offline_ci_passed** | Added bounded authenticated video/audio technical receipts, SHA-256 project/history checkpoint integrity, one-time legacy baselines, fail-closed reads/edit/recovery, revision-safe project/media updates and Studio quality/recovery status. CI #463 passed 468 Python tests, 127 Node/Studio/Worker tests, JavaScript syntax and all D1 migrations. Hosted/Android acceptance remains deferred. |
 | 3.5 | Advanced Transform and Animation | not_started | Crop, framing, keyframe controls, animation presets and graph navigation |
 | 3.6 | Speed and Time Editing | not_started | Speed-curve graph editor, freeze/hold, coordinated audio retiming and pitch controls |
 | 3.7 | Transitions and Compositing | not_started | Transition library, blend modes, shape masks and advanced chroma key |
@@ -102,6 +102,33 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 - Final Actions run #336 passed on the final implementation commit: **459 Python tests**, **98 Node tests**, **0 failures**, JavaScript syntax checks and all checked-in D1 migrations applied to in-memory SQLite.
 - Review outcome: **PASS** for offline/code acceptance. Specialist perspectives were completed by this same ChatGPT session, not independent agents. No Critical or Important findings remain.
 - Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding. No merge, deployment, publication or release occurred; `main` remains untouched.
+
+## Task 3.4 — Project Quality and Recovery
+
+**Status:** `offline_ci_passed`  
+**Implementation commit:** `3a59da28403abc74eabf141a9511c1d6b930863a`  
+**Verification:** [GitHub Actions run #463](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46541507534) — success.
+
+### Implemented
+
+- Added additive D1 migration `0004_quality_recovery.sql` for bounded output receipts and project/history SHA-256 digests.
+- Video render and video/audio export receipts are accepted only on authenticated successful-output callbacks with a stored output asset. The Worker validates strict receipt fields, bounds, checksums, stream metadata, review intervals and explicit semantic-not-evaluated declarations.
+- Video receipts include codec, dimensions, available frame rate, duration, file size, SHA-256, technical-analysis coverage, black/freeze/silence review intervals and limitations.
+- Audio-only receipts include codec, sample rate, channels, duration, file size and SHA-256. The receipt and Studio explicitly disclose that waveform/silence and semantic audio analysis were not performed.
+- Receipts are exposed only through existing authenticated job and export-history APIs and displayed in Studio with safe text nodes.
+- Project and undo/redo JSON snapshots are SHA-256 hashed over the exact persisted UTF-8 text. The Worker verifies digests and project revision before authenticated checkpoint reads, runner internal reads, media mutations, rename, AI/manual edits, export creation and export retry.
+- Legacy rows without digests receive a conditional one-time baseline labelled `baseline_established`; this is not represented as historical verification.
+- Corrupt, partial or mismatched checkpoints fail closed. No automatic rollback or destructive repair is performed.
+- Failed jobs with valid checkpoints retain the existing reopen/continue workflow. Active jobs remain read-only. Studio displays checkpoint status and saved timestamp.
+
+### Verification and review
+
+- Final Actions run #463 passed **468 Python tests**, **127 Node/Studio/Worker tests**, JavaScript syntax checks and all checked-in D1 migrations applied to in-memory SQLite.
+- Regression coverage includes receipt schema/bounds, video/audio callback persistence, failed-output rejection, callback revision mismatch, digest creation, legacy baselining, tampered checkpoint rejection on authenticated and runner reads, export snapshot digests, media/rename digest updates and Studio status/receipt rendering.
+- Security and recovery review: callback-secret/app-token boundaries retained; receipts contain no signed URLs or storage paths; checkpoint mismatch blocks edits/recovery; output review flags are disclosed as heuristics; semantic content quality is not claimed.
+- Review outcome: **PASS WITH DEFERRED MINORS**. Specialist perspectives were completed by this same ChatGPT session, not independent agents. No Critical or Important findings remain.
+- Process note: focused regression tests and full green CI were captured, but a separate pre-implementation red-phase run was not recorded for every behavior. This is recorded as a TDD evidence gap rather than claiming otherwise.
+- Hosted Cloudflare Worker/D1/private-storage acceptance and real Android-device acceptance remain outstanding. No deployment, merge, publication or release occurred.
 
 ## Completion rules
 
