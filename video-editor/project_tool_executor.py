@@ -2399,6 +2399,7 @@ class ProjectToolExecutor:
                     raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
                 updated_ids = []
                 for _, member in targets:
+                    member["playback_rate"] = rate
                     if member["id"] != clip["id"]:
                         forbidden = {
                             "volume_db", "position_x", "position_y", "scale_x",
@@ -2415,7 +2416,6 @@ class ProjectToolExecutor:
                         ] + deepcopy(curve)
                         member["keyframes"].sort(key=lambda frame: (frame["property"], frame["time_us"]))
                         _refresh_speed_source_range(project, member)
-                    member["playback_rate"] = rate
                     member["preserve_pitch"] = preserve_pitch
                     updated_ids.append(member["id"])
                 return {
