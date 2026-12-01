@@ -529,6 +529,11 @@ def validate_project(document: Any) -> dict[str, Any]:
                     raise ProjectValidationError(f"{path}.source_out_us must be after source_in_us.")
             rate = _number(clip.get("playback_rate", 1), f"{path}.playback_rate",
                            minimum=0.05, maximum=16)
+            if "preserve_pitch" in clip:
+                if not isinstance(clip["preserve_pitch"], bool):
+                    raise ProjectValidationError(f"{path}.preserve_pitch must be true or false.")
+                if kind not in {"video", "audio"}:
+                    raise ProjectValidationError(f"{path}.preserve_pitch is only valid for video/audio clips.")
             if kind not in {"text", "graphic"} and source_out is not None:
                 asset = assets[clip["media_id"]]
                 asset_duration = asset.get("duration_us")
