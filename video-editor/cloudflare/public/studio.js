@@ -674,7 +674,9 @@
       ["Duration", formatTime(clip.duration_us)],
       ["Source media", asset ? asset.file_name : (clip.media_id || "Text clip")],
       ["Playback speed", clip.playback_rate ? Number(clip.playback_rate).toFixed(2) + "×" : "1.00×"],
-      ["Pitch", clip.preserve_pitch ? "Preserved" : "Speed-shifted"],
+      ...(["video", "audio"].includes(clip.kind)
+        ? [["Pitch", clip.preserve_pitch ? "Preserved" : "Speed-shifted"]]
+        : []),
       ["Effects", Array.isArray(clip.effects) ? String(clip.effects.length) : "0"],
       ["Keyframes", Array.isArray(clip.keyframes) ? String(clip.keyframes.length) : "0"]
     ];
