@@ -507,7 +507,10 @@
               value:changedValue?Number(nextValue.toFixed(4)):Number(frame.value),
               interpolation:frame.interpolation || "linear"
             };
-            if (property === "playback_rate") args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+            if (property === "playback_rate") {
+              args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+              args.preserve_pitch = Boolean(byId("clip-preserve-pitch")?.checked ?? true);
+            }
             if (frame.bezier) args.bezier = frame.bezier;
             calls.push({name:"animation.set_keyframe",arguments:args});
             try { await submitOperations(calls); }
@@ -536,7 +539,10 @@
         const nextValue = Math.max(minValue, Math.min(maxValue, Number(frame.value)+delta));
         const args = {clip_id:clip.id,property,time_us:Number(frame.time_us),
           value:Number(nextValue.toFixed(4)),interpolation:frame.interpolation || "linear"};
-        if (property === "playback_rate") args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+        if (property === "playback_rate") {
+              args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+              args.preserve_pitch = Boolean(byId("clip-preserve-pitch")?.checked ?? true);
+            }
         if (frame.bezier) args.bezier=frame.bezier;
         try { await submitOperations([{name:"animation.set_keyframe",arguments:args}]); }
         catch (error) {
@@ -559,7 +565,10 @@
       const value = maxValue - ((y-top)/plotHeight)*(maxValue-minValue);
       const args={clip_id:clip.id,property,time_us:Math.round(time),
         value:Number(value.toFixed(4)),interpolation:byId("keyframe-interpolation")?.value || "linear"};
-      if (property === "playback_rate") args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+      if (property === "playback_rate") {
+              args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+              args.preserve_pitch = Boolean(byId("clip-preserve-pitch")?.checked ?? true);
+            }
       try { await submitOperations([{name:"animation.set_keyframe",arguments:args}]); }
       catch(error) {
         const status=byId("render-status");
@@ -2426,7 +2435,10 @@
       clip_id:item.clip.id,property,time_us:secondsToUs(numeric("keyframe-time")),
       value:numeric("keyframe-value"),interpolation:byId("keyframe-interpolation").value
     };
-    if (property === "playback_rate") arguments_.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+    if (property === "playback_rate") {
+      arguments_.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+      arguments_.preserve_pitch = Boolean(byId("clip-preserve-pitch")?.checked ?? true);
+    }
     return run([{name:"animation.set_keyframe",arguments:arguments_}]);
   });
   click("studio-remove-keyframe", () => {
@@ -2500,7 +2512,10 @@
     const calls=[];
     const add=(property,time_us,value,interpolation="ease_in_out")=>{
       const arguments_={clip_id:clip.id,property,time_us,value,interpolation};
-      if(property==="playback_rate") arguments_.sync_linked=Boolean(byId("keyframe-sync-linked-speed")?.checked);
+      if(property==="playback_rate") {
+        arguments_.sync_linked=Boolean(byId("keyframe-sync-linked-speed")?.checked);
+        arguments_.preserve_pitch=Boolean(byId("clip-preserve-pitch")?.checked ?? true);
+      }
       calls.push({name:"animation.set_keyframe",arguments:arguments_});
     };
     if(preset==="fade_in"||preset==="fade_out"){
