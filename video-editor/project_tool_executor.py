@@ -916,14 +916,23 @@ class ProjectToolExecutor:
         }
 
     def _create_freeze_frame(self, project: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
-        source_asset, source_path = self._local_asset_path(project, args["media_id"], "video")
         track = self._find_track(project, args["track_id"])
         if track.get("locked", False) or track.get("type") != "overlay":
             raise ProjectToolExecutionError("A freeze-frame hold must be placed on an unlocked overlay track.")
         timestamp_us = int(args["timestamp_us"])
+        start_us = int(args["start_us"])
         duration_us = int(args["duration_us"])
+        if start_us < 0:
+            raise ProjectToolExecutionError("Freeze-frame timeline start cannot be negative.")
         if duration_us <= 0 or duration_us > 600_000_000:
             raise ProjectToolExecutionError("Freeze-frame hold duration must be between 1 microsecond and 10 minutes.")
+        proposed_end = start_us + duration_us
+        for existing in track["clips"]:
+            existing_start = int(existing["start_us"])
+            existing_end = existing_start + int(existing["duration_us"])
+            if start_us < existing_end and existing_start < proposed_end:
+                raise ProjectToolExecutionError("The freeze-frame hold would overlap another clip on the overlay track.")
+        source_asset, source_path = self._local_asset_path(project, args["media_id"], "video")
         if timestamp_us < 0:
             raise ProjectToolExecutionError("Freeze-frame timestamp cannot be negative.")
         probe = subprocess.run(
@@ -975,7 +984,7 @@ class ProjectToolExecutor:
         project["assets"].append(asset)
         clip = {
             "id": _new_id("clip"), "kind": "image", "media_id": image_id,
-            "start_us": int(args["start_us"]), "duration_us": duration_us,
+            "start_us": start_us, "duration_us": duration_us,
             "source_in_us": 0, "playback_rate": 1.0, "effects": [], "keyframes": [],
         }
         track["clips"].append(clip)
