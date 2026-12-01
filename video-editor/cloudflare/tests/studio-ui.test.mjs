@@ -579,7 +579,7 @@ test("Transform reset restores neutral visual values without clearing crop or ke
   assert.match(studioScript, /Crop, framing and keyframes will be preserved/);
 });
 test("Keyframe graph draws eased curves and playhead, and refuses time collisions", () => {
-  assert.match(studioScript, /const easing=\(t,mode\)/);
+  assert.match(studioScript, /const easing=\(t,mode,leftBezier\)=>/);
   assert.match(studioScript, /playheadLocal/);
   assert.match(studioScript, /A keyframe already exists at that time/);
 });
