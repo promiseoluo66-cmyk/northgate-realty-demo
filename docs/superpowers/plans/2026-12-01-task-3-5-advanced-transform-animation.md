@@ -3,11 +3,13 @@
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
 **Design approval:** received from the user on 2026-12-01.  
-**Implementation approval:** pending.
+**Implementation approval:** received from the user on 2026-12-01, including the approved split between 2D video camera motion and a separate true-3D camera-path system.
 
 ## Goal
 
-Complete the approved transform/animation improvements by extending the existing project operations and Studio UI. Preserve the existing project schema, rendering pipeline, crop/framing controls, keyframe operations, motion presets, graph zoom/pan, and touch interactions. Do not introduce duplicate animation systems.
+Complete Task 3.5 as two explicitly separated deliverables. Part A extends the existing 2D video/image transform and keyframe system with cinematic camera-move presets, safe transform reset, faithful keyframe-curve display, playhead display, collision protection, and preset compatibility tests. Part B is a genuine 3D scene and camera-path system inspired by OpenKatana's workflow, with a 3D scene model, camera position/target/projection, spline paths, viewport/path editing, and an actual 3D export renderer. 2D scale/rotation/position effects must never be described as true 3D camera movement.
+
+Preserve the existing project model and rendering pipeline where possible. Part A must reuse existing operations and renderer-supported properties. Part B may introduce an additive, versioned 3D scene schema only after the design and plan specify its compatibility, validation, render path, resource limits and failure behavior. No paid services or billing activation.
 
 ## Baseline findings
 
@@ -17,7 +19,9 @@ Complete the approved transform/animation improvements by extending the existing
 - The keyframe graph currently connects points with a straight SVG polyline, regardless of interpolation type.
 - The Studio has a reset-manual-crop control, but no dedicated reset-transform control.
 - Backend crop validation checks positive dimensions and frame bounds; transform/keyframe validation and Studio interactions need focused boundary/regression coverage.
-- The preview is explicitly a source preview; this task will not claim to implement direct manipulation overlays on the video preview.
+- The current Studio preview is a source preview; Part A does not claim to add direct-manipulation preview overlays.
+- The current canonical editor and MLT render adapter support 2D affine transforms/keyframes, but inspected files do not contain a 3D scene graph, 3D camera-path model, or Blender/WebGL render integration. Part B therefore needs its own scene representation and renderer integration; it cannot be simulated by adding more 2D keyframes.
+- The Cloudflare runner's video export path invokes the existing MLT renderer. The separate MLT adapter documents itself as an isolated prototype; export-path integration and test coverage must be verified before describing 3D output as production-ready.
 
 ## Implementation steps
 
@@ -62,7 +66,16 @@ Complete the approved transform/animation improvements by extending the existing
 - Keep current preset definitions and timing semantics unless a test proves a defect within the approved scope.
 - Do not introduce new presets or alter speed-ramp semantics.
 
-### 6. Full verification and specialist review
+### 6. Part B — genuine 3D camera-path system
+- Create an additive, explicitly versioned 3D scene representation. Define supported objects, world units, camera position/target/up vector, projection mode, focal length/field of view, clipping planes, and bounded camera path keyframes.
+- Implement validated camera path interpolation (at minimum linear and smooth spline/eased travel) with deterministic time-to-frame conversion and collision/degenerate-path handling.
+- Add a mobile-usable 3D viewport and camera-path editor. Camera path controls must edit actual 3D position and look-at orientation, not CSS/2D transforms.
+- Implement a free, offline renderer integration. Evaluate Blender as an optional free renderer; do not assume it exists. If the chosen renderer is unavailable, fail clearly and never silently produce a fake 3D render. No network/CDN runtime dependency.
+- Integrate the rendered 3D output into the existing timeline/render/export pipeline as a generated private asset. Enforce render duration, resolution, frame count, file-size and execution-time limits; preserve private-storage and checksum rules.
+- Add unit, integration, regression and rendered-frame tests. Verify camera movement changes actual rendered frames, camera orientation follows the path, and malformed/unsupported scenes fail without mutating the saved project.
+- Part B must have its own red-phase evidence and must not be marked complete until a real 3D render/export test passes.
+
+### 7. Full verification and specialist review
 - Run focused Python project-model/tool-executor tests.
 - Run focused Node Studio/Worker tests, including all new regression tests.
 - Run full Python and Node test suites, JavaScript syntax checks, and D1 migration validation if applicable.
@@ -70,7 +83,7 @@ Complete the approved transform/animation improvements by extending the existing
 - Review architecture, implementation, failure handling, test quality, security/cost, and final QA in this same ChatGPT session (not independent agents).
 - Re-fetch every changed file from GitHub and inspect the exact diff.
 
-### 7. Update project records and commit
+### 8. Update project records and commit
 - Update `video-editor/architecture/STAGE_3_EXECUTION_PLAN.md`, `video-editor/PROJECT_STATE.md`, and this plan's progress only after implementation and tests pass.
 - Commit changes only to `video-editor-lab`.
 - Run fresh GitHub Actions on the exact application commit when the existing workflow supports it; inspect job logs and report exact counts.
@@ -85,6 +98,8 @@ Complete the approved transform/animation improvements by extending the existing
 - `video-editor/tests/test_project_tool_executor.py`
 - `video-editor/tests/test_project_model.py`
 - `video-editor/cloudflare/tests/studio-ui.test.mjs`
+- `video-editor/mlt_engine/renderer.py` (Part A only if renderer behavior needs a tested correction)
+- New 3D scene model/renderer modules and tests (Part B, exact paths determined after source audit)
 - `video-editor/architecture/STAGE_3_EXECUTION_PLAN.md`
 - `video-editor/PROJECT_STATE.md`
 
@@ -93,6 +108,8 @@ Do not modify every listed path automatically; change only paths required by tra
 ## Acceptance criteria
 
 - Transform reset restores documented defaults and preserves crop, framing, and keyframes.
+- Part A exposes usable 2D dolly-style push/pull, pan/tilt-style movement, and bounded handheld-shake presets on supported video/image clips. These are explicitly 2D effects without parallax.
+- Part B stores genuine 3D camera position/orientation/path data and exports actual 3D rendered frames; it is not satisfied by 2D transform effects.
 - Invalid numeric values cannot enter a saved project or renderer operation.
 - Keyframe graph depicts the same interpolation shape used by the renderer for every supported interpolation mode.
 - Playhead position is visible and accessible on the graph.
@@ -104,7 +121,8 @@ Do not modify every listed path automatically; change only paths required by tra
 
 ## Explicit exclusions and safety
 
-- No direct manipulation overlay on the video preview; current preview is a source preview and the approved scope does not replace it.
+- No claim of true 3D camera movement from 2D transforms.
+- No production-ready 3D acceptance without a real renderer and actual rendered-frame integration test.
 - No new animation engine, project-schema migration, dependencies, AI service, external API, paid service, or billing activation.
 - No deployment, merge, release, publication, production configuration/secrets changes, or modification of `main`.
 - No destructive project edits outside the existing undo/redo/history workflow.
@@ -115,8 +133,10 @@ Do not modify every listed path automatically; change only paths required by tra
 - [x] Existing implementation and governance inspected.
 - [x] Task 3.5 design approved.
 - [x] Implementation plan created and read-back verification pending.
-- [ ] User approval of this exact plan.
-- [ ] Test-first implementation and observed red phase.
-- [ ] Implementation and focused green tests.
-- [ ] Full regression, review, and fresh CI.
+- [x] User approval of the split 2D/3D implementation approach.
+- [ ] Part A test-first implementation and observed red phase.
+- [ ] Part B 3D scene/renderer tests and observed red phase.
+- [ ] Part A implementation and focused green tests.
+- [ ] Part B 3D implementation and rendered-frame integration tests.
+- [ ] Full regression, review, and fresh CI for both parts.
 - [ ] Project records, exact diff/read-back, and final acceptance.

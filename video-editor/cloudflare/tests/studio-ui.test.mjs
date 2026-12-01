@@ -554,3 +554,21 @@ test("quality receipt UI discloses limitations and avoids implying unperformed c
   assert.match(html, /receipt\.limitations/);
   assert.match(html, /Limitations:/);
 });
+
+
+test("Studio exposes distinct 2D cinematic camera-move presets", () => {
+  for (const value of ["dolly_in", "dolly_out", "tilt_up_2d", "tilt_down_2d", "handheld_shake"]) {
+    assert.match(html, new RegExp('value="' + value + '"'));
+    assert.ok(studioScript.includes('preset==="' + value + '"'), "missing implementation for " + value);
+  }
+  assert.match(html, /2D camera movement/);
+  assert.match(studioScript, /Handheld shake is a 2D transform effect/);
+});
+
+test("2D camera-move presets are restricted to video and image clips", () => {
+  assert.match(studioScript, /Camera movement presets require a video or image clip/);
+  assert.match(studioScript, /preset==="handheld_shake"/);
+  assert.match(studioScript, /position_x/);
+  assert.match(studioScript, /position_y/);
+  assert.match(studioScript, /rotation_deg/);
+});
