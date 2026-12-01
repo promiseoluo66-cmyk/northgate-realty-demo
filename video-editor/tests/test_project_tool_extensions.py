@@ -1086,6 +1086,7 @@ class EditorToolExpansionTests(unittest.TestCase):
         clips_before_pitch = {clip["id"]: clip for track in self.executor.get_project()["tracks"] for clip in track["clips"]}
         self.assertFalse(clips_before_pitch["main-clip"]["preserve_pitch"])
         self.assertFalse(clips_before_pitch["audio-clip"]["preserve_pitch"])
+        self.assertEqual(clips_before_pitch["main-clip"]["playback_rate"], clips_before_pitch["audio-clip"]["playback_rate"])
         self.run_tool("clip.set_speed", {
             "clip_id": "main-clip", "playback_rate": 1.0,
             "sync_linked": True, "preserve_pitch": True,
