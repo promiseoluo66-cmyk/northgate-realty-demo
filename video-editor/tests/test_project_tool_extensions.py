@@ -1070,7 +1070,7 @@ class EditorToolExpansionTests(unittest.TestCase):
         project["tracks"][-1]["clips"] = [{
             "id": "audio-clip", "kind": "audio", "media_id": "asset-audio",
             "start_us": 0, "duration_us": 2_000_000, "source_in_us": 0,
-            "source_out_us": 3_000_000, "playback_rate": 1.0,
+            "source_out_us": 3_000_000, "playback_rate": 2.0,
             "effects": [], "keyframes": [],
         }]
         self.executor = ProjectToolExecutor(project)
@@ -1088,6 +1088,7 @@ class EditorToolExpansionTests(unittest.TestCase):
         })
         clips = {clip["id"]: clip for track in self.executor.get_project()["tracks"] for clip in track["clips"]}
         self.assertEqual(clips["audio-clip"]["keyframes"], clips["main-clip"]["keyframes"])
+        self.assertEqual(clips["audio-clip"]["playback_rate"], clips["main-clip"]["playback_rate"])
         self.assertTrue(clips["audio-clip"]["preserve_pitch"])
         self.assertTrue(clips["main-clip"]["preserve_pitch"])
 
