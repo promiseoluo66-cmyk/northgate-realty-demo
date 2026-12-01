@@ -5,7 +5,7 @@ Verified prototype support:
 - Dissolves and horizontal luma-map wipes in both directions.
 - Static transforms and position/scale/rotation/opacity keyframes, including
   hold, linear, ease-in, ease-out, ease-in-out and cubic Bezier interpolation.
-- Constant playback speed and keyframed video speed ramps.
+- Constant playback speed and keyframed video/audio speed ramps.
 - Audio gain/fades and clip-level volume keyframes.
 - Allowlisted brightness, chroma, contrast and saturation effects.
 - Transparent text/title/caption PNG overlays and timed still-image overlays.
@@ -409,7 +409,7 @@ def _compile_audio_keyframes(
     ]
     if unsupported:
         raise MltRenderError(
-            "Audio clips currently support volume_db keyframes only; "
+            "Audio clips currently support volume_db and playback_rate keyframes only; "
             + ", ".join(sorted(set(unsupported)))
         )
     if not entries:
@@ -2059,8 +2059,17 @@ def render_project(
                             f"MLT timewarp could not open source clip {clip['id']}."
                         )
                     # MLT's documented warp_pitch option enables pitch
-                    # compensation. The default remains off for old projects.
-                    producer.set("warp_pitch", 1 if clip.get("preserve_pitch") else 0)
+                    # compensation. Fail clearly if the optional rbpitch
+                    # service is missing instead of silently shifting pitch.
+                    if clip.get("preserve_pitch"):
+                        pitch_filter = mlt.Filter(profile, "rbpitch")
+                        if not pitch_filter.is_valid():
+                            raise MltRenderError(
+                                "Pitch preservation requires the MLT rbpitch filter."
+                            )
+                        producer.set("warp_pitch", 1)
+                    else:
+                        producer.set("warp_pitch", 0)
                 else:
                     producer = mlt.Producer(profile, str(clip["path"]))
                     if not producer.is_valid():
