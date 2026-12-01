@@ -1082,8 +1082,14 @@ class EditorToolExpansionTests(unittest.TestCase):
                 "clip_id": "main-clip", "property": "playback_rate",
                 "time_us": time_us, "value": value, "sync_linked": True,
             })
+        self.run_tool("clip.set_speed", {
+            "clip_id": "main-clip", "playback_rate": 1.0,
+            "sync_linked": True, "preserve_pitch": True,
+        })
         clips = {clip["id"]: clip for track in self.executor.get_project()["tracks"] for clip in track["clips"]}
         self.assertEqual(clips["audio-clip"]["keyframes"], clips["main-clip"]["keyframes"])
+        self.assertTrue(clips["audio-clip"]["preserve_pitch"])
+        self.assertTrue(clips["main-clip"]["preserve_pitch"])
 
 
     def test_clearing_linked_speed_curve_restores_both_source_ranges(self):
@@ -1111,6 +1117,33 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.assertEqual(clips["audio-clip"]["source_out_us"], 2_000_000)
         self.assertEqual(clips["main-clip"]["keyframes"], [])
         self.assertEqual(clips["audio-clip"]["keyframes"], [])
+
+
+    def test_freeze_hold_rejects_overlay_overlap_before_source_processing(self):
+        project = self.executor.get_project()
+        project["assets"].append({
+            "id": "asset-existing-still", "media_type": "image",
+            "file_name": "existing.png", "storage_key": "existing.png",
+            "size_bytes": 1,
+        })
+        project["tracks"].append({
+            "id": "track-overlay", "type": "overlay", "name": "Overlay",
+            "order": 1, "locked": False, "clips": [{
+                "id": "existing-hold", "kind": "image",
+                "media_id": "asset-existing-still", "start_us": 0,
+                "duration_us": 2_000_000, "source_in_us": 0,
+                "playback_rate": 1.0, "effects": [], "keyframes": [],
+            }],
+        })
+        self.executor = ProjectToolExecutor(project)
+        before_assets = len(self.executor.get_project()["assets"])
+        with self.assertRaisesRegex(ProjectToolExecutionError, "overlap"):
+            self.run_tool("timeline.create_freeze_frame", {
+                "media_id": "asset-video", "track_id": "track-overlay",
+                "timestamp_us": 500_000, "start_us": 1_000_000,
+                "duration_us": 1_000_000,
+            })
+        self.assertEqual(len(self.executor.get_project()["assets"]), before_assets)
 
     def test_constant_speed_rejects_overlap_without_partial_changes(self):
         project = self.executor.get_project()
