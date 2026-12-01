@@ -2675,11 +2675,6 @@ class ProjectToolExecutor:
                     raise ProjectToolExecutionError("Playback-speed curves require video/audio clips.")
                 if member.get("effects"):
                     raise ProjectToolExecutionError("Speed curves cannot be combined with clip effects.")
-                if member.get("preserve_pitch", True) and any(
-                    frame["property"] == "playback_rate" and float(frame["value"]) < 0.1
-                    for frame in [*member.get("keyframes", []), item]
-                ):
-                    raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
                 forbidden = {"position_x", "position_y", "scale_x", "scale_y",
                              "rotation_deg", "opacity", "crop_x", "crop_y",
                              "crop_width", "crop_height", "volume_db"}
