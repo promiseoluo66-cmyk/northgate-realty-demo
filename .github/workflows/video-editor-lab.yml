@@ -30,9 +30,10 @@ jobs:
       - name: Install free system test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg python3-pytest
+          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg blender python3-pytest
           ffmpeg -version
           ffprobe -version
+          blender --version
           /usr/bin/python3 -c "import mlt7; print('MLT Python binding available')"
 
       - name: Test Python editor, registry, catalogue and MLT renderer
