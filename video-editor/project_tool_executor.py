@@ -2324,13 +2324,75 @@ class ProjectToolExecutor:
             return {"track_id": track["id"], "locked": track["locked"]}, True
 
         if name == "clip.set_speed":
-            _, clip = self._find_clip(project, args["clip_id"])
+            selected_track, clip = self._find_clip(project, args["clip_id"])
             if clip["kind"] not in {"video", "audio"}:
                 raise ProjectToolExecutionError("Constant playback speed requires a video or audio clip.")
+            rate = float(args["playback_rate"])
             if any(item["property"] == "playback_rate" for item in clip.get("keyframes", [])):
                 raise ProjectToolExecutionError("Remove the existing speed curve before setting constant speed.")
-            clip["playback_rate"] = args["playback_rate"]
-            return {"clip_id": clip["id"], "playback_rate": clip["playback_rate"]}, True
+
+            targets = [(selected_track, clip)]
+            if args.get("sync_linked") and clip.get("group_id"):
+                group = next((item for item in project.get("clip_groups", [])
+                              if item.get("id") == clip["group_id"]), None)
+                if group is None:
+                    raise ProjectToolExecutionError("The selected linked group no longer exists.")
+                targets = []
+                for member_id in group["clip_ids"]:
+                    member_track, member = self._find_clip(project, member_id)
+                    if member["kind"] not in {"video", "audio"}:
+                        raise ProjectToolExecutionError(
+                            "Linked speed sync only supports groups containing video/audio clips."
+                        )
+                    if any(item["property"] == "playback_rate" for item in member.get("keyframes", [])):
+                        raise ProjectToolExecutionError("Remove linked speed curves before setting constant speed.")
+                    if int(member["start_us"]) != int(clip["start_us"]) or int(member["duration_us"]) != int(clip["duration_us"]):
+                        raise ProjectToolExecutionError("Linked audio/video clips must share the same timeline start and duration.")
+                    targets.append((member_track, member))
+
+            target_ids = {member["id"] for _, member in targets}
+            proposed = []
+            for member_track, member in targets:
+                source_in = int(member.get("source_in_us", 0))
+                current_rate = float(member.get("playback_rate", 1.0))
+                source_out = member.get("source_out_us")
+                if source_out is None:
+                    source_out = source_in + round(int(member["duration_us"]) * current_rate)
+                source_out = int(source_out)
+                if source_out <= source_in:
+                    raise ProjectToolExecutionError("The selected source range must have a positive duration.")
+                new_duration = round((source_out - source_in) / rate)
+                if new_duration < 1:
+                    raise ProjectToolExecutionError("The selected speed would make the clip shorter than one microsecond.")
+                proposed.append((member_track, member, source_in, source_out, new_duration))
+
+            if len({item[4] for item in proposed}) != 1:
+                raise ProjectToolExecutionError("Linked audio/video source ranges must produce the same timeline duration.")
+            new_duration = proposed[0][4]
+            for member_track, member, _, _, _ in proposed:
+                new_end = int(member["start_us"]) + new_duration
+                for other in member_track["clips"]:
+                    if other["id"] in target_ids:
+                        continue
+                    other_start = int(other["start_us"])
+                    other_end = other_start + int(other["duration_us"])
+                    if int(member["start_us"]) < other_end and other_start < new_end:
+                        raise ProjectToolExecutionError("The new speed would overlap another clip on the same track.")
+
+            preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", False)))
+            for _, member, source_in, source_out, duration in proposed:
+                member["playback_rate"] = rate
+                member["source_in_us"] = source_in
+                member["source_out_us"] = source_out
+                member["duration_us"] = duration
+                member["preserve_pitch"] = preserve_pitch
+            return {
+                "clip_id": clip["id"],
+                "clip_ids": sorted(target_ids),
+                "playback_rate": rate,
+                "duration_us": new_duration,
+                "preserve_pitch": preserve_pitch,
+            }, True
 
         if name == "clip.set_transform":
             _, clip = self._find_clip(project, args["clip_id"])
@@ -2431,18 +2493,8 @@ class ProjectToolExecutor:
                 if any(item["property"] == "playback_rate" for item in clip.get("keyframes", [])):
                     raise ProjectToolExecutionError("Animated crop cannot be combined with speed ramps.")
             elif prop == "playback_rate":
-                if clip["kind"] != "video":
-                    raise ProjectToolExecutionError("Playback-speed curves currently require video clips.")
-                if clip.get("effects") or any(
-                    item["property"] in {
-                        "position_x", "position_y", "scale_x", "scale_y",
-                        "rotation_deg", "opacity",
-                    }
-                    for item in clip.get("keyframes", [])
-                ):
-                    raise ProjectToolExecutionError(
-                        "Speed curves cannot yet be combined with clip effects or animated transforms."
-                    )
+                if clip["kind"] not in {"video", "audio"}:
+                    raise ProjectToolExecutionError("Playback-speed curves require video or audio clips.")
             else:
                 if clip["kind"] == "text":
                     if prop not in {
@@ -2469,6 +2521,7 @@ class ProjectToolExecutor:
                     raise ProjectToolExecutionError(
                         "Animated transforms cannot yet be combined with speed ramps."
                     )
+
             item = {
                 "property": prop,
                 "time_us": args["time_us"],
@@ -2479,17 +2532,90 @@ class ProjectToolExecutor:
                 item["bezier"] = deepcopy(args["bezier"])
             if item["time_us"] > clip["duration_us"]:
                 raise ProjectToolExecutionError("Keyframe time is outside the clip.")
-            keyframes = clip.setdefault("keyframes", [])
-            keyframes[:] = [
-                existing for existing in keyframes
-                if not (
-                    existing["property"] == prop
-                    and existing["time_us"] == item["time_us"]
+
+            if prop != "playback_rate":
+                keyframes = clip.setdefault("keyframes", [])
+                keyframes[:] = [
+                    existing for existing in keyframes
+                    if not (
+                        existing["property"] == prop
+                        and existing["time_us"] == item["time_us"]
+                    )
+                ]
+                keyframes.append(item)
+                keyframes.sort(key=lambda entry: (entry["property"], entry["time_us"]))
+                return {"clip_id": clip["id"], "keyframe": item}, True
+
+            targets = [(track, clip)]
+            if args.get("sync_linked") and clip.get("group_id"):
+                group = next((entry for entry in project.get("clip_groups", [])
+                              if entry.get("id") == clip["group_id"]), None)
+                if group is None:
+                    raise ProjectToolExecutionError("The selected linked group no longer exists.")
+                targets = []
+                for member_id in group["clip_ids"]:
+                    member_track, member = self._find_clip(project, member_id)
+                    if member["kind"] not in {"video", "audio"}:
+                        raise ProjectToolExecutionError(
+                            "Linked speed sync only supports groups containing video/audio clips."
+                        )
+                    if int(member["start_us"]) != int(clip["start_us"]) or int(member["duration_us"]) != int(clip["duration_us"]):
+                        raise ProjectToolExecutionError("Linked audio/video clips must share the same timeline start and duration.")
+                    targets.append((member_track, member))
+
+            from mlt_engine.renderer import _compile_speed_segments, _frame_at_us
+            profile = project["video_profile"]
+            fps_num = int(profile["fps_numerator"])
+            fps_den = int(profile["fps_denominator"])
+            updated = []
+            for _, member in targets:
+                if member["kind"] not in {"video", "audio"}:
+                    raise ProjectToolExecutionError("Playback-speed curves require video/audio clips.")
+                if member.get("effects"):
+                    raise ProjectToolExecutionError("Speed curves cannot be combined with clip effects.")
+                forbidden = {"position_x", "position_y", "scale_x", "scale_y",
+                             "rotation_deg", "opacity", "crop_x", "crop_y",
+                             "crop_width", "crop_height"} if member["kind"] == "video" else {"volume_db"}
+                if any(frame["property"] in forbidden for frame in member.get("keyframes", [])):
+                    raise ProjectToolExecutionError(
+                        "Speed curves cannot be combined with visual animation or audio volume automation."
+                    )
+                keyframes = member.setdefault("keyframes", [])
+                keyframes[:] = [
+                    existing for existing in keyframes
+                    if not (
+                        existing["property"] == "playback_rate"
+                        and existing["time_us"] == item["time_us"]
+                    )
+                ]
+                keyframes.append(deepcopy(item))
+                keyframes.sort(key=lambda entry: (entry["property"], entry["time_us"]))
+                start_frame = _frame_at_us(int(member["start_us"]), fps_num, fps_den)
+                end_frame = _frame_at_us(
+                    int(member["start_us"]) + int(member["duration_us"]), fps_num, fps_den
                 )
-            ]
-            keyframes.append(item)
-            keyframes.sort(key=lambda entry: (entry["property"], entry["time_us"]))
-            return {"clip_id": clip["id"], "keyframe": item}, True
+                source_in = int(member.get("source_in_us", 0))
+                source_in_frame = _frame_at_us(source_in, fps_num, fps_den)
+                _, source_frames = _compile_speed_segments(
+                    member, end_frame - start_frame, fps_num, fps_den, source_in_frame
+                )
+                source_out = source_in + round(source_frames * 1_000_000 * fps_den / fps_num)
+                asset = next((entry for entry in project["assets"]
+                              if entry["id"] == member["media_id"]), None)
+                if asset is None:
+                    raise ProjectToolExecutionError("The speed-curve source asset no longer exists.")
+                asset_duration = asset.get("duration_us")
+                if asset_duration is not None and source_out > int(asset_duration):
+                    raise ProjectToolExecutionError(
+                        "The speed curve needs more source media than this asset contains."
+                    )
+                member["source_out_us"] = source_out
+                updated.append(member["id"])
+            return {
+                "clip_id": clip["id"],
+                "clip_ids": sorted(updated),
+                "keyframe": item,
+            }, True
 
         if name == "animation.clear_keyframes":
             _, clip = self._find_clip(project, args["clip_id"])
