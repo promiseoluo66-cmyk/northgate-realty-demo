@@ -803,6 +803,8 @@
     setDisabled("clip-preserve-pitch", !avClip);
     setDisabled("clip-sync-linked-speed", !avClip || !canSyncLinkedSpeed);
     setDisabled("keyframe-sync-linked-speed", !avClip || !canSyncLinkedSpeed);
+    if (byId("clip-sync-linked-speed")) byId("clip-sync-linked-speed").checked = canSyncLinkedSpeed;
+    if (byId("keyframe-sync-linked-speed")) byId("keyframe-sync-linked-speed").checked = canSyncLinkedSpeed;
     setDisabled("studio-create-freeze-frame", clip.kind !== "video" || !byId("freeze-track")?.value);
     setDisabled("studio-slip-clip", !avClip);
     ["clip-source-in","clip-source-out","studio-trim-clip"].forEach((id) =>
