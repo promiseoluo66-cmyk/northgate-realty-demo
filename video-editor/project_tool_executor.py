@@ -2672,7 +2672,7 @@ class ProjectToolExecutor:
                     raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
                 forbidden = {"position_x", "position_y", "scale_x", "scale_y",
                              "rotation_deg", "opacity", "crop_x", "crop_y",
-                             "crop_width", "crop_height"} if member["kind"] == "video" else {"volume_db"}
+                             "crop_width", "crop_height", "volume_db"}
                 if any(frame["property"] in forbidden for frame in member.get("keyframes", [])):
                     raise ProjectToolExecutionError(
                         "Speed curves cannot be combined with visual animation or audio volume automation."
