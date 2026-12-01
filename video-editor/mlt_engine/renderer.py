@@ -2071,9 +2071,10 @@ def render_project(
                         raise MltRenderError(
                             f"MLT timewarp could not open source clip {clip['id']}."
                         )
-                    # MLT's documented warp_pitch option enables pitch
-                    # compensation. Fail clearly if the optional rbpitch
-                    # service is missing instead of silently shifting pitch.
+                    # Keep MLT's internal warp_pitch disabled and attach the
+                    # documented Rubber Band filter to the completed timewarp
+                    # producer. This makes the correction an ordinary producer
+                    # filter, after timewarp has resampled the accelerated audio.
                     if clip.get("preserve_pitch"):
                         if pitch_filter_probe is None:
                             pitch_filter_probe = mlt.Filter(profile, "rbpitch")
@@ -2081,7 +2082,14 @@ def render_project(
                                 raise MltRenderError(
                                     "Pitch preservation requires the MLT rbpitch filter."
                                 )
-                        producer.set("warp_pitch", 1)
+                        producer.set("warp_pitch", 0)
+                        pitch_filter = mlt.Filter(profile, "rbpitch")
+                        if not pitch_filter.is_valid():
+                            raise MltRenderError(
+                                "Pitch preservation requires the MLT rbpitch filter."
+                            )
+                        pitch_filter.set("pitchscale", 1.0 / abs(rate))
+                        producer.attach(pitch_filter)
                     else:
                         producer.set("warp_pitch", 0)
                 else:
