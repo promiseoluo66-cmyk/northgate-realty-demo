@@ -20,10 +20,10 @@ Complete the existing speed/time workflow by extending its current keyframe grap
 
 ## Design decisions
 - Reuse the existing canonical clip model, linked clip groups, keyframe graph, `timeline.create_freeze_frame` operation and MLT renderer.
-- Preserve backwards compatibility: optional `preserve_pitch` defaults to false; projects without it retain current output.
+- Pitch preservation defaults on for video/audio speed edits, matching the existing pitch-preserving integration acceptance test. Users can explicitly disable it to hear the natural speed-related pitch shift.
 - Constant speed edits preserve the selected source range and recompute timeline duration. When linked AV sync is selected, all linked video/audio clips are updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
 - Speed-curve keyframes can be synchronized to linked audio clips. The same clip-local curve drives the video and audio timewarp. Unsupported mixed combinations remain rejected rather than silently ignored.
-- Pitch compensation is a per-clip boolean, supported by MLT timewarp; no new external dependency.
+- Pitch compensation is a per-clip boolean implemented with MLT's optional `warp_pitch`/ `rbpitch` service. It is validated for speeds of 0.1x or higher; rendering fails clearly if the filter is unavailable.
 - Expose a direct freeze-frame hold action in Studio using the selected video clip, playhead source time, selected overlay track and an explicit hold duration.
 - Existing source media remains unchanged; all edits remain undoable project-model operations.
 
@@ -41,7 +41,7 @@ Complete the existing speed/time workflow by extending its current keyframe grap
 - Constant-speed edits keep the source in/out range and produce the correct new timeline duration.
 - Optional linked AV sync updates compatible linked video/audio clips together or rejects the whole edit without partial mutation.
 - Video and linked audio speed curves use the same keyframes and remain time-aligned in actual MLT output.
-- Pitch compensation is an explicit, validated per-clip choice; default behavior for old projects is unchanged.
+- Pitch compensation is an explicit, validated per-clip choice and defaults on for AV clips; opting out produces the expected speed-related pitch shift.
 - Freeze-frame holds can be created directly from Studio and remain ordinary generated timeline assets.
 - Speed graph remains touch- and keyboard-operable.
 - Real generated-media tests, all regression tests, JavaScript checks and D1 migrations pass.
