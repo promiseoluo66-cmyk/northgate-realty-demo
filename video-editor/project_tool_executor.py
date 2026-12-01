@@ -2661,6 +2661,11 @@ class ProjectToolExecutor:
 
             updated = []
             sync_linked = bool(args.get("sync_linked") and clip.get("group_id"))
+            preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", True)))
+            if preserve_pitch and any(float(frame["value"]) < 0.1 for frame in clip.get("keyframes", []) if frame["property"] == "playback_rate") or (
+                preserve_pitch and float(item["value"]) < 0.1
+            ):
+                raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
             for _, member in targets:
                 if sync_linked:
                     member["playback_rate"] = float(clip.get("playback_rate", 1.0))
@@ -2690,6 +2695,7 @@ class ProjectToolExecutor:
                 ]
                 keyframes.append(deepcopy(item))
                 keyframes.sort(key=lambda entry: (entry["property"], entry["time_us"]))
+                member["preserve_pitch"] = preserve_pitch
                 _refresh_speed_source_range(project, member)
                 updated.append(member["id"])
             return {
