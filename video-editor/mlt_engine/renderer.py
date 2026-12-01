@@ -799,7 +799,10 @@ def compile_render_plan(
                     source_dimensions = _probe_media_dimensions(visual_media_path)
             if not 0.05 <= playback_rate <= 16.0:
                 raise MltRenderError("Playback speed must be between 0.05x and 16x.")
-            if clip.get("preserve_pitch") and (
+            preserve_pitch = bool(clip.get(
+                "preserve_pitch", clip["kind"] in {"video", "audio"}
+            ))
+            if preserve_pitch and (
                 playback_rate < 0.1 or any(
                     frame["property"] == "playback_rate" and float(frame["value"]) < 0.1
                     for frame in clip.get("keyframes", [])
@@ -956,7 +959,7 @@ def compile_render_plan(
                 "render_in_frame": render_in_frame,
                 "render_out_frame": render_out_frame,
                 "playback_rate": playback_rate,
-                "preserve_pitch": bool(clip.get("preserve_pitch", False)),
+                "preserve_pitch": preserve_pitch,
                 "speed_segments": speed_segments,
                 "effects": effects,
                 "transform": clip_transform,
