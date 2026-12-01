@@ -609,4 +609,6 @@ test("Task 3.6 exposes linked speed, pitch compensation and direct freeze holds"
   assert.match(studioScript, /preserve_pitch/);
   assert.match(studioScript, /sync_linked/);
   assert.match(studioScript, /timeline\.create_freeze_frame/);
+  assert.match(studioScript, /setDisabled\("freeze-track", clip\.kind !== "video"/);
+  assert.match(studioScript, /setDisabled\("freeze-duration-seconds", clip\.kind !== "video"/);
 });
