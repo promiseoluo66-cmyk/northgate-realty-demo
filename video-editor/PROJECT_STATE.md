@@ -21,7 +21,7 @@
 
 **Current:** Task 3.6 — Speed and Time Editing (implementation committed; fresh CI verification pending).
 
-Task 3.5 has passed offline implementation and regression acceptance on `video-editor-lab`. Task 3.6 is implemented on the same isolated branch at head `effa7c2cb21c5e11d8d63f073d5374ad1c3cf18b`, but it is not yet accepted: the connected GitHub interface did not expose a fresh push-workflow result, and no local test runner is available in this session. Do not mark Task 3.6 complete until the branch CI run is confirmed successful. Stage 3 remains in progress; Tasks 3.7–3.14 are not complete. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
+Task 3.5 has passed offline implementation and regression acceptance on `video-editor-lab`. Task 3.6 is implemented on the same isolated branch at head `67ee1cb36ae89f963ccee43148034230a5eb0f35`, but it is not yet accepted: the connected GitHub interface did not expose a fresh push-workflow result, and no local test runner is available in this session. Do not mark Task 3.6 complete until the branch CI run is confirmed successful. Stage 3 remains in progress; Tasks 3.7–3.14 are not complete. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
 
 ## Task 3.6 implementation notes
 
