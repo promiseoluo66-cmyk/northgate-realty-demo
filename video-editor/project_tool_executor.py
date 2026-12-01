@@ -347,6 +347,42 @@ def _refresh_speed_source_range(project: dict[str, Any], clip: dict[str, Any]) -
     clip["source_out_us"] = source_out
 
 
+def _frame_aligned_speed_duration(
+    project: dict[str, Any], source_in_us: int, source_out_us: int, requested_rate: float
+) -> tuple[int, float]:
+    """Choose a frame-aligned duration and the closest representable speed."""
+    from mlt_engine.renderer import _frame_at_us
+
+    frame_rate = project["video_profile"]["frame_rate"]
+    fps_num = int(frame_rate["numerator"])
+    fps_den = int(frame_rate["denominator"])
+    source_frames = (
+        _frame_at_us(source_out_us, fps_num, fps_den)
+        - _frame_at_us(source_in_us, fps_num, fps_den)
+    )
+    if source_frames <= 0:
+        raise ProjectToolExecutionError("The selected source range is shorter than one project frame.")
+    ideal_duration_frames = source_frames / requested_rate
+    lower = max(1, int(ideal_duration_frames))
+    upper = max(1, lower + (0 if abs(ideal_duration_frames - lower) < 1e-9 else 1))
+    candidates = []
+    for duration_frames in {lower, upper}:
+        actual_rate = source_frames / duration_frames
+        if 0.05 <= actual_rate <= 16.0:
+            candidates.append((abs(actual_rate - requested_rate), duration_frames, actual_rate))
+    if not candidates:
+        raise ProjectToolExecutionError(
+            "The requested speed cannot be represented at this frame rate for such a short source range."
+        )
+    _, duration_frames, actual_rate = min(candidates, key=lambda item: item[0])
+    if actual_rate < requested_rate * 0.5 or actual_rate > requested_rate * 1.5:
+        raise ProjectToolExecutionError(
+            "The requested speed is too far from a frame-representable speed for this source range."
+        )
+    duration_us = round(duration_frames * 1_000_000 * fps_den / fps_num)
+    return duration_us, actual_rate
+
+
 class ProjectToolExecutor:
     """Execute only the registered project tools against one in-memory project.
 
@@ -2454,15 +2490,16 @@ class ProjectToolExecutor:
                 source_out = int(source_out)
                 if source_out <= source_in:
                     raise ProjectToolExecutionError("The selected source range must have a positive duration.")
-                new_duration = round((source_out - source_in) / rate)
-                if new_duration < 1:
-                    raise ProjectToolExecutionError("The selected speed would make the clip shorter than one microsecond.")
-                proposed.append((member_track, member, source_in, source_out, new_duration))
+                new_duration, actual_rate = _frame_aligned_speed_duration(
+                    project, source_in, source_out, rate
+                )
+                proposed.append((member_track, member, source_in, source_out, new_duration, actual_rate))
 
-            if len({item[4] for item in proposed}) != 1:
-                raise ProjectToolExecutionError("Linked audio/video source ranges must produce the same timeline duration.")
+            if len({item[4] for item in proposed}) != 1 or len({round(item[5], 9) for item in proposed}) != 1:
+                raise ProjectToolExecutionError("Linked audio/video source ranges must produce the same frame-aligned speed and timeline duration.")
             new_duration = proposed[0][4]
-            for member_track, member, _, _, _ in proposed:
+            actual_rate = proposed[0][5]
+            for member_track, member, _, _, _, _ in proposed:
                 new_end = int(member["start_us"]) + new_duration
                 for other in member_track["clips"]:
                     if other["id"] in target_ids:
@@ -2472,10 +2509,10 @@ class ProjectToolExecutor:
                     if int(member["start_us"]) < other_end and other_start < new_end:
                         raise ProjectToolExecutionError("The new speed would overlap another clip on the same track.")
 
-            if preserve_pitch and rate < 0.1:
+            if preserve_pitch and actual_rate < 0.1:
                 raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
-            for _, member, source_in, source_out, duration in proposed:
-                member["playback_rate"] = rate
+            for _, member, source_in, source_out, duration, effective_rate in proposed:
+                member["playback_rate"] = effective_rate
                 member["source_in_us"] = source_in
                 member["source_out_us"] = source_out
                 member["duration_us"] = duration
@@ -2483,7 +2520,8 @@ class ProjectToolExecutor:
             return {
                 "clip_id": clip["id"],
                 "clip_ids": sorted(target_ids),
-                "playback_rate": rate,
+                "requested_playback_rate": rate,
+                "playback_rate": actual_rate,
                 "duration_us": new_duration,
                 "preserve_pitch": preserve_pitch,
             }, True
