@@ -257,7 +257,7 @@ if __name__ == "__main__":
                          "scale": [1, 1, 1], "color": [1, 0, 0, 1]}],
             "camera_path": [
                 {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "up": [0, 0, 1], "fov_deg": 50},
-                {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+                {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "up": [0, 0, 1], "fov_deg": 50},
             ],
         }
         arguments = {"scene_json": json.dumps(scene), "start_us": 0, "track_id": "overlay-track"}
