@@ -169,12 +169,12 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 
 **Status:** `implementation_committed_verification_pending`  
 **Implementation branch:** `video-editor-lab`  
-**Implementation head:** `67ee1cb36ae89f963ccee43148034230a5eb0f35`  
+**Implementation head:** `a435eb92fd38f886918e555719b36deb4c288c3f`  
 **Verification:** Pending. The workflow is configured to run on pushes to this branch, but the connected GitHub interface did not expose the latest push-run result; no local test runner was available in this session. Do not mark this task accepted until the fresh workflow run is confirmed successful.
 
 ### Implemented
 
-- Constant-speed edits retain the source range and recalculate timeline duration. Linked AV clips can be updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
+- Constant-speed edits retain the source range and calculate a frame-aligned timeline duration. If the requested rate cannot fit the project frame grid, the tool returns the closest representable rate. Linked AV clips can be updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
 - Playback-rate keyframes are supported on audio and video. Linked curves synchronize keyframes and base rate, and add/remove/clear operations recalculate source out-points.
 - AV speed edits preserve pitch by default, with an explicit pitch-shift opt-out. The MLT `rbpitch` service is checked before rendering; pitch compensation is rejected below 0.1x.
 - Studio reuses the existing keyframe graph and adds linked speed/pitch controls. The existing freeze-frame operation is exposed through an overlay-track selector, with overlap preflight before still extraction.
