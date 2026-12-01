@@ -21,11 +21,11 @@
 
 **Current:** Task 3.6 — Speed and Time Editing (implementation committed; fresh CI verification pending).
 
-Task 3.5 has passed offline implementation and regression acceptance on `video-editor-lab`. Task 3.6 is implemented on the same isolated branch at head `67ee1cb36ae89f963ccee43148034230a5eb0f35`, but it is not yet accepted: the connected GitHub interface did not expose a fresh push-workflow result, and no local test runner is available in this session. Do not mark Task 3.6 complete until the branch CI run is confirmed successful. Stage 3 remains in progress; Tasks 3.7–3.14 are not complete. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
+Task 3.5 has passed offline implementation and regression acceptance on `video-editor-lab`. Task 3.6 is implemented on the same isolated branch at head `a435eb92fd38f886918e555719b36deb4c288c3f`, but it is not yet accepted: the connected GitHub interface did not expose a fresh push-workflow result, and no local test runner is available in this session. Do not mark Task 3.6 complete until the branch CI run is confirmed successful. Stage 3 remains in progress; Tasks 3.7–3.14 are not complete. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
 
 ## Task 3.6 implementation notes
 
-- Constant speed changes preserve the source in/out range and recalculate timeline duration. Linked video/audio clips can be synchronized atomically; incompatible groups, locked tracks and timeline overlaps fail without partial edits.
+- Constant speed changes preserve the source in/out range and calculate a frame-aligned duration. If the exact requested rate cannot fit the project frame grid, the operation returns the closest representable rate. Linked video/audio clips can be synchronized atomically; incompatible groups, locked tracks and timeline overlaps fail without partial edits.
 - Playback-rate keyframes now work on audio as well as video. Linked speed curves copy keyframes and base rate to both clips, and curve add/remove/clear operations refresh the calculated source out-point.
 - Pitch is preserved by default for AV speed edits, with an explicit pitch-shift opt-out. MLT `rbpitch` availability and its 0.1x lower pitch-compensation limit are checked before rendering.
 - Studio reuses the existing keyframe graph, adds linked speed/pitch controls, and exposes the existing freeze-frame hold operation through an overlay-track selector. Freeze holds reject occupied overlay ranges before frame extraction.
