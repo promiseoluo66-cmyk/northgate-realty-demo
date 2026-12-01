@@ -506,6 +506,7 @@
               value:changedValue?Number(nextValue.toFixed(4)):Number(frame.value),
               interpolation:frame.interpolation || "linear"
             };
+            if (property === "playback_rate") args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
             if (frame.bezier) args.bezier = frame.bezier;
             calls.push({name:"animation.set_keyframe",arguments:args});
             try { await submitOperations(calls); }
@@ -534,6 +535,7 @@
         const nextValue = Math.max(minValue, Math.min(maxValue, Number(frame.value)+delta));
         const args = {clip_id:clip.id,property,time_us:Number(frame.time_us),
           value:Number(nextValue.toFixed(4)),interpolation:frame.interpolation || "linear"};
+        if (property === "playback_rate") args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
         if (frame.bezier) args.bezier=frame.bezier;
         try { await submitOperations([{name:"animation.set_keyframe",arguments:args}]); }
         catch (error) {
@@ -556,6 +558,7 @@
       const value = maxValue - ((y-top)/plotHeight)*(maxValue-minValue);
       const args={clip_id:clip.id,property,time_us:Math.round(time),
         value:Number(value.toFixed(4)),interpolation:byId("keyframe-interpolation")?.value || "linear"};
+      if (property === "playback_rate") args.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
       try { await submitOperations([{name:"animation.set_keyframe",arguments:args}]); }
       catch(error) {
         const status=byId("render-status");
@@ -585,6 +588,7 @@
     const scope = byId("edit-scope");
     if (!host) return;
     host.replaceChildren();
+    populateFreezeTrackSelector();
     document.querySelectorAll(".timeline-clip").forEach((button) => {
       const isSelected = selectedClipIds.has(button.dataset.clipId) || button.dataset.clipId === selectedClipId;
       button.classList.toggle("selected", isSelected);
@@ -624,8 +628,10 @@
           : "Delete this clip and move later clips on the same track left to close the gap.";
     }
     const clipControls = [
-      "clip-start-seconds", "clip-speed", "clip-source-in", "clip-source-out", "clip-slip-offset",
+      "clip-start-seconds", "clip-speed", "clip-preserve-pitch", "clip-sync-linked-speed",
+      "clip-source-in", "clip-source-out", "clip-slip-offset",
       "studio-move-clip", "studio-trim-clip", "studio-slip-clip", "studio-apply-speed", "studio-split-clip",
+      "studio-create-freeze-frame", "freeze-duration-seconds", "freeze-track",
       "studio-duplicate-clip", "studio-delete-clip", "studio-remove-keyframe",
       "studio-toggle-track-enabled", "studio-toggle-track-muted",
       "studio-copy-keyframes", "studio-paste-keyframes", "studio-apply-motion-preset", "clip-framing",
@@ -638,7 +644,7 @@
       "clip-flip-horizontal", "clip-flip-vertical",
       "studio-apply-framing", "studio-apply-transform", "studio-reset-transform", "studio-render-3d-scene",
       "keyframe-property", "keyframe-value", "keyframe-interpolation",
-      "keyframe-time", "studio-add-keyframe"
+      "keyframe-time", "keyframe-sync-linked-speed", "studio-add-keyframe"
     ];
     clipControls.forEach((id) => { if (byId(id)) byId(id).disabled = !selected; });
     if (!selected) {
@@ -708,6 +714,7 @@
     }
     setValue("clip-start-seconds", Number(clip.start_us || 0) / 1000000);
     setValue("clip-speed", Number(clip.playback_rate || 1));
+    if (byId("clip-preserve-pitch")) byId("clip-preserve-pitch").checked = Boolean(clip.preserve_pitch);
     setValue("clip-source-in", Number(clip.source_in_us || 0) / 1000000);
     setValue("clip-source-out", Number(clip.source_out_us ??
       (Number(clip.source_in_us || 0) + Number(clip.duration_us || 0) * Number(clip.playback_rate || 1))) / 1000000);
@@ -763,10 +770,17 @@
       const textAnimationProperties = new Set([
         "position_x", "position_y", "scale_x", "scale_y", "rotation_deg", "opacity"
       ]);
+      const audioProperties = new Set(["playback_rate", "volume_db"]);
       Array.from(keyframeProperty.options).forEach((option) => {
-        option.disabled = clip.kind === "text" && !textAnimationProperties.has(option.value);
+        option.disabled = clip.kind === "text"
+          ? !textAnimationProperties.has(option.value)
+          : clip.kind === "audio"
+            ? !audioProperties.has(option.value)
+            : clip.kind === "image" && option.value === "playback_rate"
+              || clip.kind === "video" && option.value === "volume_db";
       });
       if (clip.kind === "text") keyframeProperty.value = "opacity";
+      if (clip.kind === "audio") keyframeProperty.value = "playback_rate";
     }
     syncKeyframeInterpolationControl();
     ["clip-crop-x", "clip-crop-y", "clip-crop-width", "clip-crop-height",
@@ -775,8 +789,14 @@
     setDisabled("clip-horizontal", !visual);
     ["clip-position-x","clip-position-y","clip-scale-x","clip-scale-y","clip-rotation","clip-opacity","studio-apply-transform"]
       .forEach((id) => setDisabled(id, !visual));
-    setDisabled("clip-speed", !["video","audio"].includes(clip.kind));
-    setDisabled("studio-slip-clip", !["video","audio"].includes(clip.kind));
+    const avClip = ["video", "audio"].includes(clip.kind);
+    const hasLinkedGroup = Boolean(clip.group_id);
+    setDisabled("clip-speed", !avClip);
+    setDisabled("clip-preserve-pitch", !avClip);
+    setDisabled("clip-sync-linked-speed", !avClip || !hasLinkedGroup);
+    setDisabled("keyframe-sync-linked-speed", !avClip || !hasLinkedGroup);
+    setDisabled("studio-create-freeze-frame", clip.kind !== "video" || !byId("freeze-track")?.value);
+    setDisabled("studio-slip-clip", !avClip);
     ["clip-source-in","clip-source-out","studio-trim-clip"].forEach((id) =>
       setDisabled(id, clip.kind === "text"));
     if (byId("studio-delete-clip")) byId("studio-delete-clip").textContent = "Delete clip";
@@ -785,6 +805,23 @@
         ". AI requests will include this clip as the intended target. Direct controls apply registered operations to this clip.";
     }
     renderKeyframeGraph();
+  }
+
+  function populateFreezeTrackSelector() {
+    const select = byId("freeze-track");
+    if (!select || !currentProject) return;
+    const previous = select.value;
+    const tracks = (currentProject.tracks || []).filter(track =>
+      track.type === "overlay" && track.locked !== true
+    );
+    select.replaceChildren();
+    tracks.forEach(track => {
+      const option = document.createElement("option");
+      option.value = track.id;
+      option.textContent = track.name;
+      select.append(option);
+    });
+    if (tracks.some(track => track.id === previous)) select.value = previous;
   }
 
   function populate3DTrackSelector() {
@@ -798,6 +835,7 @@
       option.value=track.id;option.textContent=track.name;
       select.append(option);
     });
+    populateFreezeTrackSelector();
   }
 
   function renderTimeline() {
@@ -2240,7 +2278,39 @@
   click("studio-apply-speed", () => {
     const item = selected(); if (!item) throw new Error("Select a clip first.");
     return run([{name:"clip.set_speed",arguments:{
-      clip_id:item.clip.id,playback_rate:numeric("clip-speed")
+      clip_id:item.clip.id,
+      playback_rate:numeric("clip-speed"),
+      sync_linked:Boolean(byId("clip-sync-linked-speed")?.checked),
+      preserve_pitch:Boolean(byId("clip-preserve-pitch")?.checked)
+    }}]);
+  });
+  click("studio-create-freeze-frame", () => {
+    const item = selected();
+    if (!item || item.clip.kind !== "video") {
+      throw new Error("Select a video clip to create a freeze-frame hold.");
+    }
+    const clip = item.clip;
+    if ((clip.keyframes || []).some(frame => frame.property === "playback_rate")) {
+      throw new Error("Freeze-frame placement on a speed-ramped clip is not supported yet.");
+    }
+    const localUs = Math.round(playheadUs - Number(clip.start_us || 0));
+    if (localUs < 0 || localUs >= Number(clip.duration_us || 0)) {
+      throw new Error("Move the playhead inside the selected video clip first.");
+    }
+    const trackId = byId("freeze-track")?.value;
+    const overlay = (currentProject?.tracks || []).find(track =>
+      track.id === trackId && track.type === "overlay" && track.locked !== true
+    );
+    if (!overlay) throw new Error("Choose an unlocked overlay track for the freeze hold.");
+    const durationUs = secondsToUs(numeric("freeze-duration-seconds"));
+    if (durationUs < 1 || durationUs > 600000000) {
+      throw new Error("Freeze-frame duration must be between 0.000001 and 600 seconds.");
+    }
+    const sourceTimestampUs = Number(clip.source_in_us || 0) +
+      Math.round(localUs * Number(clip.playback_rate || 1));
+    return run([{name:"timeline.create_freeze_frame",arguments:{
+      media_id:clip.media_id,track_id:overlay.id,timestamp_us:sourceTimestampUs,
+      start_us:playheadUs,duration_us:durationUs
     }}]);
   });
   click("studio-split-clip", () => {
@@ -2340,10 +2410,12 @@
   click("studio-add-keyframe", () => {
     const item = selected(); if (!item) throw new Error("Select a clip first.");
     const property = byId("keyframe-property").value;
-    return run([{name:"animation.set_keyframe",arguments:{
+    const arguments_ = {
       clip_id:item.clip.id,property,time_us:secondsToUs(numeric("keyframe-time")),
       value:numeric("keyframe-value"),interpolation:byId("keyframe-interpolation").value
-    }}]);
+    };
+    if (property === "playback_rate") arguments_.sync_linked = Boolean(byId("keyframe-sync-linked-speed")?.checked);
+    return run([{name:"animation.set_keyframe",arguments:arguments_}]);
   });
   click("studio-remove-keyframe", () => {
     const item = selected(); if (!item) throw new Error("Select a clip first.");
