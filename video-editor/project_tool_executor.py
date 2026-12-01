@@ -2718,7 +2718,7 @@ class ProjectToolExecutor:
                              "crop_width", "crop_height", "volume_db"}
                 if any(frame["property"] in forbidden for frame in member.get("keyframes", [])):
                     raise ProjectToolExecutionError(
-                        "Speed curves cannot be combined with visual animation or audio volume automation."
+                        "Speed curves cannot yet be combined with visual animation or audio volume automation."
                     )
                 keyframes = member.setdefault("keyframes", [])
                 keyframes[:] = [
@@ -2802,7 +2802,7 @@ class ProjectToolExecutor:
                 ]
                 if not matches:
                     raise ProjectToolExecutionError(
-                        "A linked clip is missing the keyframe selected for removal."
+                        "No keyframe exists on the selected clip or one of its linked clips."
                     )
                 matching_counts.append(len(matches))
             sync_linked = prop == "playback_rate" and bool(args.get("sync_linked") and clip.get("group_id"))
