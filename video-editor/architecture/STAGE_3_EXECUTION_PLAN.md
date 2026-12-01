@@ -169,7 +169,7 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 
 **Status:** `implementation_committed_verification_pending`  
 **Implementation branch:** `video-editor-lab`  
-**Implementation head:** `effa7c2cb21c5e11d8d63f073d5374ad1c3cf18b`  
+**Implementation head:** `67ee1cb36ae89f963ccee43148034230a5eb0f35`  
 **Verification:** Pending. The workflow is configured to run on pushes to this branch, but the connected GitHub interface did not expose the latest push-run result; no local test runner was available in this session. Do not mark this task accepted until the fresh workflow run is confirmed successful.
 
 ### Implemented
