@@ -1162,6 +1162,24 @@ class EditorToolExpansionTests(unittest.TestCase):
             })
         self.assertEqual(len(self.executor.get_project()["assets"]), before_assets)
 
+
+    def test_constant_speed_snaps_high_speed_to_frame_representable_rate(self):
+        project = self.executor.get_project()
+        project["assets"][0]["duration_us"] = 4_000_000
+        project["tracks"][0]["clips"][0].update({
+            "duration_us": 4_000_000, "source_in_us": 0,
+            "source_out_us": 4_000_000, "playback_rate": 1.0,
+        })
+        self.executor = ProjectToolExecutor(project)
+        self.run_tool("clip.set_speed", {
+            "clip_id": "main-clip", "playback_rate": 16.0,
+            "preserve_pitch": False,
+        })
+        clip = self.executor.get_project()["tracks"][0]["clips"][0]
+        self.assertEqual(clip["source_out_us"], 4_000_000)
+        self.assertEqual(clip["duration_us"], 280_000)
+        self.assertAlmostEqual(clip["playback_rate"], 100 / 7, places=8)
+
     def test_constant_speed_rejects_overlap_without_partial_changes(self):
         project = self.executor.get_project()
         next_clip = dict(project["tracks"][0]["clips"][0])
