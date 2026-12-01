@@ -10,6 +10,8 @@ def sample_scene():
     return {
         "schema_version": 1,
         "name": "Camera path test",
+        "units": "meters",
+        "coordinate_system": "right_handed_z_up",
         "width": 320,
         "height": 180,
         "fps": 12,
@@ -37,6 +39,7 @@ def test_valid_scene_is_normalized_without_mutating_input():
 
 @pytest.mark.parametrize("mutate", [
     lambda s: s.update(schema_version=2),
+    lambda s: s.update(units="feet"),
     lambda s: s.update(width=99999),
     lambda s: s["objects"].append(dict(s["objects"][0])),
     lambda s: s["camera_path"].append(dict(s["camera_path"][0])),
@@ -62,3 +65,4 @@ def test_blender_renders_real_camera_path_frames_and_mp4(tmp_path):
     assert len(result["frame_sha256"]) == 12
     assert len(set(result["frame_sha256"])) > 1
     assert result["renderer"] == "blender"
+    assert result["duration_seconds"] == pytest.approx(1.0, abs=0.1)

@@ -133,7 +133,8 @@ class EditorToolExpansionTests(unittest.TestCase):
         from unittest.mock import patch
 
         scene = {
-            "schema_version": 1, "name": "Test scene", "width": 320, "height": 180,
+            "schema_version": 1, "name": "Test scene", "units": "meters",
+            "coordinate_system": "right_handed_z_up", "width": 320, "height": 180,
             "fps": 12, "duration_frames": 12,
             "objects": [{"id": "cube", "type": "cube", "position": [0, 0, 0],
                          "scale": [1, 1, 1], "color": [0.8, 0.2, 0.1, 1]}],

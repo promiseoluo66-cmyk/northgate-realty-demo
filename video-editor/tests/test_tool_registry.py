@@ -250,7 +250,8 @@ if __name__ == "__main__":
     def test_3d_scene_render_tool_has_strict_input_and_is_user_initiated(self):
         import json
         scene = {
-            "schema_version": 1, "name": "Scene", "width": 320, "height": 180,
+            "schema_version": 1, "name": "Scene", "units": "meters",
+            "coordinate_system": "right_handed_z_up", "width": 320, "height": 180,
             "fps": 12, "duration_frames": 12,
             "objects": [{"id": "cube", "type": "cube", "position": [0, 0, 0],
                          "scale": [1, 1, 1], "color": [1, 0, 0, 1]}],

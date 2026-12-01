@@ -22,7 +22,7 @@ MAX_DIMENSION = 1280
 MAX_OUTPUT_BYTES = 300 * 1024 * 1024
 MAX_RENDER_SECONDS = 600
 _ALLOWED_OBJECTS = {"cube", "sphere", "plane"}
-_SCENE_KEYS = {"schema_version", "name", "width", "height", "fps", "duration_frames", "objects", "camera_path"}
+_SCENE_KEYS = {"schema_version", "name", "units", "coordinate_system", "width", "height", "fps", "duration_frames", "objects", "camera_path"}
 _OBJECT_KEYS = {"id", "type", "position", "scale", "color"}
 _CAMERA_KEYS = {"frame", "position", "target", "up", "fov_deg"}
 
@@ -47,6 +47,8 @@ def validate_scene3d(document: Any) -> dict[str, Any]:
         raise Scene3DValidationError("3D scene must contain only the supported version 1 fields.")
     if document["schema_version"] != 1:
         raise Scene3DValidationError("Only 3D scene schema version 1 is supported.")
+    if document["units"] != "meters" or document["coordinate_system"] != "right_handed_z_up":
+        raise Scene3DValidationError("Scene coordinates must use meters and a right-handed Z-up coordinate system.")
     name = document["name"]
     if not isinstance(name, str) or not name.strip() or len(name) > 100:
         raise Scene3DValidationError("Scene name must contain 1 to 100 characters.")
@@ -116,7 +118,8 @@ def validate_scene3d(document: Any) -> dict[str, Any]:
         raise Scene3DValidationError("Camera path must end at the final scene frame.")
 
     return {
-        "schema_version": 1, "name": name.strip(), "width": width, "height": height,
+        "schema_version": 1, "name": name.strip(), "units": "meters",
+        "coordinate_system": "right_handed_z_up", "width": width, "height": height,
         "fps": fps, "duration_frames": frames, "objects": normalized_objects,
         "camera_path": normalized_path,
     }
