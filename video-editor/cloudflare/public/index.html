@@ -375,6 +375,8 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
     <div class="edit-grid">
       <label for="clip-start-seconds">Timeline start (seconds)<input id="clip-start-seconds" type="number" min="0" step="0.01"></label>
       <label for="clip-speed">Playback speed<input id="clip-speed" type="number" min="0.05" max="16" step="0.05"></label>
+      <label class="checkline" for="clip-preserve-pitch"><input id="clip-preserve-pitch" type="checkbox"> Preserve audio pitch when speed changes</label>
+      <label class="checkline" for="clip-sync-linked-speed"><input id="clip-sync-linked-speed" type="checkbox"> Sync speed with linked audio/video clips</label>
       <label for="clip-source-in">Source in (seconds)<input id="clip-source-in" type="number" min="0" step="0.01"></label>
       <label for="clip-source-out">Source out (seconds)<input id="clip-source-out" type="number" min="0.01" step="0.01"></label>
       <label for="clip-slip-offset">Slip source offset (seconds, + or −)<input id="clip-slip-offset" type="number" step="0.01" value="0.5"></label>
@@ -420,6 +422,15 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <button class="btn secondary" id="studio-reset-transform" type="button">Reset transform to defaults</button>
     </div>
   </div>
+  <div class="edit-section" aria-label="Freeze frame hold">
+    <h3>Freeze-frame hold</h3>
+    <p class="hint">Create a still-image hold from the selected video at the playhead. Choose an unlocked overlay track and a hold duration.</p>
+    <div class="edit-grid">
+      <label for="freeze-track">Overlay track<select id="freeze-track"></select></label>
+      <label for="freeze-duration-seconds">Hold duration (seconds)<input id="freeze-duration-seconds" type="number" min="0.04" max="600" step="0.1" value="1.5"></label>
+    </div>
+    <div class="edit-actions"><button class="btn secondary" id="studio-create-freeze-frame" type="button">Create freeze-frame hold</button></div>
+  </div>
   <div class="edit-section">
     <h3>Animation keyframe</h3>
     <div class="edit-grid">
@@ -434,6 +445,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="keyframe-value">Value<input id="keyframe-value" type="number" step="0.01"></label>
       <label for="keyframe-interpolation">Interpolation<select id="keyframe-interpolation"><option value="linear">Linear</option><option value="hold">Hold</option><option value="ease_in">Ease in cubic</option><option value="ease_out">Ease out cubic</option><option value="ease_in_out">Ease in/out cubic</option><option value="ease_in_quad">Ease in quadratic</option><option value="ease_out_quad">Ease out quadratic</option><option value="ease_in_out_quad">Ease in/out quadratic</option><option value="ease_in_quart">Ease in quartic</option><option value="ease_out_quart">Ease out quartic</option><option value="ease_in_out_quart">Ease in/out quartic</option><option value="smoothstep">Smoothstep</option></select></label>
       <label for="keyframe-time">Local clip time (seconds)<input id="keyframe-time" type="number" min="0" step="0.01"></label>
+      <label class="checkline" for="keyframe-sync-linked-speed"><input id="keyframe-sync-linked-speed" type="checkbox"> Apply speed keyframes to linked audio/video clips</label>
     </div>
     <div class="edit-actions">
       <button class="btn secondary" id="studio-add-keyframe" type="button">Add / replace keyframe</button>
