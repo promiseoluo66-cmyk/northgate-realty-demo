@@ -311,6 +311,42 @@ def _prune_clip_groups(project: dict[str, Any], removed_clip_ids: set[str]) -> N
             groups.remove(group)
 
 
+def _refresh_speed_source_range(project: dict[str, Any], clip: dict[str, Any]) -> None:
+    """Keep the source out-point consistent with the clip's current speed curve."""
+    from mlt_engine.renderer import _compile_speed_segments, _frame_at_us
+
+    profile = project["video_profile"]
+    fps_num = int(profile["fps_numerator"])
+    fps_den = int(profile["fps_denominator"])
+    start_frame = _frame_at_us(int(clip["start_us"]), fps_num, fps_den)
+    end_frame = _frame_at_us(
+        int(clip["start_us"]) + int(clip["duration_us"]), fps_num, fps_den
+    )
+    source_in = int(clip.get("source_in_us", 0))
+    source_in_frame = _frame_at_us(source_in, fps_num, fps_den)
+    speed_frames = [
+        frame for frame in clip.get("keyframes", [])
+        if frame.get("property") == "playback_rate"
+    ]
+    if speed_frames:
+        _, source_frames = _compile_speed_segments(
+            clip, end_frame - start_frame, fps_num, fps_den, source_in_frame
+        )
+    else:
+        source_frames = (end_frame - start_frame) * float(clip.get("playback_rate", 1.0))
+    source_out = source_in + round(source_frames * 1_000_000 * fps_den / fps_num)
+    asset = next((entry for entry in project["assets"]
+                  if entry["id"] == clip["media_id"]), None)
+    if asset is None:
+        raise ProjectToolExecutionError("The speed-curve source asset no longer exists.")
+    asset_duration = asset.get("duration_us")
+    if asset_duration is not None and source_out > int(asset_duration):
+        raise ProjectToolExecutionError(
+            "The speed curve needs more source media than this asset contains."
+        )
+    clip["source_out_us"] = source_out
+
+
 class ProjectToolExecutor:
     """Execute only the registered project tools against one in-memory project.
 
@@ -2590,26 +2626,7 @@ class ProjectToolExecutor:
                 ]
                 keyframes.append(deepcopy(item))
                 keyframes.sort(key=lambda entry: (entry["property"], entry["time_us"]))
-                start_frame = _frame_at_us(int(member["start_us"]), fps_num, fps_den)
-                end_frame = _frame_at_us(
-                    int(member["start_us"]) + int(member["duration_us"]), fps_num, fps_den
-                )
-                source_in = int(member.get("source_in_us", 0))
-                source_in_frame = _frame_at_us(source_in, fps_num, fps_den)
-                _, source_frames = _compile_speed_segments(
-                    member, end_frame - start_frame, fps_num, fps_den, source_in_frame
-                )
-                source_out = source_in + round(source_frames * 1_000_000 * fps_den / fps_num)
-                asset = next((entry for entry in project["assets"]
-                              if entry["id"] == member["media_id"]), None)
-                if asset is None:
-                    raise ProjectToolExecutionError("The speed-curve source asset no longer exists.")
-                asset_duration = asset.get("duration_us")
-                if asset_duration is not None and source_out > int(asset_duration):
-                    raise ProjectToolExecutionError(
-                        "The speed curve needs more source media than this asset contains."
-                    )
-                member["source_out_us"] = source_out
+                _refresh_speed_source_range(project, member)
                 updated.append(member["id"])
             return {
                 "clip_id": clip["id"],
@@ -2620,17 +2637,35 @@ class ProjectToolExecutor:
         if name == "animation.clear_keyframes":
             _, clip = self._find_clip(project, args["clip_id"])
             property_name = args.get("property")
-            before = clip.get("keyframes", [])
-            if property_name is None:
-                removed = len(before)
-                clip["keyframes"] = []
-            else:
-                clip["keyframes"] = [
-                    item for item in before if item["property"] != property_name
-                ]
-                removed = len(before) - len(clip["keyframes"])
+            targets = [clip]
+            if property_name == "playback_rate" and args.get("sync_linked") and clip.get("group_id"):
+                group = next((entry for entry in project.get("clip_groups", [])
+                              if entry.get("id") == clip["group_id"]), None)
+                if group is None:
+                    raise ProjectToolExecutionError("The selected linked group no longer exists.")
+                targets = []
+                for member_id in group["clip_ids"]:
+                    _, member = self._find_clip(project, member_id)
+                    if member["kind"] not in {"video", "audio"}:
+                        raise ProjectToolExecutionError("Linked speed sync only supports video/audio clips.")
+                    targets.append(member)
+            removed = 0
+            for member in targets:
+                before = member.get("keyframes", [])
+                if property_name is None:
+                    count = len(before)
+                    member["keyframes"] = []
+                else:
+                    member["keyframes"] = [
+                        item for item in before if item["property"] != property_name
+                    ]
+                    count = len(before) - len(member["keyframes"])
+                removed += count
+                if property_name == "playback_rate":
+                    _refresh_speed_source_range(project, member)
             return {
                 "clip_id": clip["id"],
+                "clip_ids": sorted(member["id"] for member in targets),
                 "property": property_name,
                 "removed": removed,
             }, bool(removed)
@@ -2639,20 +2674,39 @@ class ProjectToolExecutor:
             _, clip = self._find_clip(project, args["clip_id"])
             prop = args["property"]
             at = args["time_us"]
-            keyframes = clip.get("keyframes", [])
-            matching = [
-                item for item in keyframes
-                if item["property"] == prop and int(item["time_us"]) == at
-            ]
-            if not matching:
-                raise ProjectToolExecutionError(
-                    "No keyframe exists for that property at the selected time."
-                )
-            clip["keyframes"] = [
-                item for item in keyframes
-                if not (item["property"] == prop and int(item["time_us"]) == at)
-            ]
-            return {"clip_id": clip["id"], "removed": len(matching),
+            targets = [clip]
+            if prop == "playback_rate" and args.get("sync_linked") and clip.get("group_id"):
+                group = next((entry for entry in project.get("clip_groups", [])
+                              if entry.get("id") == clip["group_id"]), None)
+                if group is None:
+                    raise ProjectToolExecutionError("The selected linked group no longer exists.")
+                targets = []
+                for member_id in group["clip_ids"]:
+                    _, member = self._find_clip(project, member_id)
+                    if member["kind"] not in {"video", "audio"}:
+                        raise ProjectToolExecutionError("Linked speed sync only supports video/audio clips.")
+                    targets.append(member)
+            matching_counts = []
+            for member in targets:
+                matches = [
+                    item for item in member.get("keyframes", [])
+                    if item["property"] == prop and int(item["time_us"]) == at
+                ]
+                if not matches:
+                    raise ProjectToolExecutionError(
+                        "A linked clip is missing the keyframe selected for removal."
+                    )
+                matching_counts.append(len(matches))
+            for member in targets:
+                member["keyframes"] = [
+                    item for item in member.get("keyframes", [])
+                    if not (item["property"] == prop and int(item["time_us"]) == at)
+                ]
+                if prop == "playback_rate":
+                    _refresh_speed_source_range(project, member)
+            return {"clip_id": clip["id"],
+                    "clip_ids": sorted(member["id"] for member in targets),
+                    "removed": sum(matching_counts),
                     "property": prop, "time_us": at}, True
 
         if name == "effect.add":
