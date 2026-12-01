@@ -644,6 +644,8 @@ TOOL_DEFINITIONS = (
         _schema({
             "clip_id": _field("string", max_length=64),
             "playback_rate": _field("number", minimum=0.05, maximum=16),
+            "sync_linked": _field("boolean"),
+            "preserve_pitch": _field("boolean"),
         }, ("clip_id", "playback_rate")),
     ),
     ToolDefinition(
@@ -704,6 +706,7 @@ TOOL_DEFINITIONS = (
                 "ease_in_quart", "ease_out_quart", "ease_in_out_quart",
                 "smoothstep", "bezier",
             )),
+            "sync_linked": _field("boolean"),
             "bezier": _field("object", nested={
                 "properties": {
                     "x1": _field("number", minimum=0, maximum=1),
