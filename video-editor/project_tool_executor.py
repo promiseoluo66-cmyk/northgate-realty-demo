@@ -2391,10 +2391,10 @@ class ProjectToolExecutor:
                 updated_ids = []
                 for _, member in targets:
                     if member["id"] != clip["id"]:
-                        forbidden = {"volume_db"} if member["kind"] == "audio" else {
-                            "position_x", "position_y", "scale_x", "scale_y",
-                            "rotation_deg", "opacity", "crop_x", "crop_y",
-                            "crop_width", "crop_height",
+                        forbidden = {
+                            "volume_db", "position_x", "position_y", "scale_x",
+                            "scale_y", "rotation_deg", "opacity", "crop_x",
+                            "crop_y", "crop_width", "crop_height",
                         }
                         if member.get("effects") or any(
                             frame["property"] in forbidden for frame in member.get("keyframes", [])
@@ -2406,6 +2406,7 @@ class ProjectToolExecutor:
                         ] + deepcopy(curve)
                         member["keyframes"].sort(key=lambda frame: (frame["property"], frame["time_us"]))
                         _refresh_speed_source_range(project, member)
+                    member["playback_rate"] = rate
                     member["preserve_pitch"] = preserve_pitch
                     updated_ids.append(member["id"])
                 return {
