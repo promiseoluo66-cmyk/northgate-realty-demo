@@ -1974,6 +1974,7 @@ def render_project(
     profile.set_frame_rate(plan["fps_num"], plan["fps_den"])
     profile.set_progressive(1)
     profile.set_explicit(1)
+    pitch_filter_probe = None
 
     playlists: list[Any] = []
     visual_track_indexes: list[int] = []
@@ -2074,11 +2075,12 @@ def render_project(
                     # compensation. Fail clearly if the optional rbpitch
                     # service is missing instead of silently shifting pitch.
                     if clip.get("preserve_pitch"):
-                        pitch_filter = mlt.Filter(profile, "rbpitch")
-                        if not pitch_filter.is_valid():
-                            raise MltRenderError(
-                                "Pitch preservation requires the MLT rbpitch filter."
-                            )
+                        if pitch_filter_probe is None:
+                            pitch_filter_probe = mlt.Filter(profile, "rbpitch")
+                            if not pitch_filter_probe.is_valid():
+                                raise MltRenderError(
+                                    "Pitch preservation requires the MLT rbpitch filter."
+                                )
                         producer.set("warp_pitch", 1)
                     else:
                         producer.set("warp_pitch", 0)
