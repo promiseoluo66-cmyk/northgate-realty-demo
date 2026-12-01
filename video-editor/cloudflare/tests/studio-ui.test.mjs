@@ -572,3 +572,18 @@ test("2D camera-move presets are restricted to video and image clips", () => {
   assert.match(studioScript, /position_y/);
   assert.match(studioScript, /rotation_deg/);
 });
+
+test("Transform reset restores neutral visual values without clearing crop or keyframes", () => {
+  assert.match(html, /id="studio-reset-transform"/);
+  assert.match(studioScript, /position_x:0,position_y:0,scale_x:1,scale_y:1/);
+  assert.match(studioScript, /Crop, framing and keyframes will be preserved/);
+});
+test("Keyframe graph draws eased curves and playhead, and refuses time collisions", () => {
+  assert.match(studioScript, /const easing=\(t,mode\)/);
+  assert.match(studioScript, /playheadLocal/);
+  assert.match(studioScript, /A keyframe already exists at that time/);
+});
+test("2D camera presets are explicitly labelled as 2D transform effects", () => {
+  assert.match(studioScript, /Handheld shake is a 2D transform effect, not a 3D camera simulation/);
+  assert.match(studioScript, /Remove existing transform keyframes before applying a camera movement preset/);
+});

@@ -414,8 +414,32 @@
       svg.append(label);
     }
     if (keyframes.length) {
-      const points = keyframes.map((frame) => xFor(frame.time_us) + "," + yFor(frame.value)).join(" ");
-      svg.append(svgNode("polyline", {points,class:"graph-line"}));
+      const easing=(t,mode)=>{
+        t=Math.max(0,Math.min(1,t));if(mode==="hold")return 0;
+        if(mode==="ease_in"||mode==="ease_in_cubic")return t*t*t;
+        if(mode==="ease_out"||mode==="ease_out_cubic")return 1-Math.pow(1-t,3);
+        if(mode==="ease_in_out"||mode==="ease_in_out_cubic")return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+        if(mode==="ease_in_quad")return t*t;if(mode==="ease_out_quad")return 1-(1-t)*(1-t);
+        if(mode==="ease_in_out_quad")return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+        if(mode==="ease_in_quart")return t*t*t*t;if(mode==="ease_out_quart")return 1-Math.pow(1-t,4);
+        if(mode==="ease_in_out_quart")return t<.5?8*t*t*t*t:1-Math.pow(-2*t+2,4)/2;
+        if(mode==="smoothstep")return t*t*(3-2*t);return t;
+      };
+      const samples=[];
+      for(let i=0;i<keyframes.length-1;i++){
+        const left=keyframes[i],right=keyframes[i+1],mode=left.interpolation||"linear";
+        for(let step=0;step<=24;step++){if(i&&step===0)continue;const t=step/24,e=easing(t,mode);
+          const time=Number(left.time_us)+(Number(right.time_us)-Number(left.time_us))*t;
+          const value=Number(left.value)+(Number(right.value)-Number(left.value))*e;
+          samples.push(xFor(time)+","+yFor(value));}
+      }
+      if(keyframes.length===1)samples.push(xFor(keyframes[0].time_us)+","+yFor(keyframes[0].value));
+      svg.append(svgNode("polyline",{points:samples.join(" "),class:"graph-line"}));
+    }
+    const playheadLocal=Math.max(0,Math.min(duration,playheadUs-Number(clip.start_us||0)));
+    if(playheadLocal>=panUs&&playheadLocal<=panUs+visibleDuration){
+      const markerX=xFor(playheadLocal);
+      svg.append(svgNode("line",{x1:markerX,y1:top,x2:markerX,y2:height-bottom,stroke:"#ffcf70","stroke-width":2,"stroke-dasharray":"4 3","aria-hidden":"true"}));
     }
     keyframes.forEach((frame) => {
       const point = svgNode("circle", {
@@ -460,6 +484,11 @@
           const movedTime = Number.isSafeInteger(nextTime) && nextTime !== Number(frame.time_us);
           const changedValue = Number.isFinite(nextValue) && Math.abs(nextValue-Number(frame.value)) > 0.0001;
           if (movedTime || changedValue) {
+            if(movedTime&&keyframes.some(other=>other!==frame&&Number(other.time_us)===nextTime)){
+              const status=byId("render-status");
+              if(status){status.textContent="A keyframe already exists at that time. Move to an empty time to avoid replacing it.";status.className="status error";}
+              renderKeyframeGraph();return;
+            }
             const calls = [];
             if (movedTime) calls.push({name:"animation.remove_keyframe",arguments:{
               clip_id:clip.id,property,time_us:Number(frame.time_us)
@@ -599,7 +628,7 @@
       "clip-scale-x", "clip-scale-y", "clip-rotation",
       "clip-opacity", "clip-anchor-x", "clip-anchor-y",
       "clip-flip-horizontal", "clip-flip-vertical",
-      "studio-apply-framing", "studio-apply-transform",
+      "studio-apply-framing", "studio-apply-transform", "studio-reset-transform",
       "keyframe-property", "keyframe-value", "keyframe-interpolation",
       "keyframe-time", "studio-add-keyframe"
     ];
@@ -2276,6 +2305,16 @@
       flip_vertical:Boolean(byId("clip-flip-vertical").checked)
     }}]);
   });
+  click("studio-reset-transform", () => {
+    const item=selected(); if(!item)throw new Error("Select a clip first.");
+    if(!["video","image"].includes(item.clip.kind))throw new Error("Only video/image clips support visual transforms.");
+    if(!window.confirm("Reset position, scale, rotation, opacity, pivot and flips? Crop, framing and keyframes will be preserved."))return;
+    return run([{name:"clip.set_transform",arguments:{
+      clip_id:item.clip.id,position_x:0,position_y:0,scale_x:1,scale_y:1,
+      rotation_deg:0,opacity:1,anchor_x:0.5,anchor_y:0.5,
+      flip_horizontal:false,flip_vertical:false
+    }}]);
+  });
   click("studio-add-keyframe", () => {
     const item = selected(); if (!item) throw new Error("Select a clip first.");
     const property = byId("keyframe-property").value;
@@ -2360,6 +2399,29 @@
       if(!["video","image"].includes(clip.kind))throw new Error("Pan presets require a video or image clip.");
       const from=preset==="pan_left"?80:-80;
       add("position_x",0,from,"ease_in_out");add("position_x",windowUs,0,"ease_in_out");
+    }else if(["dolly_in","dolly_out","tilt_up_2d","tilt_down_2d","handheld_shake"].includes(preset)){
+      if(!["video","image"].includes(clip.kind))throw new Error("Camera movement presets require a video or image clip.");
+      if(clip.keyframes?.some(frame=>["position_x","position_y","scale_x","scale_y","rotation_deg"].includes(frame.property))){
+        throw new Error("Remove existing transform keyframes before applying a camera movement preset.");
+      }
+      const start=0,end=windowUs;
+      if(preset==="dolly_in"||preset==="dolly_out"){
+        const from=preset==="dolly_in"?1:1.16,to=preset==="dolly_in"?1.16:1;
+        add("scale_x",start,from,"ease_in_out");add("scale_x",end,to,"ease_in_out");
+        add("scale_y",start,from,"ease_in_out");add("scale_y",end,to,"ease_in_out");
+      }else if(preset==="tilt_up_2d"||preset==="tilt_down_2d"){
+        const direction=preset==="tilt_up_2d"?-1:1;
+        add("rotation_deg",start,0,"ease_in_out");add("rotation_deg",end,direction*3,"ease_in_out");
+        add("position_y",start,0,"ease_in_out");add("position_y",end,direction*-10,"ease_in_out");
+      }else{
+        // Handheld shake is a 2D transform effect, not a 3D camera simulation.
+        const samples=[[0,0,0],[.18,7,-1.2],[.36,-6,1],[.54,5,-.8],[.72,-4,.6],[.88,2,-.3],[1,0,0]];
+        for(const [ratio,x,rotation] of samples){
+          const time=Math.round(end*ratio);
+          add("position_x",time,x,"linear");add("position_y",time,Math.round(-x*.55),"linear");
+          add("rotation_deg",time,rotation,"linear");
+        }
+      }
     }else if(preset==="crop_reveal"){
       if(!["video","image"].includes(clip.kind))throw new Error("Animated crop requires a video or image clip.");
       if(clip.framing)throw new Error("Clear automatic framing before using an animated crop preset.");
