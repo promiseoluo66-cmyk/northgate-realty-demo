@@ -334,7 +334,12 @@ def _refresh_speed_source_range(project: dict[str, Any], clip: dict[str, Any]) -
         )
     else:
         source_frames = (end_frame - start_frame) * float(clip.get("playback_rate", 1.0))
-    source_out = source_in + round(source_frames * 1_000_000 * fps_den / fps_num)
+    # Source consumption is rendered in whole project frames. Round the
+    # accumulated fractional frame count once, then convert that frame boundary
+    # to microseconds; converting the float directly can exceed an asset by a
+    # few microseconds (for example, a 1x-to-2x ramp ending at 1,999,999us).
+    source_out_frame = source_in_frame + round(source_frames)
+    source_out = round(source_out_frame * 1_000_000 * fps_den / fps_num)
     asset = next((entry for entry in project["assets"]
                   if entry["id"] == clip["media_id"]), None)
     if asset is None:
