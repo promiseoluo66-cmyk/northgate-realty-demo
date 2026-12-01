@@ -114,22 +114,22 @@ Do not modify other files without stopping and explaining why a scope change is 
 
 ## Acceptance checklist
 
-- [ ] Authenticated video/audio outputs store a validated bounded technical receipt.
-- [ ] Receipt available only from authenticated job/export API.
-- [ ] Studio displays technical facts, coverage and heuristic review flags with semantic limits.
-- [ ] Callback revision mismatch is rejected before D1 mutation.
-- [ ] New project/history snapshots receive SHA-256 digests.
-- [ ] Project/history reads verify digests and project revision.
-- [ ] Legacy rows get a conditional one-time baseline labelled accurately.
-- [ ] Tampered or mismatched checkpoints fail closed.
-- [ ] Rename updates project/history digests with the revision-safe write.
-- [ ] Failed jobs with valid checkpoints can be reopened and resumed at exact saved revision.
-- [ ] Invalid receipt, render or callback paths preserve last valid checkpoint.
-- [ ] Focused and full test suites, JS syntax, D1 validation pass.
-- [ ] Fresh Actions run passes on final application commit.
-- [ ] No Critical or Important review findings.
-- [ ] Hosted Worker/private-storage and Android acceptance are either completed with evidence or explicitly deferred.
-- [ ] `main` unchanged; no deployment, merge or release.
+- [x] Authenticated video/audio outputs store a validated bounded technical receipt.
+- [x] Receipt available only from authenticated job/export API.
+- [x] Studio displays technical facts, coverage and heuristic review flags with semantic limits.
+- [x] Callback revision mismatch is rejected before D1 mutation.
+- [x] New project/history snapshots receive SHA-256 digests.
+- [x] Project/history reads verify digests and project revision.
+- [x] Legacy rows get a conditional one-time baseline labelled accurately.
+- [x] Tampered or mismatched checkpoints fail closed.
+- [x] Rename updates project/history digests with the revision-safe write.
+- [x] Failed jobs with valid checkpoints can be reopened and resumed at exact saved revision.
+- [x] Invalid receipt, render or callback paths preserve last valid checkpoint.
+- [x] Focused and full test suites, JS syntax, D1 validation pass.
+- [x] Fresh Actions run passes on final application commit.
+- [x] No Critical or Important review findings.
+- [x] Hosted Worker/private-storage and Android acceptance are either completed with evidence or explicitly deferred.
+- [x] `main` unchanged; no deployment, merge or release.
 
 ## Explicitly not authorized
 
