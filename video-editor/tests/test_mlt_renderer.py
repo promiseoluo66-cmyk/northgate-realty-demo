@@ -418,6 +418,22 @@ class CompilePlanTests(unittest.TestCase):
         with self.assertRaisesRegex(MltRenderError, "volume_db keyframes only"):
             self.compile()
 
+
+    def test_compiles_audio_speed_curve_and_preserve_pitch_setting(self):
+        self.add_audio_track()
+        clip = self.project["tracks"][-1]["clips"][0]
+        clip["source_out_us"] = 3_000_000
+        clip["preserve_pitch"] = True
+        clip["keyframes"] = [
+            {"property": "playback_rate", "time_us": 0, "value": 1.0},
+            {"property": "playback_rate", "time_us": 1_999_999, "value": 2.0},
+        ]
+        plan = self.compile()
+        audio = next(track for track in plan["tracks"] if track["type"] == "audio")
+        planned = audio["clips"][0]
+        self.assertEqual(len(planned["speed_segments"]), 50)
+        self.assertTrue(planned["preserve_pitch"])
+
     def test_compiles_constant_double_speed_clip(self):
         clip = self.project["tracks"][0]["clips"][0]
         clip["playback_rate"] = 2.0
