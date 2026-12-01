@@ -2660,7 +2660,10 @@ class ProjectToolExecutor:
                     targets.append((member_track, member))
 
             updated = []
+            sync_linked = bool(args.get("sync_linked") and clip.get("group_id"))
             for _, member in targets:
+                if sync_linked:
+                    member["playback_rate"] = float(clip.get("playback_rate", 1.0))
                 if member["kind"] not in {"video", "audio"}:
                     raise ProjectToolExecutionError("Playback-speed curves require video/audio clips.")
                 if member.get("effects"):
@@ -2711,7 +2714,10 @@ class ProjectToolExecutor:
                         raise ProjectToolExecutionError("Linked speed sync only supports video/audio clips.")
                     targets.append(member)
             removed = 0
+            sync_linked = property_name == "playback_rate" and bool(args.get("sync_linked") and clip.get("group_id"))
             for member in targets:
+                if sync_linked:
+                    member["playback_rate"] = float(clip.get("playback_rate", 1.0))
                 before = member.get("keyframes", [])
                 if property_name is None:
                     count = len(before)
@@ -2758,7 +2764,10 @@ class ProjectToolExecutor:
                         "A linked clip is missing the keyframe selected for removal."
                     )
                 matching_counts.append(len(matches))
+            sync_linked = prop == "playback_rate" and bool(args.get("sync_linked") and clip.get("group_id"))
             for member in targets:
+                if sync_linked:
+                    member["playback_rate"] = float(clip.get("playback_rate", 1.0))
                 member["keyframes"] = [
                     item for item in member.get("keyframes", [])
                     if not (item["property"] == prop and int(item["time_us"]) == at)
