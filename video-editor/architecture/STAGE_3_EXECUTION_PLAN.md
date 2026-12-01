@@ -20,7 +20,7 @@ Complete the next set of professional editing workflows by extending the existin
 | 3.3 | Export and Delivery System | **offline_ci_passed** | Added supported MP4 export profile/quality settings, real MLT video verification, project audio-mix M4A/MP3/WAV delivery, safe SRT/VTT sidecars, durable parent-scoped export jobs/history/retry/downloads, bounded progress and private-storage safeguards. Final CI run #387 passed 467 Python tests, 110 Node tests and D1 migration validation. Hosted/Android acceptance remains deferred. |
 | 3.4 | Project Quality and Recovery | **offline_ci_passed** | Added bounded authenticated video/audio technical receipts, SHA-256 project/history checkpoint integrity, one-time legacy baselines, fail-closed reads/edit/recovery, revision-safe project/media updates and Studio quality/recovery status. CI #463 passed 468 Python tests, 127 Node/Studio/Worker tests, JavaScript syntax and all D1 migrations. Hosted/Android acceptance remains deferred. |
 | 3.5 | Advanced Transform and Animation | **offline_ci_passed_with_deferred_enhancements** | 2D cinematic transform controls plus genuine Blender 3D scene/camera-path rendering and timeline clip insertion. CI #481: 481 Python, 133 Node, 0 skipped; JS checks and D1 migrations passed. Dedicated draggable 3D viewport and spline/eased 3D camera interpolation deferred; hosted/Android acceptance also deferred. |
-| 3.6 | Speed and Time Editing | not_started | Speed-curve graph editor, freeze/hold, coordinated audio retiming and pitch controls |
+| 3.6 | Speed and Time Editing | **implementation_committed_verification_pending** | Constant-speed duration recalculation, linked AV speed curves, pitch preservation/shift control and Studio freeze-frame hold; fresh CI result still required |
 | 3.7 | Transitions and Compositing | not_started | Transition library, blend modes, shape masks and advanced chroma key |
 | 3.8 | Professional Colour Editing | not_started | Exposure, temperature, HSL, colour curves, wheels, LUTs and advanced corrections |
 | 3.9 | Advanced Audio Studio | not_started | Waveform display, beat grids, voiceover recording, audio sync and voice effects |
@@ -163,3 +163,32 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 - 3D camera interpolation is linear; spline/eased camera interpolation is deferred.
 - Live Worker/D1/private GitHub asset-upload acceptance and Android-device acceptance remain outstanding. No production configuration was changed.
 
+
+
+## Task 3.6 — Speed and Time Editing
+
+**Status:** `implementation_committed_verification_pending`  
+**Implementation branch:** `video-editor-lab`  
+**Implementation head:** `effa7c2cb21c5e11d8d63f073d5374ad1c3cf18b`  
+**Verification:** Pending. The workflow is configured to run on pushes to this branch, but the connected GitHub interface did not expose the latest push-run result; no local test runner was available in this session. Do not mark this task accepted until the fresh workflow run is confirmed successful.
+
+### Implemented
+
+- Constant-speed edits retain the source range and recalculate timeline duration. Linked AV clips can be updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
+- Playback-rate keyframes are supported on audio and video. Linked curves synchronize keyframes and base rate, and add/remove/clear operations recalculate source out-points.
+- AV speed edits preserve pitch by default, with an explicit pitch-shift opt-out. The MLT `rbpitch` service is checked before rendering; pitch compensation is rejected below 0.1x.
+- Studio reuses the existing keyframe graph and adds linked speed/pitch controls. The existing freeze-frame operation is exposed through an overlay-track selector, with overlap preflight before still extraction.
+
+### Regression coverage added
+
+- `video-editor/tests/test_project_tool_extensions.py`: duration recalculation, linked constant speed, linked curve/pitch propagation, curve clearing, sub-0.1x pitch-shift opt-out, timeline-overlap rejection and freeze-hold overlap rejection.
+- `video-editor/tests/test_mlt_renderer.py`: audio speed-curve compilation and pitch-mode plan output.
+- `video-editor/tests/test_pitch_preserving_speed_integration.py`: real MLT pitch-preserved versus pitch-shifted output and linked AV speed-curve synchronization.
+- `video-editor/cloudflare/tests/studio-ui.test.mjs`: speed, pitch and freeze-hold Studio controls.
+
+### Acceptance still required
+
+- Confirm the fresh `video-editor-lab` GitHub Actions run passes all Python, Node, JavaScript syntax and D1 migration checks, including the real MLT audio integration tests.
+- Review the resulting CI log for skipped tests and the measured pitch output.
+- Keep hosted Worker/private-storage and physical Android-device acceptance separate from offline CI acceptance.
+- No merge, deployment, release or change to `main` has been performed.
