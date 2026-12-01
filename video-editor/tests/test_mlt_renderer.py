@@ -421,6 +421,7 @@ class CompilePlanTests(unittest.TestCase):
 
     def test_compiles_audio_speed_curve_and_preserve_pitch_setting(self):
         self.add_audio_track()
+        self.project["assets"][-1]["duration_us"] = 3_000_000
         clip = self.project["tracks"][-1]["clips"][0]
         clip["source_out_us"] = 3_000_000
         clip["preserve_pitch"] = True
