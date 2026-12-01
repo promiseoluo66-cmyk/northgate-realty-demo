@@ -2416,6 +2416,8 @@ class ProjectToolExecutor:
                         raise ProjectToolExecutionError("The new speed would overlap another clip on the same track.")
 
             preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", False)))
+            if preserve_pitch and rate < 0.1:
+                raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
             for _, member, source_in, source_out, duration in proposed:
                 member["playback_rate"] = rate
                 member["source_in_us"] = source_in
@@ -2521,6 +2523,8 @@ class ProjectToolExecutor:
             if prop == "volume_db":
                 if clip["kind"] != "audio":
                     raise ProjectToolExecutionError("volume_db keyframes require an audio clip.")
+                if any(frame["property"] == "playback_rate" for frame in clip.get("keyframes", [])):
+                    raise ProjectToolExecutionError("Audio volume automation cannot yet be combined with speed curves.")
             elif prop in {"crop_x", "crop_y", "crop_width", "crop_height"}:
                 if clip["kind"] not in {"video", "image"}:
                     raise ProjectToolExecutionError("Animated crop requires a video or image clip.")
@@ -2599,16 +2603,17 @@ class ProjectToolExecutor:
                         raise ProjectToolExecutionError("Linked audio/video clips must share the same timeline start and duration.")
                     targets.append((member_track, member))
 
-            from mlt_engine.renderer import _compile_speed_segments, _frame_at_us
-            profile = project["video_profile"]
-            fps_num = int(profile["fps_numerator"])
-            fps_den = int(profile["fps_denominator"])
             updated = []
             for _, member in targets:
                 if member["kind"] not in {"video", "audio"}:
                     raise ProjectToolExecutionError("Playback-speed curves require video/audio clips.")
                 if member.get("effects"):
                     raise ProjectToolExecutionError("Speed curves cannot be combined with clip effects.")
+                if member.get("preserve_pitch") and any(
+                    frame["property"] == "playback_rate" and float(frame["value"]) < 0.1
+                    for frame in [*member.get("keyframes", []), item]
+                ):
+                    raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
                 forbidden = {"position_x", "position_y", "scale_x", "scale_y",
                              "rotation_deg", "opacity", "crop_x", "crop_y",
                              "crop_width", "crop_height"} if member["kind"] == "video" else {"volume_db"}
@@ -2711,6 +2716,8 @@ class ProjectToolExecutor:
 
         if name == "effect.add":
             _, clip = self._find_clip(project, args["clip_id"])
+            if any(frame["property"] == "playback_rate" for frame in clip.get("keyframes", [])):
+                raise ProjectToolExecutionError("Clip effects cannot yet be combined with speed curves.")
             effect_type = args["effect_type"]
             parameters = deepcopy(args["parameters"])
             visual_effects = {"brightness", "contrast", "saturation", "chroma"}
