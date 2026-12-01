@@ -415,7 +415,7 @@ class CompilePlanTests(unittest.TestCase):
         self.project["tracks"][-1]["clips"][0]["keyframes"] = [
             {"property": "position_x", "time_us": 0, "value": 10.0}
         ]
-        with self.assertRaisesRegex(MltRenderError, "volume_db keyframes only"):
+        with self.assertRaisesRegex(MltRenderError, "volume_db and playback_rate keyframes only"):
             self.compile()
 
 
