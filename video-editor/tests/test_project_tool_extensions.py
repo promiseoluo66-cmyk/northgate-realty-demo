@@ -1097,6 +1097,17 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.assertTrue(clips["main-clip"]["preserve_pitch"])
 
 
+
+    def test_pitch_shift_opt_out_allows_extreme_slow_speed_curve(self):
+        self.run_tool("animation.set_keyframe", {
+            "clip_id": "main-clip", "property": "playback_rate",
+            "time_us": 0, "value": 0.05, "preserve_pitch": False,
+        })
+        clip = self.executor.get_project()["tracks"][0]["clips"][0]
+        self.assertFalse(clip["preserve_pitch"])
+        self.assertEqual(clip["keyframes"][0]["value"], 0.05)
+        self.assertEqual(clip["source_out_us"], 100_000)
+
     def test_clearing_linked_speed_curve_restores_both_source_ranges(self):
         self.add_audio_track()
         project = self.executor.get_project()
