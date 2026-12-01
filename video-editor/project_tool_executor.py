@@ -2364,8 +2364,55 @@ class ProjectToolExecutor:
             if clip["kind"] not in {"video", "audio"}:
                 raise ProjectToolExecutionError("Constant playback speed requires a video or audio clip.")
             rate = float(args["playback_rate"])
-            if any(item["property"] == "playback_rate" for item in clip.get("keyframes", [])):
-                raise ProjectToolExecutionError("Remove the existing speed curve before setting constant speed.")
+            preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", False)))
+            has_speed_curve = any(item["property"] == "playback_rate" for item in clip.get("keyframes", []))
+            if has_speed_curve:
+                current_rate = float(clip.get("playback_rate", 1.0))
+                if abs(rate - current_rate) > 1e-9:
+                    raise ProjectToolExecutionError("Remove the existing speed curve before changing constant speed.")
+                targets = [(selected_track, clip)]
+                if args.get("sync_linked") and clip.get("group_id"):
+                    group = next((item for item in project.get("clip_groups", [])
+                                  if item.get("id") == clip["group_id"]), None)
+                    if group is None:
+                        raise ProjectToolExecutionError("The selected linked group no longer exists.")
+                    targets = []
+                    for member_id in group["clip_ids"]:
+                        member_track, member = self._find_clip(project, member_id)
+                        if member["kind"] not in {"video", "audio"}:
+                            raise ProjectToolExecutionError("Linked speed sync only supports video/audio clips.")
+                        if int(member["start_us"]) != int(clip["start_us"]) or int(member["duration_us"]) != int(clip["duration_us"]):
+                            raise ProjectToolExecutionError("Linked audio/video clips must share the same timeline start and duration.")
+                        targets.append((member_track, member))
+                curve = [deepcopy(frame) for frame in clip.get("keyframes", [])
+                         if frame["property"] == "playback_rate"]
+                if preserve_pitch and any(float(frame["value"]) < 0.1 for frame in curve):
+                    raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
+                updated_ids = []
+                for _, member in targets:
+                    if member["id"] != clip["id"]:
+                        forbidden = {"volume_db"} if member["kind"] == "audio" else {
+                            "position_x", "position_y", "scale_x", "scale_y",
+                            "rotation_deg", "opacity", "crop_x", "crop_y",
+                            "crop_width", "crop_height",
+                        }
+                        if member.get("effects") or any(
+                            frame["property"] in forbidden for frame in member.get("keyframes", [])
+                        ):
+                            raise ProjectToolExecutionError("Linked speed curves cannot be combined with effects or conflicting keyframes.")
+                        member["keyframes"] = [
+                            frame for frame in member.get("keyframes", [])
+                            if frame["property"] != "playback_rate"
+                        ] + deepcopy(curve)
+                        member["keyframes"].sort(key=lambda frame: (frame["property"], frame["time_us"]))
+                        _refresh_speed_source_range(project, member)
+                    member["preserve_pitch"] = preserve_pitch
+                    updated_ids.append(member["id"])
+                return {
+                    "clip_id": clip["id"], "clip_ids": sorted(updated_ids),
+                    "playback_rate": rate, "preserve_pitch": preserve_pitch,
+                    "speed_curve_preserved": True,
+                }, True
 
             targets = [(selected_track, clip)]
             if args.get("sync_linked") and clip.get("group_id"):
@@ -2415,7 +2462,6 @@ class ProjectToolExecutor:
                     if int(member["start_us"]) < other_end and other_start < new_end:
                         raise ProjectToolExecutionError("The new speed would overlap another clip on the same track.")
 
-            preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", False)))
             if preserve_pitch and rate < 0.1:
                 raise ProjectToolExecutionError("MLT pitch compensation is supported from 0.1x speed upward.")
             for _, member, source_in, source_out, duration in proposed:
