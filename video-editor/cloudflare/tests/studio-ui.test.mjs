@@ -599,3 +599,14 @@ test("Studio exposes genuine 3D scene authoring and sends a registered render-to
   assert.match(studioScript, /scene_json:JSON\.stringify\(scene\)/);
   assert.match(studioScript, /populate3DTrackSelector\(\);\s*const liveIds/);
 });
+
+
+test("Task 3.6 exposes linked speed, pitch compensation and direct freeze holds", () => {
+  assert.match(html, /id="clip-preserve-pitch"/);
+  assert.match(html, /id="clip-sync-linked-speed"/);
+  assert.match(html, /id="studio-create-freeze-frame"/);
+  assert.match(html, /id="freeze-duration-seconds"/);
+  assert.match(studioScript, /preserve_pitch/);
+  assert.match(studioScript, /sync_linked/);
+  assert.match(studioScript, /timeline\.create_freeze_frame/);
+});
