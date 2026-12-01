@@ -656,6 +656,12 @@
 
     const clip = selected.clip;
     const track = selected.track;
+    const linkedGroup = (currentProject.clip_groups || []).find(group => group.id === clip.group_id);
+    const linkedMembers = linkedGroup
+      ? flattenClips(currentProject).filter(entry => linkedGroup.clip_ids.includes(entry.clip.id))
+      : [];
+    const canSyncLinkedSpeed = linkedMembers.length > 1 &&
+      linkedMembers.every(entry => ["video", "audio"].includes(entry.clip.kind));
     const asset = (currentProject.assets || []).find((item) => item.id === clip.media_id);
     const transform = clip.transform || {};
     const position = transform.position || {};
@@ -668,6 +674,7 @@
       ["Duration", formatTime(clip.duration_us)],
       ["Source media", asset ? asset.file_name : (clip.media_id || "Text clip")],
       ["Playback speed", clip.playback_rate ? Number(clip.playback_rate).toFixed(2) + "×" : "1.00×"],
+      ["Pitch", clip.preserve_pitch ? "Preserved" : "Speed-shifted"],
       ["Effects", Array.isArray(clip.effects) ? String(clip.effects.length) : "0"],
       ["Keyframes", Array.isArray(clip.keyframes) ? String(clip.keyframes.length) : "0"]
     ];
@@ -778,7 +785,8 @@
           : clip.kind === "audio"
             ? !audioProperties.has(option.value)
             : clip.kind === "image" && option.value === "playback_rate"
-              || clip.kind === "video" && option.value === "volume_db";
+              || clip.kind === "video" && option.value === "volume_db"
+              || clip.kind === "graphic" && ["playback_rate", "volume_db"].includes(option.value);
       });
       if (clip.kind === "text") keyframeProperty.value = "opacity";
       if (clip.kind === "audio") keyframeProperty.value = "playback_rate";
@@ -791,11 +799,10 @@
     ["clip-position-x","clip-position-y","clip-scale-x","clip-scale-y","clip-rotation","clip-opacity","studio-apply-transform"]
       .forEach((id) => setDisabled(id, !visual));
     const avClip = ["video", "audio"].includes(clip.kind);
-    const hasLinkedGroup = Boolean(clip.group_id);
     setDisabled("clip-speed", !avClip);
     setDisabled("clip-preserve-pitch", !avClip);
-    setDisabled("clip-sync-linked-speed", !avClip || !hasLinkedGroup);
-    setDisabled("keyframe-sync-linked-speed", !avClip || !hasLinkedGroup);
+    setDisabled("clip-sync-linked-speed", !avClip || !canSyncLinkedSpeed);
+    setDisabled("keyframe-sync-linked-speed", !avClip || !canSyncLinkedSpeed);
     setDisabled("studio-create-freeze-frame", clip.kind !== "video" || !byId("freeze-track")?.value);
     setDisabled("studio-slip-clip", !avClip);
     ["clip-source-in","clip-source-out","studio-trim-clip"].forEach((id) =>
