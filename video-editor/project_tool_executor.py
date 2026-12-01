@@ -2373,7 +2373,7 @@ class ProjectToolExecutor:
             if clip["kind"] not in {"video", "audio"}:
                 raise ProjectToolExecutionError("Constant playback speed requires a video or audio clip.")
             rate = float(args["playback_rate"])
-            preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", False)))
+            preserve_pitch = bool(args.get("preserve_pitch", clip.get("preserve_pitch", True)))
             has_speed_curve = any(item["property"] == "playback_rate" for item in clip.get("keyframes", []))
             if has_speed_curve:
                 current_rate = float(clip.get("playback_rate", 1.0))
@@ -2665,7 +2665,7 @@ class ProjectToolExecutor:
                     raise ProjectToolExecutionError("Playback-speed curves require video/audio clips.")
                 if member.get("effects"):
                     raise ProjectToolExecutionError("Speed curves cannot be combined with clip effects.")
-                if member.get("preserve_pitch") and any(
+                if member.get("preserve_pitch", True) and any(
                     frame["property"] == "playback_rate" and float(frame["value"]) < 0.1
                     for frame in [*member.get("keyframes", []), item]
                 ):
