@@ -1026,6 +1026,64 @@ class EditorToolExpansionTests(unittest.TestCase):
             1.25,
         )
 
+
+    def test_constant_speed_recalculates_duration_and_preserves_source_range(self):
+        self.run_tool("clip.set_speed", {
+            "clip_id": "main-clip", "playback_rate": 2.0,
+        })
+        clip = self.executor.get_project()["tracks"][0]["clips"][0]
+        self.assertEqual(clip["source_in_us"], 0)
+        self.assertEqual(clip["source_out_us"], 2_000_000)
+        self.assertEqual(clip["duration_us"], 1_000_000)
+        self.assertEqual(clip["playback_rate"], 2.0)
+
+    def test_constant_speed_can_sync_linked_video_and_audio_and_pitch_mode(self):
+        self.add_audio_track()
+        project = self.executor.get_project()
+        project["tracks"][-1]["clips"] = [{
+            "id": "audio-clip", "kind": "audio", "media_id": "asset-audio",
+            "start_us": 0, "duration_us": 2_000_000, "source_in_us": 0,
+            "source_out_us": 2_000_000, "playback_rate": 1.0,
+            "effects": [], "keyframes": [],
+        }]
+        self.executor = ProjectToolExecutor(project)
+        self.run_tool("timeline.group_clips", {
+            "clip_ids": ["main-clip", "audio-clip"],
+        })
+        self.run_tool("clip.set_speed", {
+            "clip_id": "main-clip", "playback_rate": 2.0,
+            "sync_linked": True, "preserve_pitch": True,
+        })
+        updated = self.executor.get_project()
+        clips = {clip["id"]: clip for track in updated["tracks"] for clip in track["clips"]}
+        self.assertEqual(clips["main-clip"]["duration_us"], 1_000_000)
+        self.assertEqual(clips["audio-clip"]["duration_us"], 1_000_000)
+        self.assertEqual(clips["main-clip"]["playback_rate"], 2.0)
+        self.assertEqual(clips["audio-clip"]["playback_rate"], 2.0)
+        self.assertTrue(clips["main-clip"]["preserve_pitch"])
+        self.assertTrue(clips["audio-clip"]["preserve_pitch"])
+
+    def test_linked_speed_curve_is_copied_to_audio_clip_atomically(self):
+        self.add_audio_track()
+        project = self.executor.get_project()
+        project["tracks"][-1]["clips"] = [{
+            "id": "audio-clip", "kind": "audio", "media_id": "asset-audio",
+            "start_us": 0, "duration_us": 2_000_000, "source_in_us": 0,
+            "source_out_us": 3_000_000, "playback_rate": 1.0,
+            "effects": [], "keyframes": [],
+        }]
+        self.executor = ProjectToolExecutor(project)
+        self.run_tool("timeline.group_clips", {
+            "clip_ids": ["main-clip", "audio-clip"],
+        })
+        for time_us, value in ((0, 1.0), (1_000_000, 2.0)):
+            self.run_tool("animation.set_keyframe", {
+                "clip_id": "main-clip", "property": "playback_rate",
+                "time_us": time_us, "value": value, "sync_linked": True,
+            })
+        clips = {clip["id"]: clip for track in self.executor.get_project()["tracks"] for clip in track["clips"]}
+        self.assertEqual(clips["audio-clip"]["keyframes"], clips["main-clip"]["keyframes"])
+
     def test_effect_can_be_disabled_and_reenabled_without_deletion(self):
         self.run_tool("effect.set_enabled", {
             "clip_id": "main-clip",
