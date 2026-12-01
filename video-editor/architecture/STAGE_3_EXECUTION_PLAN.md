@@ -19,7 +19,7 @@ Complete the next set of professional editing workflows by extending the existin
 | 3.2 | Timeline Editing Completion | **offline_ci_passed** | Added confirmed ripple delete using existing locked-track protection, edit navigation, fit-to-timeline, track-label selection and scoped keyboard navigation. Run #336 passed: 459 Python, 98 Node, JS syntax and D1 migration checks. Hosted/Android acceptance remains deferred. |
 | 3.3 | Export and Delivery System | **offline_ci_passed** | Added supported MP4 export profile/quality settings, real MLT video verification, project audio-mix M4A/MP3/WAV delivery, safe SRT/VTT sidecars, durable parent-scoped export jobs/history/retry/downloads, bounded progress and private-storage safeguards. Final CI run #387 passed 467 Python tests, 110 Node tests and D1 migration validation. Hosted/Android acceptance remains deferred. |
 | 3.4 | Project Quality and Recovery | **offline_ci_passed** | Added bounded authenticated video/audio technical receipts, SHA-256 project/history checkpoint integrity, one-time legacy baselines, fail-closed reads/edit/recovery, revision-safe project/media updates and Studio quality/recovery status. CI #463 passed 468 Python tests, 127 Node/Studio/Worker tests, JavaScript syntax and all D1 migrations. Hosted/Android acceptance remains deferred. |
-| 3.5 | Advanced Transform and Animation | not_started | Crop, framing, keyframe controls, animation presets and graph navigation |
+| 3.5 | Advanced Transform and Animation | **offline_ci_passed_with_deferred_enhancements** | 2D cinematic transform controls plus genuine Blender 3D scene/camera-path rendering and timeline clip insertion. CI #481: 481 Python, 133 Node, 0 skipped; JS checks and D1 migrations passed. Dedicated draggable 3D viewport and spline/eased 3D camera interpolation deferred; hosted/Android acceptance also deferred. |
 | 3.6 | Speed and Time Editing | not_started | Speed-curve graph editor, freeze/hold, coordinated audio retiming and pitch controls |
 | 3.7 | Transitions and Compositing | not_started | Transition library, blend modes, shape masks and advanced chroma key |
 | 3.8 | Professional Colour Editing | not_started | Exposure, temperature, HSL, colour curves, wheels, LUTs and advanced corrections |
@@ -137,3 +137,29 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 3. Keep hosted/Android acceptance distinct from offline/code acceptance.
 4. Do not begin the next task until its own design and implementation plan are approved.
 5. Stage 3 is not complete until Task 3.14 and all required acceptance checks are supported by evidence.
+
+
+## Task 3.5 — Advanced Transform and Animation
+
+**Status:** `offline_ci_passed_with_deferred_enhancements`  
+**Verified implementation head:** `96d1a95e1ecc50e970874f09145ba330a2a4a52c`  
+**Verification:** [GitHub Actions run #481](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46621805680) — success.
+
+### Implemented
+- 2D camera-movement presets are explicitly 2D image transforms: Dolly in/out, Tilt up/down and bounded handheld shake. Existing crop, framing, keyframe graph and animation controls remain integrated.
+- Added `video-editor/scene3d.py` for versioned scene validation, bounded resources and Blender/FFmpeg/FFprobe orchestration.
+- Added `video-editor/blender_scene_renderer.py` as a fixed trusted Blender script that creates real mesh geometry, a perspective camera, camera-path keyframes, lighting and rendered frames.
+- Added the registered `scene3d.create_clip` operation in `video-editor/tool_registry.py` and `video-editor/project_tool_executor.py`. It validates target tracks and asset limits, removes failed output and returns a generated video clip for the existing timeline/private-media lifecycle.
+- Added Studio scene JSON authoring and render-to-timeline controls in `video-editor/cloudflare/public/index.html` and `video-editor/cloudflare/public/studio.js`.
+
+### Regression and real-render evidence
+- Workflow [#481](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46621805680) ran on the free GitHub-hosted runner with Blender 4.0.2, FFmpeg and FFprobe installed.
+- 481 Python tests passed; the Blender integration test did not skip and rendered 12 PNG frames. The test verified 12 frame hashes with more than one distinct hash, an MP4 output, Blender as renderer and expected duration.
+- 133 Node/Studio/Worker tests passed with zero skipped; JavaScript syntax checks passed; all D1 migrations applied to in-memory SQLite.
+- Scene validation and renderer bounds were reviewed; no arbitrary scripts or user-supplied renderer commands are executed.
+
+### Deferred limitations
+- No dedicated draggable real-time 3D viewport: users author the validated scene/camera path in the JSON editor and preview the rendered clip in the existing timeline preview.
+- 3D camera interpolation is linear; spline/eased camera interpolation is deferred.
+- Live Worker/D1/private GitHub asset-upload acceptance and Android-device acceptance remain outstanding. No production configuration was changed.
+

@@ -60,3 +60,16 @@ Add a real 3D scene and camera-path workflow inspired by the open-source OpenKat
 - No paid/cloud renderer, external API, CDN dependency, arbitrary code execution or production deployment.
 - No merge, release, billing, secrets or changes to `main`.
 - Do not start Stage 2 Task 2.4.
+
+
+## Implementation and verification record — 2026-12-01
+
+**Outcome:** Offline implementation and regression checks passed with the following explicitly deferred enhancements.
+
+- Actual implementation: `video-editor/scene3d.py`, `video-editor/blender_scene_renderer.py`, registered `scene3d.create_clip` operation, project-tool executor integration, and Studio JSON scene authoring/render-to-timeline controls.
+- The Studio scene editor accepts a validated scene document and camera-path points; rendered output is inserted as a normal generated video clip and can be previewed/scrubbed in the existing timeline preview.
+- Blender 4.0.2 was installed on the free GitHub Actions runner. CI [#481](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46621805680) passed 481 Python tests, 133 Node tests, zero skips, JavaScript syntax checks and all offline D1 migrations.
+- The Blender integration test rendered all 12 requested frames, observed distinct frame hashes, encoded an MP4 and verified its dimensions/frame rate/duration.
+- Deferred: dedicated draggable real-time 3D viewport, spline/eased 3D camera interpolation, live hosted Worker/private-storage acceptance and physical Android-device acceptance. These are not claimed as implemented or tested.
+- No deployment, merge, release, publication, paid service, billing activation, secret change or modification to `main`.
+

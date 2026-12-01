@@ -15,12 +15,13 @@
 | 3.2 — Timeline Editing Completion | `offline_ci_passed` | Ripple delete, edit navigation, fit timeline, track selection and keyboard controls. |
 | 3.3 — Export and Delivery System | `offline_ci_passed` | MP4 settings, audio-only project mix export, SRT/VTT sidecars, durable export queue/history, retries and authenticated private delivery. Final CI run #387 passed 467 Python tests, 110 Node tests and D1 migration validation. |
 | 3.4 — Project Quality and Recovery | `offline_ci_passed` | Validated authenticated video/audio quality receipts; SHA-256 project/history integrity; one-time legacy baselines; fail-closed recovery and revision-safe project/media writes; Studio status and receipt display. CI #463 passed 468 Python tests, 127 Node tests and D1 migration validation. |
+| 3.5 — Advanced Transform and Animation | `offline_ci_passed_with_deferred_enhancements` | Verified 2D cinematic transform/camera presets and genuine Blender 3D scene/camera-path rendering. CI #481 passed 481 Python tests, 133 Node tests, 0 skipped, JavaScript checks and D1 migrations. Dedicated interactive 3D viewport and eased/spline camera interpolation remain future enhancements; current Studio authors the validated scene through JSON and previews the rendered timeline clip. |
 
 ## Current task
 
-**Next:** Task 3.5 — Advanced Transform and Animation.
+**Next:** Task 3.6 — Speed and Time Editing.
 
-Tasks 3.5–3.14 remain unstarted. Stage 3 is not complete. Task 3.5 requires its own approved design and implementation plan before application code changes.
+Task 3.5 has passed offline implementation and regression acceptance on `video-editor-lab`. Stage 3 remains in progress; Tasks 3.6–3.14 are not complete. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
 
 ## Task 3.3 implementation notes
 
@@ -54,3 +55,35 @@ Tasks 3.5–3.14 remain unstarted. Stage 3 is not complete. Task 3.5 requires it
 - `main` remains untouched.
 - No deployment, merge, release, publication, billing activation, paid service, new dependency or secret change was performed.
 - Stage 2 Task 2.4 remains unstarted.
+
+
+## Task 3.5 — Advanced Transform and Animation
+
+**Status:** `offline_ci_passed_with_deferred_enhancements`  
+**Branch:** `video-editor-lab`  
+**Verified implementation head:** `96d1a95e1ecc50e970874f09145ba330a2a4a52c`  
+**Verification:** [GitHub Actions run #481](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46621805680) — success.
+
+### Implemented
+
+- Completed and retained the 2D cinematic movement controls: Dolly in/out, 2D tilt up/down and bounded handheld shake. The Studio labels these as 2D image transforms and explicitly disclaims real perspective, parallax or 3D behavior.
+- Added a separate versioned 3D scene model using meters and right-handed Z-up coordinates, bounded allowlisted cube/sphere/plane geometry, validated transforms and a perspective camera path.
+- Added a trusted Blender background renderer. It creates actual mesh geometry, camera orientation and lens keyframes, lighting and rendered PNG frames; FFmpeg encodes the frames into MP4 and FFprobe verifies stream, dimensions, frame rate and duration.
+- Added the registered `scene3d.create_clip` operation. It validates the scene, checks the target video/overlay track and project asset limits, renders the MP4, and inserts it as a generated video clip. Existing runner/private-storage handling is reused; failed renders remove their temporary output and do not create a successful clip.
+- Studio exposes a bounded JSON scene editor, camera-path fields and an action to render/add the resulting clip to the timeline. The rendered clip can be previewed and scrubbed through the existing video preview.
+
+### Verification
+
+- CI #481 installed Blender 4.0.2, FFmpeg and FFprobe on the free GitHub-hosted runner.
+- **481 Python tests passed**, including the real Blender integration test; **0 Python skips**.
+- **133 Node/Studio/Worker tests passed**, with **0 skipped**.
+- JavaScript syntax checks passed and all checked-in D1 migrations applied successfully to in-memory SQLite.
+- The real 3D integration test rendered 12 frames, verified multiple distinct frame SHA-256 hashes, encoded an MP4 and checked its one-second duration. This is evidence of actual changing rendered frames, not a 2D transform simulation.
+- Review: scene schema rejects unknown fields, unsupported primitives, invalid/non-finite vectors, invalid camera directions/up vectors, duplicate IDs and out-of-bounds resources. Blender runs with factory startup and auto-execution disabled, using only the trusted fixed renderer script; arbitrary scene code, external assets and user commands are not accepted.
+
+### Deferred enhancements and acceptance
+
+- No dedicated draggable real-time 3D viewport is included in this bounded first version. Scene and camera-path authoring uses the validated JSON editor; the rendered result is viewed in the existing timeline preview.
+- Camera-path interpolation is linear in this version; spline/eased 3D camera interpolation is deferred.
+- Live Cloudflare Worker/D1/private GitHub asset upload and real Android-device interaction/download acceptance remain deferred. CI proves offline rendering and integration only; it does not prove production infrastructure is configured.
+- No merge, deployment, release, publication, paid service, billing activation or secret change occurred. `main` remains untouched.
