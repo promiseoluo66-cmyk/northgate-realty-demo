@@ -640,7 +640,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "clip.set_speed", "speed",
-        "Set constant playback speed on an existing video or audio clip.",
+        "Set constant playback speed, recalculate timeline duration, optionally sync linked video/audio clips, and choose pitch compensation.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "playback_rate": _field("number", minimum=0.05, maximum=16),
@@ -689,7 +689,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "animation.set_keyframe", "animation",
-        "Add or replace a visual, volume or video playback-speed keyframe.",
+        "Add or replace a visual, volume or video/audio playback-speed keyframe; optionally sync the speed curve to linked AV clips.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "property": _field("string", choices=(
@@ -729,6 +729,7 @@ TOOL_DEFINITIONS = (
                 "rotation_deg", "opacity", "volume_db", "playback_rate",
                 "crop_x", "crop_y", "crop_width", "crop_height",
             )),
+            "sync_linked": _field("boolean"),
         }, ("clip_id",)),
     ),
     ToolDefinition(
@@ -742,6 +743,7 @@ TOOL_DEFINITIONS = (
                 "crop_x", "crop_y", "crop_width", "crop_height",
             )),
             "time_us": _field("integer", minimum=0),
+            "sync_linked": _field("boolean"),
         }, ("clip_id", "property", "time_us")),
     ),
     ToolDefinition(
