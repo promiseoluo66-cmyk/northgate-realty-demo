@@ -112,6 +112,14 @@ class EditorToolExpansionTests(unittest.TestCase):
 
     def add_audio_track(self):
         project = self.executor.get_project()
+        project["assets"].append({
+            "id": "asset-audio",
+            "media_type": "audio",
+            "file_name": "music.wav",
+            "storage_key": "private/music.wav",
+            "size_bytes": 1024,
+            "duration_us": 8_000_000,
+        })
         project["tracks"].append({
             "id": "music-track",
             "type": "audio",
@@ -1145,7 +1153,7 @@ class EditorToolExpansionTests(unittest.TestCase):
         })
         project["tracks"].append({
             "id": "track-overlay", "type": "overlay", "name": "Overlay",
-            "order": 1, "locked": False, "clips": [{
+            "order": 3, "locked": False, "clips": [{
                 "id": "existing-hold", "kind": "image",
                 "media_id": "asset-existing-still", "start_us": 0,
                 "duration_us": 2_000_000, "source_in_us": 0,
