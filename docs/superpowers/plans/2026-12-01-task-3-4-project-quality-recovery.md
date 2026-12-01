@@ -138,7 +138,8 @@ Deployment, publishing, merge to `main`, release creation, production configurat
 ## Final implementation evidence
 
 - **Application commit:** `3a59da28403abc74eabf141a9511c1d6b930863a`
-- **Final verification:** [GitHub Actions run #463](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46541507534) — success.
+- **Application verification:** [GitHub Actions run #463](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46541507534) — success.
+- **Documentation verification:** [GitHub Actions run #465](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46541843446) — success.
 - **Python:** 468 passed.
 - **Node/Studio/Worker:** 127 passed, 0 failed.
 - **Additional checks:** JavaScript syntax checks passed; all checked-in D1 migrations applied successfully to in-memory SQLite.
@@ -158,4 +159,4 @@ Deployment, publishing, merge to `main`, release creation, production configurat
 - [x] Checkpoint integrity implementation — exact-text SHA-256 digests, revision equality, legacy baseline and fail-closed verification across reads and mutation paths.
 - [x] Studio quality/recovery UI — safe text rendering, receipts, limitations, checkpoint status and saved timestamp.
 - [x] Full regression/security review — no Critical or Important findings; same-session specialist perspectives, not independent agents.
-- [x] Documentation and final CI — architecture/project-state records updated; final CI run #463 succeeded.
+- [x] Documentation and final CI — architecture/project-state records updated; application CI #463 and documentation CI #465 both succeeded.
