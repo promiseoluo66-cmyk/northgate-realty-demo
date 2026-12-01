@@ -15,8 +15,13 @@ production renderer and not the complete Studio application.
 - Keyframe interpolation: hold, linear, ease-in, ease-out, ease-in-out and
   cubic Bezier. Non-linear transform curves are sampled into bounded MLT
   animation points.
-- Constant playback speed and keyframed variable-speed ramps on video clips.
+- Constant playback speed and keyframed variable-speed ramps on video and
+  audio clips. Linked audio/video clips can share the same speed curve.
   Speed curves are compiled into bounded contiguous MLT timewarp segments.
+- Pitch preservation is enabled by default for AV speed edits. Users can opt
+  into natural speed-related pitch shifting. Pitch preservation uses MLT's
+  `warp_pitch`/ `rbpitch` timewarp service, and is supported from 0.1x speed
+  upward; the renderer fails clearly if the service is unavailable.
 - Visual effect allowlist: brightness, chroma key, contrast and saturation.
 - Separate audio tracks and audio embedded in unmuted video clips, mixed with
   MLT's core `mix` transition.
@@ -43,8 +48,10 @@ they do not rely only on successful function return values.
 
 - Speed ramps cannot yet be combined with animated visual transforms or clip
   effects. Audio volume keyframes cannot yet be combined with speed ramps.
-- Speed ramps currently apply to video clips; speed values are bounded from
-  0.05x to 16x and the compiler caps a curve at 1,024 segments.
+- Speed values are bounded from 0.05x to 16x and the compiler caps a curve at
+  1,024 segments. Pitch preservation is not supported at speeds below 0.1x.
+  Speed ramps cannot yet be combined with animated visual transforms, clip
+  effects or audio volume automation.
 - Dissolve and horizontal luma-map wipes are supported; fade-to-colour,
   dip-to-colour and additional wipe shapes/patterns are not.
 - The visual effect allowlist is limited to brightness, chroma key, contrast
@@ -52,9 +59,10 @@ they do not rely only on successful function return values.
   tracking, denoise, voice processing and AI generation are not implemented.
 - Crop/flip/anchor editing, audio pan/solo, advanced text animation and full
   title-template systems are not implemented.
-- The interactive speed/keyframe graph UI (draggable graph points, zoom in/out,
-  pan, fit and reset) is a Studio-stage feature. The engine accepts and renders
-  speed curves, but the visual graph editor is not built yet.
+- Studio reuses its existing draggable keyframe graph for playback-rate curves.
+  Linked AV speed synchronization, per-clip pitch choice and direct
+  freeze-frame hold creation are exposed through the existing project tools.
+  Reverse playback and optical-flow slow-motion interpolation are not included.
 
 See
 [`PROFESSIONAL_FEATURE_ROADMAP_AND_FREE_LIMITS.md`](../architecture/PROFESSIONAL_FEATURE_ROADMAP_AND_FREE_LIMITS.md)
