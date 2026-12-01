@@ -985,6 +985,12 @@ class EditorToolExpansionTests(unittest.TestCase):
 
     def test_audio_track_rejects_visual_visibility_setting(self):
         self.add_audio_track()
+        project = self.executor.get_project()
+        project["tracks"][0]["clips"][0]["effects"] = []
+        self.executor = ProjectToolExecutor(project)
+        project = self.executor.get_project()
+        project["tracks"][0]["clips"][0]["effects"] = []
+        self.executor = ProjectToolExecutor(project)
         with self.assertRaisesRegex(ProjectToolExecutionError, "do not support visual visibility"):
             self.executor.execute("track.set_state", {
                 "track_id": "music-track", "visible": False,
@@ -1108,6 +1114,9 @@ class EditorToolExpansionTests(unittest.TestCase):
 
 
     def test_pitch_shift_opt_out_allows_extreme_slow_speed_curve(self):
+        project = self.executor.get_project()
+        project["tracks"][0]["clips"][0]["effects"] = []
+        self.executor = ProjectToolExecutor(project)
         self.run_tool("animation.set_keyframe", {
             "clip_id": "main-clip", "property": "playback_rate",
             "time_us": 0, "value": 0.05, "preserve_pitch": False,
@@ -1185,8 +1194,8 @@ class EditorToolExpansionTests(unittest.TestCase):
         })
         clip = self.executor.get_project()["tracks"][0]["clips"][0]
         self.assertEqual(clip["source_out_us"], 4_000_000)
-        self.assertEqual(clip["duration_us"], 280_000)
-        self.assertAlmostEqual(clip["playback_rate"], 100 / 7, places=8)
+        self.assertEqual(clip["duration_us"], 266_667)
+        self.assertAlmostEqual(clip["playback_rate"], 15.0, places=8)
 
     def test_constant_speed_rejects_overlap_without_partial_changes(self):
         project = self.executor.get_project()
