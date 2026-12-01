@@ -341,7 +341,8 @@
           status.textContent = error.message;
           status.className = "status error";
         }
-        renderTimeline();
+        populate3DTrackSelector();
+    renderTimeline();
       }
     });
     button.addEventListener("pointercancel", () => {
@@ -636,7 +637,7 @@
       "clip-scale-x", "clip-scale-y", "clip-rotation",
       "clip-opacity", "clip-anchor-x", "clip-anchor-y",
       "clip-flip-horizontal", "clip-flip-vertical",
-      "studio-apply-framing", "studio-apply-transform", "studio-reset-transform",
+      "studio-apply-framing", "studio-apply-transform", "studio-reset-transform", "studio-render-3d-scene",
       "keyframe-property", "keyframe-value", "keyframe-interpolation",
       "keyframe-time", "studio-add-keyframe"
     ];
@@ -785,6 +786,19 @@
         ". AI requests will include this clip as the intended target. Direct controls apply registered operations to this clip.";
     }
     renderKeyframeGraph();
+  }
+
+  function populate3DTrackSelector() {
+    const select=byId("scene3d-track");
+    if(!select||!currentProject)return;
+    const tracks=(currentProject.tracks||[]).filter(track=>
+      ["video","overlay"].includes(track.type)&&!track.locked);
+    select.replaceChildren();
+    tracks.forEach(track=>{
+      const option=document.createElement("option");
+      option.value=track.id;option.textContent=track.name;
+      select.append(option);
+    });
   }
 
   function renderTimeline() {
@@ -2373,6 +2387,21 @@
       }
     }));
     return run(calls);
+  });
+  click("studio-render-3d-scene", () => {
+    if(!currentProject)throw new Error("Open a project first.");
+    let scene;
+    try { scene=JSON.parse(byId("scene3d-json").value); }
+    catch (_) { throw new Error("The 3D scene definition must be valid JSON."); }
+    const trackId=byId("scene3d-track").value;
+    if(!trackId)throw new Error("Choose an unlocked video or overlay track.");
+    const status=byId("scene3d-status");
+    if(status)status.textContent="3D render queued. Blender will render real perspective-camera frames.";
+    return run([{name:"scene3d.create_clip",arguments:{
+      scene_json:JSON.stringify(scene),
+      start_us:secondsToUs(numeric("scene3d-start-seconds")),
+      track_id:trackId
+    }}]);
   });
   click("studio-apply-motion-preset", () => {
     const item=selected(); if(!item)throw new Error("Select a clip first.");

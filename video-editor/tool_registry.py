@@ -814,6 +814,15 @@ TOOL_DEFINITIONS = (
         _schema(), read_only=False,
     ),
     ToolDefinition(
+        "scene3d.create_clip", "3d",
+        "Render a validated real 3D scene and camera path with Blender, then add the resulting MP4 as a generated video clip on the selected timeline track.",
+        _schema({
+            "scene_json": _field("string", max_length=20000),
+            "start_us": _field("integer", minimum=0),
+            "track_id": _field("string", max_length=64),
+        }, ("scene_json", "start_us", "track_id")),
+    ),
+    ToolDefinition(
         "render.export", "export",
         "Render the current canonical project to MP4 using the verified MLT adapter.",
         _schema({

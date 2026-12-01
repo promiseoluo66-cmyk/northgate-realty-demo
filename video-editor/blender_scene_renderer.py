@@ -92,7 +92,8 @@ def main():
     fill_light.data.size = 4
     fill_light.rotation_euler = (0.4, -0.2, -0.5)
 
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    engines = bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys()
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
     scene.render.resolution_x = scene_data["width"]
     scene.render.resolution_y = scene_data["height"]
     scene.render.resolution_percentage = 100

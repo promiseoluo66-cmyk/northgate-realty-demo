@@ -17,6 +17,7 @@ from typing import Any
 from uuid import uuid4
 
 from project_model import ProjectValidationError, validate_project
+from scene3d import Scene3DValidationError, render_scene3d, validate_scene3d
 from tool_registry import (
     ToolValidationError,
     get_tool_definition,
@@ -2655,6 +2656,59 @@ class ProjectToolExecutor:
             self._validate_effect_parameters("fade", parameters, clip["duration_us"])
             self._replace_effect(clip, "fade", parameters)
             return {"clip_id": clip["id"], **parameters}, True
+
+        if name == "scene3d.create_clip":
+            if self._asset_root is None or self._output_dir is None:
+                raise ProjectToolExecutionError("3D scene rendering is not configured for this executor.")
+            try:
+                scene_document = validate_scene3d(json.loads(args["scene_json"]))
+            except (json.JSONDecodeError, Scene3DValidationError) as exc:
+                raise ProjectToolExecutionError("The 3D scene is invalid: " + str(exc)[:240]) from exc
+            track = next((item for item in project["tracks"] if item["id"] == args["track_id"]), None)
+            if track is None or track.get("type") not in {"video", "overlay"}:
+                raise ProjectToolExecutionError("Choose an existing video or overlay track for the 3D scene.")
+            if track.get("locked", False):
+                raise ProjectToolExecutionError("Unlock the selected timeline track before adding a 3D scene.")
+            if len(project.get("assets", [])) >= 100:
+                raise ProjectToolExecutionError("This project has reached the 100-asset limit.")
+            current_bytes = sum(int(item.get("size_bytes") or 0) for item in project["assets"])
+            if current_bytes >= 200 * 1024 * 1024:
+                raise ProjectToolExecutionError("Project media storage is limited to 200 MB total.")
+            media_id = _new_id("scene3d")
+            filename = media_id + ".mp4"
+            output_path = self._asset_root / filename
+            if output_path.exists():
+                raise ProjectToolExecutionError("Refusing to overwrite an existing 3D scene render.")
+            try:
+                report = render_scene3d(scene_document, output_path)
+                size = output_path.stat().st_size
+                if size <= 0 or size > 50 * 1024 * 1024 or current_bytes + size > 200 * 1024 * 1024:
+                    raise ProjectToolExecutionError("3D scene output exceeds the 50 MB per-asset or 200 MB project limit.")
+            except Exception as exc:
+                output_path.unlink(missing_ok=True)
+                if isinstance(exc, ProjectToolExecutionError):
+                    raise
+                raise ProjectToolExecutionError("3D scene rendering failed: " + str(exc)[:240]) from exc
+            duration_us = round(scene_document["duration_frames"] * 1_000_000 / scene_document["fps"])
+            project["assets"].append({
+                "id": media_id, "media_type": "video", "file_name": filename,
+                "storage_key": filename, "size_bytes": size, "duration_us": duration_us,
+                "generated": True,
+            })
+            clip = {
+                "id": _new_id("clip"), "kind": "video", "media_id": media_id,
+                "start_us": args["start_us"], "duration_us": duration_us,
+                "source_in_us": 0, "source_out_us": duration_us,
+                "playback_rate": 1.0, "effects": [], "keyframes": [],
+            }
+            track.setdefault("clips", []).append(clip)
+            track["clips"].sort(key=lambda item: (int(item["start_us"]), item["id"]))
+            return {
+                "media_id": media_id, "clip_id": clip["id"], "track_id": track["id"],
+                "start_us": clip["start_us"], "duration_us": duration_us,
+                "renderer": report["renderer"], "frame_count": report["frame_count"],
+                "storage_status": "pending_private_upload",
+            }, True
 
         if name == "render.export":
             if self._asset_root is None or self._output_dir is None:

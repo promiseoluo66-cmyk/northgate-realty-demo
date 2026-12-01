@@ -127,6 +127,69 @@ class EditorToolExpansionTests(unittest.TestCase):
         self.executor = ProjectToolExecutor(project)
 
 
+    def test_3d_scene_render_becomes_a_generated_timeline_video_clip(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        scene = {
+            "schema_version": 1, "name": "Test scene", "width": 320, "height": 180,
+            "fps": 12, "duration_frames": 12,
+            "objects": [{"id": "cube", "type": "cube", "position": [0, 0, 0],
+                         "scale": [1, 1, 1], "color": [0.8, 0.2, 0.1, 1]}],
+            "camera_path": [
+                {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+                {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            executor = ProjectToolExecutor(make_project(), asset_root=root, output_dir=root)
+            def fake_render(document, output_path):
+                Path(output_path).write_bytes(b"x" * 2048)
+                return {"renderer": "blender", "frame_count": 12}
+            with patch("project_tool_executor.render_scene3d", side_effect=fake_render):
+                result = executor.execute("scene3d.create_clip", {
+                    "scene_json": json.dumps(scene), "start_us": 2_000_000,
+                    "track_id": "overlay-track",
+                })
+            clip_result = result["results"][0]["result"]
+            self.assertEqual(clip_result["renderer"], "blender")
+            project = executor.get_project()
+            asset = next(item for item in project["assets"] if item["id"] == clip_result["media_id"])
+            self.assertTrue(asset["generated"])
+            self.assertEqual(asset["media_type"], "video")
+            clip = next(item for item in project["tracks"][1]["clips"] if item["id"] == clip_result["clip_id"])
+            self.assertEqual(clip["start_us"], 2_000_000)
+            self.assertEqual(clip["duration_us"], 1_000_000)
+            self.assertEqual(executor.revision, 2)
+
+    def test_3d_scene_render_failure_does_not_mutate_the_project(self):
+        import tempfile
+        from unittest.mock import patch
+
+        scene = {
+            "schema_version": 1, "name": "Test scene", "width": 320, "height": 180,
+            "fps": 12, "duration_frames": 12,
+            "objects": [{"id": "cube", "type": "cube", "position": [0, 0, 0],
+                         "scale": [1, 1, 1], "color": [0.8, 0.2, 0.1, 1]}],
+            "camera_path": [
+                {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+                {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+            ],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            executor = ProjectToolExecutor(make_project(), asset_root=directory, output_dir=directory)
+            before = executor.get_project()
+            with patch("project_tool_executor.render_scene3d", side_effect=RuntimeError("renderer unavailable")):
+                with self.assertRaises(ProjectToolExecutionError):
+                    executor.execute("scene3d.create_clip", {
+                        "scene_json": json.dumps(scene), "start_us": 2_000_000,
+                        "track_id": "overlay-track",
+                    })
+            self.assertEqual(executor.get_project(), before)
+            self.assertEqual(executor.revision, 1)
+
     def test_bilingual_text_tracks_keep_manual_caption_cues_independent(self):
         first = self.run_tool("timeline.add_track", {
             "track_type": "text", "name": "English captions", "language": "en",

@@ -467,6 +467,34 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <p class="hint">Select a clip and property to view its keyframe curve. Tap the graph to add a point or drag a point vertically to adjust it.</p>
     </div>
   </div>
+  <div class="edit-section" aria-label="3D scene and camera path">
+    <h3>Genuine 3D scene and camera path</h3>
+    <p class="hint">Create a real 3D scene with a perspective camera path. Blender renders the scene and adds it as a normal video clip. Limits: 20 objects, 16 camera points, 1280-pixel maximum dimension and 10 seconds.</p>
+    <label for="scene3d-json">3D scene definition (JSON)
+      <textarea id="scene3d-json" rows="12" spellcheck="false">{
+  "schema_version": 1,
+  "name": "Cinematic 3D scene",
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "duration_frames": 120,
+  "objects": [
+    {"id":"hero-cube","type":"cube","position":[0,0,0],"scale":[1,1,1],"color":[0.85,0.24,0.12,1]},
+    {"id":"side-sphere","type":"sphere","position":[2,0,0],"scale":[0.7,0.7,0.7],"color":[0.12,0.42,0.9,1]}
+  ],
+  "camera_path": [
+    {"frame":1,"position":[0,-8,3],"target":[0,0,0],"fov_deg":50},
+    {"frame":120,"position":[2,-8,3],"target":[0,0,0],"fov_deg":40}
+  ]
+}</textarea>
+    </label>
+    <div class="edit-grid">
+      <label for="scene3d-start-seconds">Timeline start (seconds)<input id="scene3d-start-seconds" type="number" min="0" step="0.1" value="0"></label>
+      <label for="scene3d-track">Place on track<select id="scene3d-track"></select></label>
+    </div>
+    <div class="edit-actions"><button class="btn secondary" id="studio-render-3d-scene" type="button">Render 3D scene and add to timeline</button></div>
+    <p id="scene3d-status" class="hint" aria-live="polite">Choose an unlocked video or overlay track. Rendering requires Blender and FFmpeg on the cloud runner.</p>
+  </div>
   <div class="edit-section">
     <h3>Tracks and project</h3>
     <div class="edit-grid">
