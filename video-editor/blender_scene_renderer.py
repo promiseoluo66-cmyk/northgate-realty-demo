@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
 def arguments():
@@ -65,19 +65,25 @@ def main():
     for point in scene_data["camera_path"]:
         frame = point["frame"]
         camera.location = Vector(point["position"])
-        direction = Vector(point["target"]) - camera.location
-        if direction.length < 1e-5:
-            raise RuntimeError("Camera path contains a zero look direction.")
-        camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        direction = (Vector(point["target"]) - camera.location).normalized()
+        up = Vector(point["up"]).normalized()
+        right = direction.cross(up).normalized()
+        corrected_up = right.cross(direction).normalized()
+        camera.rotation_euler = Matrix((right, corrected_up, -direction)).transposed().to_euler()
         camera.data.lens = 36 / (2 * __import__("math").tan(__import__("math").radians(point["fov_deg"]) / 2))
         camera.keyframe_insert(data_path="location", frame=frame)
         camera.keyframe_insert(data_path="rotation_euler", frame=frame)
         camera.data.keyframe_insert(data_path="lens", frame=frame)
 
-    if scene.animation_data and scene.animation_data.action:
-        for curve in scene.animation_data.action.fcurves:
-            for key in curve.keyframe_points:
-                key.interpolation = "LINEAR"
+    for animated in (camera, camera.data):
+        action = animated.animation_data.action if animated.animation_data else None
+        if action:
+            for curve in action.fcurves:
+                for key in curve.keyframe_points:
+                    key.interpolation = "LINEAR"
+    camera.data.type = "PERSP"
+    camera.data.clip_start = 0.1
+    camera.data.clip_end = 1000
 
     bpy.ops.object.light_add(type="AREA", location=(4, -4, 7))
     key_light = bpy.context.object

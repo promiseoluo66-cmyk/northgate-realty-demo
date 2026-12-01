@@ -21,7 +21,7 @@ def sample_scene():
              "scale": [0.7, 0.7, 0.7], "color": [0.1, 0.4, 0.9, 1]},
         ],
         "camera_path": [
-            {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+            {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "up": [0, 0, 1], "fov_deg": 50},
             {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
         ],
     }

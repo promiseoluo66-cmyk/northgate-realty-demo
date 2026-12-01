@@ -255,7 +255,7 @@ if __name__ == "__main__":
             "objects": [{"id": "cube", "type": "cube", "position": [0, 0, 0],
                          "scale": [1, 1, 1], "color": [1, 0, 0, 1]}],
             "camera_path": [
-                {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+                {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "up": [0, 0, 1], "fov_deg": 50},
                 {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
             ],
         }

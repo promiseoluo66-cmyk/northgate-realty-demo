@@ -24,7 +24,7 @@ MAX_RENDER_SECONDS = 600
 _ALLOWED_OBJECTS = {"cube", "sphere", "plane"}
 _SCENE_KEYS = {"schema_version", "name", "width", "height", "fps", "duration_frames", "objects", "camera_path"}
 _OBJECT_KEYS = {"id", "type", "position", "scale", "color"}
-_CAMERA_KEYS = {"frame", "position", "target", "fov_deg"}
+_CAMERA_KEYS = {"frame", "position", "target", "up", "fov_deg"}
 
 
 def _finite_number(value: Any, label: str, low: float, high: float) -> float:
@@ -100,10 +100,15 @@ def validate_scene3d(document: Any) -> dict[str, Any]:
             raise Scene3DValidationError(f"{label}.frame must increase within the scene duration.")
         position = _vector(point["position"], f"{label}.position", -100, 100)
         target = _vector(point["target"], f"{label}.target", -100, 100)
-        if sum((position[i] - target[i]) ** 2 for i in range(3)) < 1e-8:
+        up = _vector(point["up"], f"{label}.up", -1, 1)
+        direction = [target[i] - position[i] for i in range(3)]
+        if sum(value * value for value in direction) < 1e-8:
             raise Scene3DValidationError(f"{label} camera position and target must be different.")
+        cross = [direction[1] * up[2] - direction[2] * up[1], direction[2] * up[0] - direction[0] * up[2], direction[0] * up[1] - direction[1] * up[0]]
+        if sum(value * value for value in up) < 1e-8 or sum(value * value for value in cross) < 1e-8:
+            raise Scene3DValidationError(f"{label}.up must be non-zero and not parallel to the camera look direction.")
         fov = _finite_number(point["fov_deg"], f"{label}.fov_deg", 15, 100)
-        normalized_path.append({"frame": frame, "position": position, "target": target, "fov_deg": fov})
+        normalized_path.append({"frame": frame, "position": position, "target": target, "up": up, "fov_deg": fov})
         previous_frame = frame
     if normalized_path[0]["frame"] != 1:
         raise Scene3DValidationError("Camera path must begin at frame 1.")
