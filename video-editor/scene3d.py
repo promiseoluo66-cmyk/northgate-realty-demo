@@ -128,13 +128,15 @@ def render_scene3d(
     *,
     blender_binary: str = "blender",
     ffmpeg_binary: str = "ffmpeg",
+    ffprobe_binary: str = "ffprobe",
     timeout_seconds: int = MAX_RENDER_SECONDS,
 ) -> dict[str, Any]:
     scene = validate_scene3d(document)
     blender = shutil.which(blender_binary)
     ffmpeg = shutil.which(ffmpeg_binary)
-    if not blender or not ffmpeg:
-        raise RuntimeError("3D rendering requires Blender and FFmpeg. Install both free system packages and retry.")
+    ffprobe = shutil.which(ffprobe_binary)
+    if not blender or not ffmpeg or not ffprobe:
+        raise RuntimeError("3D rendering requires Blender, FFmpeg and FFprobe. Install the free system packages and retry.")
     if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= MAX_RENDER_SECONDS:
         raise ValueError(f"3D render timeout must be between 1 and {MAX_RENDER_SECONDS} seconds.")
 
@@ -175,10 +177,29 @@ def render_scene3d(
         subprocess.run(ffmpeg_command, check=True, capture_output=True, text=True, timeout=timeout_seconds)
         if not encoded.is_file() or encoded.stat().st_size < 1000 or encoded.stat().st_size > MAX_OUTPUT_BYTES:
             raise RuntimeError("Rendered 3D MP4 is missing, empty or exceeds the 300 MB output limit.")
+        probe = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,avg_frame_rate", "-of", "json", str(encoded)],
+            check=True, capture_output=True, text=True, timeout=60,
+        )
+        metadata = json.loads(probe.stdout)
+        video = next((item for item in metadata.get("streams", []) if item.get("codec_type") == "video"), None)
+        if not video or int(video.get("width") or 0) != scene["width"] or int(video.get("height") or 0) != scene["height"]:
+            raise RuntimeError("Rendered 3D MP4 failed its video-stream or resolution verification.")
+        try:
+            rate_num, rate_den = (int(value) for value in str(video["avg_frame_rate"]).split("/", 1))
+            duration_seconds = float(metadata.get("format", {}).get("duration") or 0)
+        except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+            raise RuntimeError("Rendered 3D MP4 has invalid frame-rate or duration metadata.") from exc
+        if rate_num <= 0 or rate_den <= 0 or abs(rate_num / rate_den - scene["fps"]) > 0.01:
+            raise RuntimeError("Rendered 3D MP4 frame rate does not match the scene settings.")
+        expected_duration = scene["duration_frames"] / scene["fps"]
+        if duration_seconds <= 0 or abs(duration_seconds - expected_duration) > (1 / scene["fps"] + 0.05):
+            raise RuntimeError("Rendered 3D MP4 duration does not match the requested scene duration.")
         destination.write_bytes(encoded.read_bytes())
 
     return {
         "renderer": "blender", "frame_count": scene["duration_frames"],
         "width": scene["width"], "height": scene["height"], "fps": scene["fps"],
+        "duration_seconds": duration_seconds,
         "frame_sha256": hashes, "output_size_bytes": destination.stat().st_size,
     }
