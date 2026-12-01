@@ -182,6 +182,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             })
             project = executor.get_project()
             self.assertEqual(project["tracks"][1]["clips"][0]["playback_rate"], 2.0)
+            self.assertTrue(project["tracks"][1]["clips"][0]["preserve_pitch"])
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
@@ -191,16 +192,31 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             measured_hz = _measure_tone_hz(output)
             print(
                 "PITCH_ACCEPTANCE "
-                f"source={source_hz:.1f}Hz rendered={measured_hz:.1f}Hz"
+                f"source={source_hz:.1f}Hz preserved={measured_hz:.1f}Hz"
             )
             self.assertGreater(
                 measured_hz, 390.0,
-                f"2x speed changed the source pitch: measured {measured_hz:.1f} Hz.",
+                f"Pitch preservation failed: measured {measured_hz:.1f} Hz.",
             )
             self.assertLess(
                 measured_hz, 490.0,
-                f"2x speed changed the source pitch: measured {measured_hz:.1f} Hz.",
+                f"Pitch preservation failed: measured {measured_hz:.1f} Hz.",
             )
+
+            shifted_output = root / "double-speed-pitch-shifted.mp4"
+            executor.execute("clip.set_speed", {
+                "clip_id": "speed-clip",
+                "playback_rate": 2.0,
+                "preserve_pitch": False,
+            })
+            shifted_project = executor.get_project()
+            self.assertFalse(shifted_project["tracks"][1]["clips"][0]["preserve_pitch"])
+            shifted_result = render_project(shifted_project, root, shifted_output)
+            self.assertEqual(shifted_result["backend"], "MLT Python API")
+            shifted_hz = _measure_tone_hz(shifted_output)
+            print(f"PITCH_SHIFT_ACCEPTANCE source={source_hz:.1f}Hz rendered={shifted_hz:.1f}Hz")
+            self.assertGreater(shifted_hz, 800.0)
+            self.assertLess(shifted_hz, 960.0)
 
 
 if __name__ == "__main__":
