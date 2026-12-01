@@ -35,7 +35,7 @@ Verified engine capabilities include:
 
 The combined master catalogue contains **118 capability entries**. This is a product-scope catalogue, not a count of registered tools. The Stage 1 Studio implementation has 52 unique registered operations, extending the 34-tool Stable baseline.
 
-Stage 2 extends the working tool registry to **62 unique registered operations**. The 52-operation figure above is the historical Stage 1 checkpoint, not the current registry size.
+Stage 2 extends the working tool registry to **63 unique registered operations**. The 52-operation figure above is the historical Stage 1 checkpoint, not the current registry size.
 
 The combined master catalogue now contains **118 capability entries**:
 **21 prototype-verified**, **23 partially implemented**, **1 under test**,

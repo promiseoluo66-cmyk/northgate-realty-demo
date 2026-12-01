@@ -773,6 +773,7 @@
       "hosted_worker_and_android_acceptance": "not_performed"
     },
     "stage2_registered_tool_count": 62,
+    "stage3_registered_tool_count": 63,
     "stage2_registered_tool_names_are_unique": true,
     "stage2_task_2_2": {
       "status": "offline_ci_passed",
