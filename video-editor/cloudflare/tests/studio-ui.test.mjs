@@ -587,3 +587,15 @@ test("2D camera presets are explicitly labelled as 2D transform effects", () => 
   assert.match(studioScript, /Handheld shake is a 2D transform effect, not a 3D camera simulation/);
   assert.match(studioScript, /Remove existing transform keyframes before applying a camera movement preset/);
 });
+
+test("Studio exposes genuine 3D scene authoring and sends a registered render-to-timeline operation", () => {
+  for (const id of ["scene3d-json", "scene3d-start-seconds", "scene3d-track", "studio-render-3d-scene", "scene3d-status"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /Genuine 3D scene and camera path/);
+  assert.match(html, /Blender renders the scene/);
+  assert.match(studioScript, /function populate3DTrackSelector\(\)/);
+  assert.match(studioScript, /scene3d\.create_clip/);
+  assert.match(studioScript, /scene_json:JSON\.stringify\(scene\)/);
+  assert.match(studioScript, /populate3DTrackSelector\(\);\s*const liveIds/);
+});

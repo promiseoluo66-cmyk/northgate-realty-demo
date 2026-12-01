@@ -341,8 +341,7 @@
           status.textContent = error.message;
           status.className = "status error";
         }
-        populate3DTrackSelector();
-    renderTimeline();
+        renderTimeline();
       }
     });
     button.addEventListener("pointercancel", () => {
@@ -1416,6 +1415,7 @@
     currentRevision = revision || project.revision || 1;
     refreshTitleTemplateTracks();
     refreshGraphicTracks();
+    populate3DTrackSelector();
     const liveIds = new Set(flattenClips(project).map(({clip}) => clip.id));
     selectedClipIds = new Set([...selectedClipIds].filter((id) => liveIds.has(id)));
     if (!liveIds.has(selectedClipId)) selectedClipId = "";

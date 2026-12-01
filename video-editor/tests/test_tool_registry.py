@@ -246,3 +246,21 @@ class ToolRegistryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_3d_scene_render_tool_has_strict_input_and_is_user_initiated(self):
+        import json
+        scene = {
+            "schema_version": 1, "name": "Scene", "width": 320, "height": 180,
+            "fps": 12, "duration_frames": 12,
+            "objects": [{"id": "cube", "type": "cube", "position": [0, 0, 0],
+                         "scale": [1, 1, 1], "color": [1, 0, 0, 1]}],
+            "camera_path": [
+                {"frame": 1, "position": [0, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+                {"frame": 12, "position": [2, -8, 3], "target": [0, 0, 0], "fov_deg": 50},
+            ],
+        }
+        arguments = {"scene_json": json.dumps(scene), "start_us": 0, "track_id": "overlay-track"}
+        self.assertEqual(validate_tool_call("scene3d.create_clip", arguments), arguments)
+        self.assertFalse(tool_requires_confirmation("scene3d.create_clip"))
+        with self.assertRaises(ToolValidationError):
+            validate_tool_call("scene3d.create_clip", {**arguments, "unexpected": True})
