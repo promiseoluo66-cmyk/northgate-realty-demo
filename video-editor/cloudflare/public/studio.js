@@ -816,7 +816,10 @@
     setDisabled("keyframe-sync-linked-speed", !avClip || !canSyncLinkedSpeed);
     if (byId("clip-sync-linked-speed")) byId("clip-sync-linked-speed").checked = canSyncLinkedSpeed;
     if (byId("keyframe-sync-linked-speed")) byId("keyframe-sync-linked-speed").checked = canSyncLinkedSpeed;
-    setDisabled("studio-create-freeze-frame", clip.kind !== "video" || !byId("freeze-track")?.value);
+    const hasFreezeTrack = Boolean(byId("freeze-track")?.value);
+    setDisabled("freeze-track", clip.kind !== "video" || !hasFreezeTrack);
+    setDisabled("freeze-duration-seconds", clip.kind !== "video");
+    setDisabled("studio-create-freeze-frame", clip.kind !== "video" || !hasFreezeTrack);
     setDisabled("studio-slip-clip", !avClip);
     ["clip-source-in","clip-source-out","studio-trim-clip"].forEach((id) =>
       setDisabled(id, clip.kind === "text"));
