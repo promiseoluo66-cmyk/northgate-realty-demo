@@ -113,7 +113,6 @@ def test_render_receipt_probes_output_and_records_hash_and_review_flags(tmp_path
     ]
     assert receipt["semantic_visual_assessment"] == "not_evaluated"
     assert receipt["semantic_audio_assessment"] == "not_evaluated"
-    assert "waveform/silence analysis" in receipt["limitations"][0]
     assert len(calls) == 3
 
 
@@ -536,6 +535,7 @@ def test_inspect_audio_export_requires_verified_audio_only_stream(tmp_path, monk
     assert receipt["sha256"] == hashlib.sha256(b"audio-export").hexdigest()
     assert receipt["audio"] == {"codec": "aac", "sample_rate": 48000, "channels": 2}
     assert receipt["semantic_audio_assessment"] == "not_evaluated"
+    assert "waveform/silence analysis" in receipt["limitations"][0]
 
 
 def test_audio_project_export_renders_mix_encodes_and_uploads_private_audio(tmp_path, monkeypatch):
