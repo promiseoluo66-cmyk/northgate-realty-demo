@@ -2483,6 +2483,10 @@
       arguments:{
         clip_id:item.clip.id,property:frame.property,time_us:frame.time_us,
         value:frame.value,interpolation:frame.interpolation || "linear",
+        ...(frame.property === "playback_rate" ? {
+          sync_linked:Boolean(byId("keyframe-sync-linked-speed")?.checked),
+          preserve_pitch:Boolean(byId("clip-preserve-pitch")?.checked ?? true)
+        } : {}),
         ...(frame.bezier ? {bezier:frame.bezier} : {})
       }
     }));
