@@ -21,7 +21,7 @@ Complete the existing speed/time workflow by extending its current keyframe grap
 ## Design decisions
 - Reuse the existing canonical clip model, linked clip groups, keyframe graph, `timeline.create_freeze_frame` operation and MLT renderer.
 - Pitch preservation defaults on for video/audio speed edits, matching the existing pitch-preserving integration acceptance test. Users can explicitly disable it to hear the natural speed-related pitch shift.
-- Constant speed edits preserve the selected source range and recompute timeline duration. When linked AV sync is selected, all linked video/audio clips are updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
+- Constant speed edits preserve the selected source range and recompute a frame-aligned timeline duration. The tool returns the closest representable playback rate when frame quantization prevents the exact requested rate. When linked AV sync is selected, all linked video/audio clips are updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
 - Speed-curve keyframes can be synchronized to linked audio clips. The same clip-local curve drives the video and audio timewarp. Unsupported mixed combinations remain rejected rather than silently ignored.
 - Pitch compensation is a per-clip boolean implemented with MLT's optional `warp_pitch`/ `rbpitch` service. It is validated for speeds of 0.1x or higher; rendering fails clearly if the filter is unavailable.
 - Expose a direct freeze-frame hold action in Studio using the selected video clip, playhead source time, selected overlay track and an explicit hold duration.
