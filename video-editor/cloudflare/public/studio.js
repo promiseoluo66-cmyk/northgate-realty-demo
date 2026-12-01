@@ -414,7 +414,7 @@
       svg.append(label);
     }
     if (keyframes.length) {
-      const easing=(t,mode)=>{
+      const easing=(t,mode,leftBezier)=>{
         t=Math.max(0,Math.min(1,t));if(mode==="hold")return 0;
         if(mode==="ease_in"||mode==="ease_in_cubic")return t*t*t;
         if(mode==="ease_out"||mode==="ease_out_cubic")return 1-Math.pow(1-t,3);
@@ -423,12 +423,20 @@
         if(mode==="ease_in_out_quad")return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
         if(mode==="ease_in_quart")return t*t*t*t;if(mode==="ease_out_quart")return 1-Math.pow(1-t,4);
         if(mode==="ease_in_out_quart")return t<.5?8*t*t*t*t:1-Math.pow(-2*t+2,4)/2;
-        if(mode==="smoothstep")return t*t*(3-2*t);return t;
+        if(mode==="smoothstep")return t*t*(3-2*t);
+        if(mode==="bezier"){
+          const curve=leftBezier||{x1:.25,y1:.1,x2:.25,y2:1};
+          const cubic=(u,a,b)=>3*(1-u)*(1-u)*u*a+3*(1-u)*u*u*b+u*u*u;
+          let low=0,high=1;
+          for(let n=0;n<24;n++){const mid=(low+high)/2;if(cubic(mid,curve.x1,curve.x2)<t)low=mid;else high=mid;}
+          return cubic((low+high)/2,curve.y1,curve.y2);
+        }
+        return t;
       };
       const samples=[];
       for(let i=0;i<keyframes.length-1;i++){
         const left=keyframes[i],right=keyframes[i+1],mode=left.interpolation||"linear";
-        for(let step=0;step<=24;step++){if(i&&step===0)continue;const t=step/24,e=easing(t,mode);
+        for(let step=0;step<=24;step++){if(i&&step===0)continue;const t=step/24,e=easing(t,mode,left.bezier);
           const time=Number(left.time_us)+(Number(right.time_us)-Number(left.time_us))*t;
           const value=Number(left.value)+(Number(right.value)-Number(left.value))*e;
           samples.push(xFor(time)+","+yFor(value));}
@@ -2413,7 +2421,7 @@
         const direction=preset==="tilt_up_2d"?-1:1;
         add("rotation_deg",start,0,"ease_in_out");add("rotation_deg",end,direction*3,"ease_in_out");
         add("position_y",start,0,"ease_in_out");add("position_y",end,direction*-10,"ease_in_out");
-      }else{
+      }else if(preset==="handheld_shake"){
         // Handheld shake is a 2D transform effect, not a 3D camera simulation.
         const samples=[[0,0,0],[.18,7,-1.2],[.36,-6,1],[.54,5,-.8],[.72,-4,.6],[.88,2,-.3],[1,0,0]];
         for(const [ratio,x,rotation] of samples){
