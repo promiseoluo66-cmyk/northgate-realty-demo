@@ -640,7 +640,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "clip.set_speed", "speed",
-        "Set constant playback speed, recalculate timeline duration, optionally sync linked video/audio clips, and choose pitch compensation.",
+        "Set constant playback speed or update pitch mode on an existing speed curve, recalculate timeline duration, and optionally sync linked video/audio clips. Pitch is preserved by default.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "playback_rate": _field("number", minimum=0.05, maximum=16),
@@ -721,7 +721,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "animation.clear_keyframes", "animation",
-        "Remove all keyframes from a clip, or only the selected property when supplied.",
+        "Remove all keyframes from a clip, or only the selected property; playback-rate curves can also be cleared across linked AV clips.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "property": _field("string", choices=(
@@ -734,7 +734,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "animation.remove_keyframe", "animation",
-        "Remove one keyframe from a clip by property and clip-local time.",
+        "Remove one keyframe by property and clip-local time; playback-rate points can also be removed across linked AV clips.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "property": _field("string", choices=(
