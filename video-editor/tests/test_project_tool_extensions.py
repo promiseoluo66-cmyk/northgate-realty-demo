@@ -1135,7 +1135,7 @@ class EditorToolExpansionTests(unittest.TestCase):
         # Use a clean source clip so the linked curve test exercises its
         # intended behavior without conflicting with the effect limitation.
         project["tracks"][0]["clips"][0]["effects"] = []
-        project["assets"][-1]["duration_us"] = 3_000_000
+        project["assets"][-1]["duration_us"] = 4_000_000
         project["tracks"][-1]["clips"] = [{
             "id": "audio-clip", "kind": "audio", "media_id": "asset-audio",
             "start_us": 0, "duration_us": 2_000_000, "source_in_us": 0,
@@ -1149,6 +1149,9 @@ class EditorToolExpansionTests(unittest.TestCase):
                 "clip_id": "main-clip", "property": "playback_rate",
                 "time_us": time_us, "value": value, "sync_linked": True,
             })
+        active_clips = {clip["id"]: clip for track in self.executor.get_project()["tracks"] for clip in track["clips"]}
+        self.assertEqual(active_clips["main-clip"]["source_out_us"], 3_500_000)
+        self.assertEqual(active_clips["audio-clip"]["source_out_us"], 3_500_000)
         self.run_tool("animation.clear_keyframes", {
             "clip_id": "main-clip", "property": "playback_rate", "sync_linked": True,
         })
