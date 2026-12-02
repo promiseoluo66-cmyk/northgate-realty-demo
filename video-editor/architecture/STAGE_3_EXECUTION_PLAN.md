@@ -188,7 +188,7 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 **Status:** `implementation_committed_verification_pending`  
 **Current implementation branch:** `video-editor-lab`  
 **Latest code/test head:** `901950832b41e31a9e2b2a93591942a9c70fd1af`  
-**Verification:** Two full Actions runs passed on earlier implementation commits, but the latest guard and filter-unit tests were added afterwards. The final head has no attached Actions check yet; do not mark Task 3.6 accepted until the final head is tested.
+**Verification:** Two full Actions runs passed on earlier implementation commits, but the latest guard and filter-unit tests were added afterwards. A fresh push Actions run #46937520711 is now attached to code/test head `901950832b41e31a9e2b2a93591942a9c70fd1af`; the core dependency-install step is still running and the test suites have not started. Do not mark Task 3.6 accepted until this run completes successfully.
 
 ### Implemented
 
@@ -212,7 +212,7 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 - Runner versions from Actions: MLT `7.22.0-1build6`; FFmpeg/FFprobe `6.1.1-3ubuntu5`.
 - [Actions run #46935409327](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46935409327), commit `d370a1032f72e01ce77114e3b4bd34a990b194a9`: 500 Python tests and 134 Node tests passed; D1 migrations passed.
 - [Actions run #46935636225](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46935636225), commit `4cb619ba3bed8185c82b45576e8ca65390c94b65`: 500 Python tests and 134 Node tests passed; JavaScript checks and D1 migrations passed. This run included the linked test with embedded video audio, a separate audio track, frequency-band checks and stream-duration equality.
-- Later commits `264680666ef612ff682cf6b12c51d45ecd8768a0`, `a144f2c46f0817a94b72f87f3569f1c2ba6fe79a`, `c31f275d61c6d59709ab9cc6008cf05576cbb97c` and `901950832b41e31a9e2b2a93591942a9c70fd1af` added the explicit unsupported-combination regression, clarified its guard, added a manual workflow trigger and added two FFmpeg tempo-filter unit tests. They do not yet have a fresh green run.
+- Later commits `264680666ef612ff682cf6b12c51d45ecd8768a0`, `a144f2c46f0817a94b72f87f3569f1c2ba6fe79a`, `c31f275d61c6d59709ab9cc6008cf05576cbb97c` and `901950832b41e31a9e2b2a93591942a9c70fd1af` added the explicit unsupported-combination regression, clarified its guard, added a manual workflow trigger and added two FFmpeg tempo-filter unit tests. They did not yet have a fresh green run when the follow-up commits landed; a new full CI run #46937520711 has now started on the latest code/test head and remains in progress.
 - Manual GitHub Actions dispatch was checked using the signed-in repository owner account, but the workflow page showed no `Run workflow` control. The container could not reach GitHub to clone/run the suite locally. This is a verification blocker, not a test pass.
 
 ### Acceptance still required
