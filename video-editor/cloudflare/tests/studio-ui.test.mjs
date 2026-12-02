@@ -612,3 +612,19 @@ test("Task 3.6 exposes linked speed, pitch compensation and direct freeze holds"
   assert.match(studioScript, /setDisabled\("freeze-track", clip\.kind !== "video"/);
   assert.match(studioScript, /setDisabled\("freeze-duration-seconds", clip\.kind !== "video"/);
 });
+
+test("Task 3.7 exposes transition lifecycle and advanced chroma controls", () => {
+  for (const id of [
+    "transition-from-clip", "transition-to-clip", "transition-type",
+    "transition-duration", "transition-direction", "transition-softness",
+    "transition-existing", "studio-add-transition", "studio-update-transition",
+    "studio-remove-transition", "chroma-key-color", "chroma-variance",
+    "chroma-similarity", "chroma-blend", "studio-add-chroma"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(studioScript, /timeline\.add_transition/);
+  assert.match(studioScript, /timeline\.update_transition/);
+  assert.match(studioScript, /timeline\.remove_transition/);
+  assert.match(studioScript, /avfilter\.chromakey|similarity/);
+  assert.match(studioScript, /window\.confirm/);
+  assert.match(studioScript, /textContent/);
+});
