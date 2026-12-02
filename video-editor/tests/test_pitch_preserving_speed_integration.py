@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 from mlt_engine.renderer import MltRenderError, _ffmpeg_tempo_filters, render_project
-from project_tool_executor import ProjectToolExecutor
+from project_tool_executor import ProjectToolExecutionError, ProjectToolExecutor
 
 
 def _make_test_media(
@@ -401,7 +401,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
                 })
             before_volume_guard = executor.get_project()
             with self.assertRaisesRegex(
-                Exception,
+                ProjectToolExecutionError,
                 "Audio volume automation cannot yet be combined with speed curves",
             ):
                 executor.execute("animation.set_keyframe", {
