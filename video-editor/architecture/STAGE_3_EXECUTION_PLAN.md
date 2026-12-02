@@ -2,7 +2,7 @@
 
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
-**Stage status:** In progress  
+**Stage status:** Stage A offline/code acceptance passed; later stages remain in progress  
 **Started:** 2026-11-29  
 **Budget boundary:** $0; no billing activation or paid services without separate explicit approval  
 **Release boundary:** No deployment, merge, publication, or release is authorised by this plan.
@@ -25,7 +25,7 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 
 **Separate acceptance gate after the offline stages:** hosted Worker/D1/private-media lifecycle tests and actual Android-device tests remain outstanding. They require a user-approved test/deployment environment. Production deployment, merge to `main`, publication and release are not included in these stages and still require explicit approval.
 
-**Current position:** Stage A is active. Tasks 3.1–3.5 have offline CI evidence (Task 3.5 retains its documented viewport/interpolation enhancements as deferred). Task 3.6 is implemented but its latest final-branch changes still require fresh full-suite verification. Tasks 3.7–3.14 remain unstarted.
+**Current position:** Stage A has passed offline/code acceptance on final branch head `4dbafa98e517f6d080c396f9a225a28976ad869e`. Task 3.6 and regression coverage for 3.1–3.5 are verified by fresh green Actions run #46946810034: 503 Python tests, 134 Node tests, 0 failures/skips; Blender real 3D integration was available; JS syntax and D1 migration checks passed. Task 3.5's documented viewport/interpolation enhancements remain deferred. Stage B is now eligible to begin its task-specific design/approval phase; Tasks 3.7–3.14 are not implemented.
 
 ---
 
@@ -38,7 +38,7 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 | 3.3 | Export and Delivery System | **offline_ci_passed** | Added supported MP4 export profile/quality settings, real MLT video verification, project audio-mix M4A/MP3/WAV delivery, safe SRT/VTT sidecars, durable parent-scoped export jobs/history/retry/downloads, bounded progress and private-storage safeguards. Final CI run #387 passed 467 Python tests, 110 Node tests and D1 migration validation. Hosted/Android acceptance remains deferred. |
 | 3.4 | Project Quality and Recovery | **offline_ci_passed** | Added bounded authenticated video/audio technical receipts, SHA-256 project/history checkpoint integrity, one-time legacy baselines, fail-closed reads/edit/recovery, revision-safe project/media updates and Studio quality/recovery status. CI #463 passed 468 Python tests, 127 Node/Studio/Worker tests, JavaScript syntax and all D1 migrations. Hosted/Android acceptance remains deferred. |
 | 3.5 | Advanced Transform and Animation | **offline_ci_passed_with_deferred_enhancements** | 2D cinematic transform controls plus genuine Blender 3D scene/camera-path rendering and timeline clip insertion. CI #481: 481 Python, 133 Node, 0 skipped; JS checks and D1 migrations passed. Dedicated draggable 3D viewport and spline/eased 3D camera interpolation deferred; hosted/Android acceptance also deferred. |
-| 3.6 | Speed and Time Editing | **implementation_committed_verification_pending** | Constant-speed duration recalculation, linked AV speed curves, pitch preservation/shift control and Studio freeze-frame hold; fresh CI result still required |
+| 3.6 | Speed and Time Editing | **offline_ci_passed** | Constant-speed duration recalculation, linked AV speed curves, pitch preservation/shift control and Studio freeze-frame hold; final-head CI #46946810034 passed (503 Python, 134 Node, 0 skipped/failures, Blender integration available, JS/D1 checks green) |
 | 3.7 | Transitions and Compositing | not_started | Transition library, blend modes, shape masks and advanced chroma key |
 | 3.8 | Professional Colour Editing | not_started | Exposure, temperature, HSL, colour curves, wheels, LUTs and advanced corrections |
 | 3.9 | Advanced Audio Studio | not_started | Waveform display, beat grids, voiceover recording, audio sync and voice effects |
@@ -185,10 +185,10 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 
 ## Task 3.6 — Speed and Time Editing
 
-**Status:** `implementation_committed_verification_pending`  
+**Status:** `offline_ci_passed`  
 **Current implementation branch:** `video-editor-lab`  
-**Latest code/test head:** `901950832b41e31a9e2b2a93591942a9c70fd1af`  
-**Verification:** Two full Actions runs passed on earlier implementation commits, but the latest guard and filter-unit tests were added afterwards. A fresh push Actions run #46937520711 is now attached to code/test head `901950832b41e31a9e2b2a93591942a9c70fd1af`; the core dependency-install step is still running and the test suites have not started. Do not mark Task 3.6 accepted until this run completes successfully.
+**Verified final code/test head:** `4dbafa98e517f6d080c396f9a225a28976ad869e`  
+**Verification:** [GitHub Actions run #46946810034](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46946810034) — success on the exact branch head. Python: **503 passed** in 50.95s. Node/Studio/Worker: **134 passed, 0 failed, 0 skipped**. Blender 4.0.2 was available, so the existing real 3D integration test ran rather than skipped. MLT `7.22.0-1build6`; FFmpeg/FFprobe `6.1.1-3ubuntu5`. JavaScript syntax checks passed; all checked-in D1 migrations applied successfully to in-memory SQLite. This final run includes the corrected speed-volume guard and tempo-filter unit tests. Task 3.6 and Stage A offline/code acceptance are now closed. Hosted Worker/private-storage and actual Android-device acceptance remain separate future gates.
 
 ### Implemented
 
@@ -217,8 +217,8 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 
 ### Acceptance still required
 
-- Obtain a fresh full Actions run on the latest `video-editor-lab` code/test head; inspect the actual pytest, Node, JavaScript syntax and D1 logs.
-- Confirm frequency tests, linked video+separate-audio tests, stream-duration equality, unsupported-combination guard and both new FFmpeg tempo-filter tests executed and passed.
-- Review test skips and the entire Python/Node totals before accepting Task 3.6.
-- Keep hosted Worker/private-storage and physical Android-device acceptance separate from offline CI acceptance.
+- Final-head full Actions run #46946810034 was inspected; its pytest, Node, JavaScript syntax and D1 migration steps passed.
+- Frequency-based pitch checks, linked video-source plus separate-audio tests, output stream-duration equality, unsupported speed/volume guard and tempo-filter tests are included in the passing Python suite.
+- No Python or Node tests failed or skipped; Blender was available for the real 3D regression.
+- Hosted Worker/private-storage and physical Android-device acceptance remain separate from offline CI acceptance.
 - No merge, deployment, release or change to `main` has been performed.
