@@ -1,9 +1,9 @@
 # Project State — New-Chat Handoff
 
-**Last reconciled:** 2026-11-30 (Task 3.2 offline/code acceptance recorded)  
+**Last reconciled:** 2026-12-02 (Task 3.6 FFmpeg audio path implemented; final-head verification pending)  
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
-**Project status:** Stage 1 implementation/offline acceptance recorded; Stage 2 complete for offline/code acceptance; Stage 3 in progress; Tasks 3.1 and 3.2 passed offline/code acceptance.
+**Project status:** Stage 1 and Stage 2 offline/code acceptance recorded; Stage 3 in progress; Tasks 3.1–3.5 have offline CI evidence; Task 3.6 implementation is committed but final-head verification is pending; Tasks 3.7–3.14 remain.
 
 > This file is the quick handoff for a new ChatGPT conversation. It is a current-state summary, not a replacement for the detailed plans, source code, tests, or architecture records linked below. Verify the live GitHub state before acting.
 
@@ -75,7 +75,7 @@ The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the
 
 Stage 2 is complete for the agreed offline/code acceptance scope. Tasks 2.1–2.4, 2.6–2.9, 2.11 and 2.13 are offline-CI accepted. Tasks 2.5, 2.10 and 2.12 have completed feasibility assessments and remain intentionally `gated_optional`; no optional AI provider is enabled. Tasks 2.14 and 2.15 passed final full-suite verification in run #46254440374 (458 Python, 93 Node, 0 failures/skips, D1 migrations passed).
 
-Stage 3 is in progress under the user's approved 14-task roadmap. Tasks 3.1 and 3.2 are offline/code accepted; Tasks 3.3–3.14 have not started. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
+Stage 3 is in progress under the approved 14-task roadmap. Tasks 3.1–3.5 have offline CI evidence (Task 3.5 retains deferred 3D viewport and camera-interpolation enhancements). Task 3.6 has an FFmpeg-based speed-audio implementation and earlier successful full-suite runs, but the latest final-head guard/unit-test changes still require fresh CI. Tasks 3.7–3.14 remain unstarted. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
 
 ## 6. Task 2.4 authorization and evidence reconciliation
 
@@ -460,3 +460,15 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - **Review outcome:** PASS for offline/code acceptance. Architecture, research/docs, implementation, debugging, testing, security/cost and final QA perspectives were completed by this same ChatGPT session, not independent agents. No Critical or Important findings remain.
 - **Deferred acceptance:** Hosted Worker/private-media lifecycle and real Android-device acceptance remain outstanding.
 - **Release boundary:** No merge, deployment, publication, release, production infrastructure change, paid service or billing activation. All work remains on `video-editor-lab`; `main` and unrelated repositories were not modified.
+
+
+## 19. Task 3.6 audio renderer update and remaining-project stages — 2026-12-02
+
+- **Latest implementation/test head:** `901950832b41e31a9e2b2a93591942a9c70fd1af`; subsequent documentation commit: `8c872b9c7c5ca520cd502d675ea36f046b388d80`. All are on `video-editor-lab`.
+- **Task 3.6 status:** `implementation_committed_verification_pending`. The MLT timewarp audio path was unreliable in real renders, so speed-edited audio now uses FFmpeg while MLT remains responsible for video. Pitch preservation uses chained `atempo`; natural pitch shift uses `asetrate` and resampling. Linked video-source and separate audio stems share the same sampled speed curve and are mixed at timeline positions.
+- **Verified earlier commits:** [run #46935409327](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46935409327) on `d370a1032f72e01ce77114e3b4bd34a990b194a9` and [run #46935636225](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46935636225) on `4cb619ba3bed8185c82b45576e8ca65390c94b65` each passed **500 Python tests** and **134 Node tests**, with JavaScript syntax checks and D1 migrations successful. Run #469356 included the strengthened linked-AV case with embedded video audio plus separate track audio and audio/video duration checks. Runner versions confirmed: MLT `7.22.0-1build6`; FFmpeg/FFprobe `6.1.1-3ubuntu5`.
+- **Not yet verified:** commits after #469356 added a speed-ramp/volume-automation rejection test and two FFmpeg tempo-filter unit tests. The latest code/test head `9019508` has no attached fresh Actions run. The GitHub profile was confirmed as the repository owner, but the Actions page did not expose a manual Run workflow control. The container also could not resolve GitHub to clone and run the latest suite locally. Do not present the previous green run as verification of the latest head.
+- **Remaining-project delivery stages (task numbers unchanged):** Stage A, finish and verify Task 3.6 and regression-test 3.1–3.5; Stage B, implement 3.7 transitions/compositing, 3.8 colour, 3.9 advanced audio; Stage C, implement 3.10 graphics/assets and 3.11 image/thumbnail Studio; Stage D, implement 3.12 AI assistant and 3.13 cloud/collaboration with $0/privacy constraints; Stage E, Task 3.14 final integration, security, generated-media, persistence/recovery and full-suite acceptance. The detailed grouping is recorded in `video-editor/architecture/STAGE_3_EXECUTION_PLAN.md`.
+- **Task plan update:** `docs/superpowers/plans/2026-12-01-task-3-6-speed-time-editing.md` now documents the FFmpeg audio path, frequency evidence and remaining final test gates. Roadmap/plan documentation commit: `8c872b9c7c5ca520cd502d675ea36f046b388d80`.
+- **Separate final acceptance:** Hosted Worker/D1/private-media and actual Android-device tests remain gated on user approval for the test/deployment environment. No merge, deployment, publication or release is authorised by this plan.
+- **Next step:** Obtain a fresh full CI run on the final code/test head and inspect exact logs. Do not start Task 3.7 until Task 3.6 has passed its final verification and its ledger/handoff has been reconciled.
