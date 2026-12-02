@@ -2345,6 +2345,10 @@ def render_project(
     consumer.set("pix_fmt", "yuv420p")
     consumer.set("acodec", "aac")
     consumer.set("ab", "128k")
+    # Set MLT's requested audio rate as well as FFmpeg's encoder rate.
+    # `ar` configures the encoded stream; `frequency` controls the rate
+    # requested from the MLT tractor, which matters for timewarp audio.
+    consumer.set("frequency", 48000)
     consumer.set("ar", 48000)
     consumer.set("channels", 2)
     consumer.set("real_time", -1)
