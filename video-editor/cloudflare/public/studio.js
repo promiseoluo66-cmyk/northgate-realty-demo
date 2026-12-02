@@ -1931,12 +1931,14 @@
   const run = async (calls, confirmations = []) => {
     try {
       await submitOperations(calls, confirmations);
+      return true;
     } catch (error) {
       const status = byId("render-status");
       if (status) {
         status.textContent = error.message;
         status.className = "status error";
       }
+      return false;
     }
   };
   const selected = () => findSelectedClip();
@@ -1973,11 +1975,11 @@
       direction: byId("transition-direction").value,
       softness: numeric("transition-softness")
     } : {};
-    await run([{name:"timeline.add_transition",arguments:{
+    const ok=await run([{name:"timeline.add_transition",arguments:{
       from_clip_id:fromId,to_clip_id:toId,transition_type:type,duration_us:durationUs,parameters
     }}]);
     const status=byId("studio-transition-status");
-    if(status)status.textContent="Transition operation submitted. Check the project revision and render preview.";
+    if(status)status.textContent=ok?"Transition added. Render the project to inspect it.":"Transition operation failed; see the status above.";
   });
   click("studio-update-transition", async () => {
     const id=byId("transition-existing")?.value;
@@ -1987,17 +1989,17 @@
       direction:byId("transition-direction").value,
       softness:numeric("transition-softness")
     }:{};
-    await run([{name:"timeline.update_transition",arguments:{transition_id:id,transition_type:type,parameters}}]);
+    const ok=await run([{name:"timeline.update_transition",arguments:{transition_id:id,transition_type:type,parameters}}]);
     const status=byId("studio-transition-status");
-    if(status)status.textContent="Transition update submitted. Check the project revision and render preview.";
+    if(status)status.textContent=ok?"Transition updated. Render the project to inspect it.":"Transition update failed; see the status above.";
   });
   click("studio-remove-transition", async () => {
     const id=byId("transition-existing")?.value;
     if(!id)throw new Error("Choose an existing transition first.");
     if(!window.confirm("Remove this transition? The clips and overlap will remain."))return;
-    await run([{name:"timeline.remove_transition",arguments:{transition_id:id}}]);
+    const ok=await run([{name:"timeline.remove_transition",arguments:{transition_id:id}}]);
     const status=byId("studio-transition-status");
-    if(status)status.textContent="Transition removal submitted. Check the project revision and render preview.";
+    if(status)status.textContent=ok?"Transition removed. The clip overlap remains.":"Transition removal failed; see the status above.";
   });
   click("studio-add-chroma", async () => {
     const item=selected();
@@ -2008,9 +2010,9 @@
       similarity:numeric("chroma-similarity"),
       blend:numeric("chroma-blend")
     };
-    await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"chroma",parameters}}]);
+    const ok=await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"chroma",parameters}}]);
     const status=byId("studio-chroma-status");
-    if(status)status.textContent="Chroma-key effect submitted. Use Undo to revert; render to inspect the keyed result.";
+    if(status)status.textContent=ok?"Chroma-key effect added. Use Undo to revert; render to inspect the result.":"Chroma-key operation failed; see the status above.";
   });
 
   const titleTrackSelect = byId("studio-title-track");
