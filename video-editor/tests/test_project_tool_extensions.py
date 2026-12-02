@@ -2704,6 +2704,27 @@ class Task37TransitionLifecycleTests(unittest.TestCase):
         self.assertEqual(transition["type"], "wipe")
         self.assertEqual(transition["parameters"], {"direction": "right_to_left", "softness": 0.2})
 
+    def test_advanced_chroma_tool_schema_and_executor_accept_bounded_values(self):
+        call = {
+            "clip_id": "main-clip", "effect_type": "chroma",
+            "parameters": {"key": "#00ff00", "variance": 0.15,
+                           "similarity": 0.2, "blend": 0.08},
+        }
+        validate_tool_call("effect.add", call)
+        self.run_tool("effect.add", call)
+        effect = self.executor.get_project()["tracks"][0]["clips"][0]["effects"][-1]
+        self.assertEqual(effect["parameters"]["similarity"], 0.2)
+        self.assertEqual(effect["parameters"]["blend"], 0.08)
+
+    def test_advanced_chroma_rejects_nonfinite_or_out_of_range_values(self):
+        for name, value in (("similarity", 0), ("similarity", 1.1),
+                            ("blend", -0.1), ("blend", float("nan"))):
+            with self.subTest(name=name, value=value), self.assertRaises(ProjectToolExecutionError):
+                self.run_tool("effect.add", {
+                    "clip_id": "main-clip", "effect_type": "chroma",
+                    "parameters": {"key": "#00ff00", name: value},
+                })
+
     def test_transition_update_rejects_unknown_parameters_without_mutation(self):
         before = self.executor.get_project()
         with self.assertRaises(ProjectToolExecutionError):
