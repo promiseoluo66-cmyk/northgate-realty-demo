@@ -217,6 +217,42 @@ class ToneAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(_dominant_frequency_hz(samples, 11_025), 880.0, delta=1.0)
 
 class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
+    def test_1_normal_speed_render_keeps_440_hz_source_tone(self):
+        """Baseline: normal-speed MLT rendering must not alter source pitch."""
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.fail("The normal-speed baseline requires FFmpeg and FFprobe.")
+
+        with tempfile.TemporaryDirectory(prefix="normal-speed-mlt-baseline-") as directory:
+            root = Path(directory)
+            video = root / "blue-video.mp4"
+            audio = root / "tone-source.wav"
+            output = root / "normal-speed-baseline.mp4"
+            _make_test_media(video, audio)
+
+            project = _tone_project(video, audio)
+            tone_clip = project["tracks"][1]["clips"][0]
+            tone_clip["duration_us"] = 2_000_000
+            tone_clip["source_out_us"] = 2_000_000
+            tone_clip["playback_rate"] = 1.0
+            tone_clip["preserve_pitch"] = False
+
+            result = render_project(project, root, output)
+            self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_tracks"], 1)
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+
+            measured_hz = _measure_tone_hz(output)
+            print(f"TEST_1_NORMAL_SPEED_BASELINE measured={measured_hz:.1f}Hz")
+            self.assertGreater(
+                measured_hz, 430.0,
+                f"Normal-speed baseline unexpectedly lowered pitch to {measured_hz:.1f} Hz.",
+            )
+            self.assertLess(
+                measured_hz, 450.0,
+                f"Normal-speed baseline unexpectedly raised pitch to {measured_hz:.1f} Hz.",
+            )
+
     def test_linked_video_and_audio_speed_curve_stays_synchronized(self):
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.fail("The linked speed-curve integration test requires FFmpeg and FFprobe.")
