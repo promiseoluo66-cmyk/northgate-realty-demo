@@ -340,6 +340,27 @@ class CompilePlanTests(unittest.TestCase):
         self.assertEqual([effect["type"] for effect in effects],
                          ["brightness", "chroma"])
 
+    def test_compiles_advanced_chroma_with_ffmpeg_similarity_and_blend(self):
+        self.project["tracks"][0]["clips"][0]["effects"] = [{
+            "id": "key-advanced", "type": "chroma",
+            "parameters": {"key": "#00ff00", "similarity": 0.18, "blend": 0.07},
+        }]
+        effect = self.compile()["tracks"][0]["clips"][0]["effects"][0]
+        self.assertEqual(effect, {
+            "type": "avfilter.chromakey", "color": "#00ff00",
+            "similarity": 0.18, "blend": 0.07,
+        })
+
+    def test_chroma_advanced_parameters_reject_out_of_range(self):
+        for parameters in (
+            {"similarity": 1.2}, {"blend": -0.1},
+        ):
+            self.project["tracks"][0]["clips"][0]["effects"] = [{
+                "id": "key-invalid", "type": "chroma", "parameters": parameters,
+            }]
+            with self.subTest(parameters=parameters), self.assertRaises(MltRenderError):
+                self.compile()
+
     def test_compiles_contrast_and_saturation_allowlisted_effects(self):
         self.project["tracks"][0]["clips"][0]["effects"] = [
             {"id": "contrast-1", "type": "contrast", "parameters": {"value": 1.5}},
