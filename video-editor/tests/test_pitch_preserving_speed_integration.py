@@ -298,6 +298,57 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             self.assertGreater(measured_hz, 390.0)
             self.assertLess(measured_hz, 490.0)
 
+
+    def test_2_double_speed_without_pitch_preservation_shifts_440_hz_to_880_hz(self):
+        """Control: 2x playback without compensation should double the tone frequency."""
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.fail("The pitch-shift control test requires FFmpeg and FFprobe.")
+
+        with tempfile.TemporaryDirectory(prefix="pitch-shift-control-mlt-test-") as directory:
+            root = Path(directory)
+            video = root / "blue-video.mp4"
+            audio = root / "tone-source.wav"
+            output = root / "double-speed-pitch-shifted.mp4"
+            _make_test_media(video, audio)
+
+            source_hz = _measure_tone_hz(audio)
+            self.assertAlmostEqual(source_hz, 440.0, delta=10.0)
+
+            executor = ProjectToolExecutor(
+                _tone_project(video, audio),
+                asset_root=root,
+            )
+            executor.execute("clip.set_speed", {
+                "clip_id": "speed-clip",
+                "playback_rate": 2.0,
+                "preserve_pitch": False,
+            })
+            project = executor.get_project()
+            tone_clip = project["tracks"][1]["clips"][0]
+            self.assertEqual(tone_clip["playback_rate"], 2.0)
+            self.assertFalse(tone_clip["preserve_pitch"])
+
+            result = render_project(project, root, output)
+            self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_tracks"], 1)
+            self.assertTrue(output.is_file())
+            self.assertGreater(output.stat().st_size, 0)
+
+            measured_hz = _measure_tone_hz(output)
+            print(
+                "TEST_2_UNCOMPENSATED_DOUBLE_SPEED "
+                f"source={source_hz:.1f}Hz rendered={measured_hz:.1f}Hz"
+            )
+            self.assertGreater(
+                measured_hz, 800.0,
+                f"Expected a natural pitch shift toward 880 Hz; measured {measured_hz:.1f} Hz.",
+            )
+            self.assertLess(
+                measured_hz, 960.0,
+                f"Expected a natural pitch shift toward 880 Hz; measured {measured_hz:.1f} Hz.",
+            )
+
+
     def test_double_speed_keeps_a_440_hz_source_tone_near_440_hz(self):
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.fail("The pitch-preserving integration test requires FFmpeg and FFprobe.")
