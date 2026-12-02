@@ -2719,7 +2719,7 @@ class Task37TransitionLifecycleTests(unittest.TestCase):
     def test_advanced_chroma_rejects_nonfinite_or_out_of_range_values(self):
         for name, value in (("similarity", 0), ("similarity", 1.1),
                             ("blend", -0.1), ("blend", float("nan"))):
-            with self.subTest(name=name, value=value), self.assertRaises(ProjectToolExecutionError):
+            with self.subTest(name=name, value=value), self.assertRaises(ToolValidationError):
                 self.run_tool("effect.add", {
                     "clip_id": "main-clip", "effect_type": "chroma",
                     "parameters": {"key": "#00ff00", name: value},
@@ -2727,7 +2727,7 @@ class Task37TransitionLifecycleTests(unittest.TestCase):
 
     def test_transition_update_rejects_unknown_parameters_without_mutation(self):
         before = self.executor.get_project()
-        with self.assertRaises(ProjectToolExecutionError):
+        with self.assertRaises(ToolValidationError):
             self.run_tool("timeline.update_transition", {
                 "transition_id": "transition-existing",
                 "transition_type": "wipe",
