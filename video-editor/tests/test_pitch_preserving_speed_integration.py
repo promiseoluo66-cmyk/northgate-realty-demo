@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mlt_engine.renderer import MltRenderError, render_project
+from mlt_engine.renderer import MltRenderError, _ffmpeg_tempo_filters, render_project
 from project_tool_executor import ProjectToolExecutor
 
 
@@ -244,6 +244,22 @@ class ToneAnalysisTests(unittest.TestCase):
             ),
         )
         self.assertAlmostEqual(_dominant_frequency_hz(samples, 11_025), 880.0, delta=1.0)
+
+    def test_ffmpeg_pitch_preserving_tempo_chains_stay_in_quality_range(self):
+        self.assertEqual(
+            _ffmpeg_tempo_filters(4.0, True),
+            ["atempo=2.0", "atempo=2.000000000"],
+        )
+        self.assertEqual(
+            _ffmpeg_tempo_filters(0.25, True),
+            ["atempo=0.5", "atempo=0.500000000"],
+        )
+
+    def test_ffmpeg_natural_pitch_mode_uses_asetrate(self):
+        self.assertEqual(
+            _ffmpeg_tempo_filters(2.0, False),
+            ["aresample=48000", "asetrate=96000", "aresample=48000"],
+        )
 
 class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
     def test_1_normal_speed_render_keeps_440_hz_source_tone(self):
