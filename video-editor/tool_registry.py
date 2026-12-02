@@ -142,6 +142,8 @@ _PARAMETER_SCHEMA = {
         "value": _field("number", minimum=0, maximum=4),
         "key": _field("string", max_length=7),
         "variance": _field("number", minimum=0, maximum=1),
+        "similarity": _field("number", minimum=0.00001, maximum=1),
+        "blend": _field("number", minimum=0, maximum=1),
         "gain_db": _field("number", minimum=-96, maximum=24),
         "fade_in_us": _field("integer", minimum=0),
         "fade_out_us": _field("integer", minimum=0),
