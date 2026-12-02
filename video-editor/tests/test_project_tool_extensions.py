@@ -2664,3 +2664,53 @@ class TimedTranscriptCorrectionTests(TimedTranscriptTests):
 
     def test_correction_is_not_a_destructive_confirmation_gated_operation(self):
         self.assertFalse(tool_requires_confirmation("transcript.update_words"))
+
+
+class Task37TransitionLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        project = make_project()
+        project["tracks"][0]["clips"].append({
+            "id": "next-clip", "kind": "video", "media_id": "video-asset",
+            "start_us": 1_600_000, "duration_us": 1_200_000,
+            "source_in_us": 2_000_000, "source_out_us": 3_200_000,
+            "playback_rate": 1.0, "effects": [], "keyframes": [],
+        })
+        project["transitions"] = [{
+            "id": "transition-existing", "type": "dissolve",
+            "from_clip_id": "main-clip", "to_clip_id": "next-clip",
+            "duration_us": 400_000, "parameters": {},
+        }]
+        self.executor = ProjectToolExecutor(project)
+
+    def run_tool(self, name, arguments):
+        return self.executor.execute_batch([{"name": name, "arguments": arguments}])
+
+    def test_transition_remove_operation_removes_only_target_and_is_undoable(self):
+        result = self.run_tool("timeline.remove_transition", {
+            "transition_id": "transition-existing"
+        })
+        self.assertEqual(result["results"][0]["removed_transition_id"], "transition-existing")
+        self.assertEqual(self.executor.get_project()["transitions"], [])
+        self.run_tool("history.undo", {})
+        self.assertEqual(self.executor.get_project()["transitions"][0]["id"], "transition-existing")
+
+    def test_transition_update_operation_changes_type_and_parameters(self):
+        result = self.run_tool("timeline.update_transition", {
+            "transition_id": "transition-existing",
+            "transition_type": "wipe",
+            "parameters": {"direction": "right_to_left", "softness": 0.2},
+        })
+        transition = self.executor.get_project()["transitions"][0]
+        self.assertEqual(transition["type"], "wipe")
+        self.assertEqual(transition["parameters"], {"direction": "right_to_left", "softness": 0.2})
+
+    def test_transition_update_rejects_unknown_parameters_without_mutation(self):
+        before = self.executor.get_project()
+        with self.assertRaises(ProjectToolExecutionError):
+            self.run_tool("timeline.update_transition", {
+                "transition_id": "transition-existing",
+                "transition_type": "wipe",
+                "parameters": {"resource": "/tmp/unsafe"},
+            })
+        self.assertEqual(self.executor.get_project(), before)
+
