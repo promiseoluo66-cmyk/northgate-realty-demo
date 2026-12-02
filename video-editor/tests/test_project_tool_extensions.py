@@ -2689,7 +2689,7 @@ class Task37TransitionLifecycleTests(unittest.TestCase):
         result = self.run_tool("timeline.remove_transition", {
             "transition_id": "transition-existing"
         })
-        self.assertEqual(result["results"][0]["removed_transition_id"], "transition-existing")
+        self.assertEqual(result["results"][0]["result"]["removed_transition_id"], "transition-existing")
         self.assertEqual(self.executor.get_project()["transitions"], [])
         self.run_tool("history.undo", {})
         self.assertEqual(self.executor.get_project()["transitions"][0]["id"], "transition-existing")
