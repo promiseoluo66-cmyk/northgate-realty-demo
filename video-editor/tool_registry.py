@@ -793,6 +793,26 @@ TOOL_DEFINITIONS = (
         }, ("from_clip_id", "to_clip_id", "transition_type", "duration_us")),
     ),
     ToolDefinition(
+        "timeline.update_transition", "transitions",
+        "Change an existing transition's supported style parameters without changing its clip pair or overlap duration.",
+        _schema({
+            "transition_id": _field("string", max_length=64),
+            "transition_type": _field("string", choices=("dissolve", "wipe")),
+            "parameters": _field("object", nested={
+                "properties": {
+                    "direction": _field("string", choices=("left_to_right", "right_to_left")),
+                    "softness": _field("number", minimum=0, maximum=1),
+                },
+                "additionalProperties": False,
+            }),
+        }, ("transition_id", "transition_type", "parameters")),
+    ),
+    ToolDefinition(
+        "timeline.remove_transition", "transitions",
+        "Remove one transition by its stable transition ID; the clips and their overlap remain unchanged.",
+        _schema({"transition_id": _field("string", max_length=64)}, ("transition_id",)),
+    ),
+    ToolDefinition(
         "audio.set_gain", "audio",
         "Set an audio clip's gain in decibels.",
         _schema({
