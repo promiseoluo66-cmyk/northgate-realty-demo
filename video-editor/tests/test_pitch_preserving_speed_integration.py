@@ -360,6 +360,16 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             audio = root / "tone-source-48khz.wav"
             output = root / "double-speed-48khz.mp4"
             _make_test_media(video, audio, audio_sample_rate=48000)
+            import mlt
+            profile = mlt.Profile()
+            profile.set_frame_rate(10, 1)
+            direct = mlt.Producer(profile, "timewarp", f"2.0:{audio}")
+            print(
+                "TIMEWARP_PRODUCER_DIAGNOSTIC "
+                f"valid={direct.is_valid()} service={direct.get('mlt_service')} "
+                f"speed={direct.get('warp_speed')} resource={direct.get('warp_resource')} "
+                f"in={direct.get_in()} out={direct.get_out()} length={direct.get_length()}"
+            )
             executor = ProjectToolExecutor(_tone_project(video, audio), asset_root=root)
             executor.execute("clip.set_speed", {
                 "clip_id": "speed-clip",
