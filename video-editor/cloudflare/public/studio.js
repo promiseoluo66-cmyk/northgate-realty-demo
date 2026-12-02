@@ -1471,12 +1471,39 @@
     if (status && select.options.length === 1) status.textContent = "Add an unlocked overlay track before inserting a shape.";
   }
 
+  function refreshTransitionSelectors() {
+    if (!currentProject) return;
+    const clips = flattenClips(currentProject).filter(({track, clip}) =>
+      ["video", "overlay"].includes(track.type) && ["video", "image"].includes(clip.kind));
+    const fill = (id, rows, labelFor) => {
+      const select = byId(id); if (!select) return;
+      const previous = select.value;
+      select.replaceChildren();
+      const placeholder = element("option", "", "Choose…");
+      placeholder.value = ""; select.append(placeholder);
+      rows.forEach((row) => {
+        const option = element("option", "", labelFor(row));
+        option.value = row.id; select.append(option);
+      });
+      if (rows.some((row) => row.id === previous)) select.value = previous;
+    };
+    fill("transition-from-clip", clips, ({track,clip}) => (track.name || track.id) + " · " + (clip.name || clip.id));
+    fill("transition-to-clip", clips, ({track,clip}) => (track.name || track.id) + " · " + (clip.name || clip.id));
+    const transitions = currentProject.transitions || [];
+    fill("transition-existing", transitions, (item) => {
+      const from = clips.find(({clip}) => clip.id === item.from_clip_id)?.clip;
+      const to = clips.find(({clip}) => clip.id === item.to_clip_id)?.clip;
+      return item.type + " · " + (from?.name || item.from_clip_id) + " → " + (to?.name || item.to_clip_id);
+    });
+  }
+
   function renderProject(project, revision) {
     if (!project || typeof project !== "object" || !Array.isArray(project.tracks)) return;
     currentProject = project;
     currentRevision = revision || project.revision || 1;
     refreshTitleTemplateTracks();
     refreshGraphicTracks();
+    refreshTransitionSelectors();
     populate3DTrackSelector();
     const liveIds = new Set(flattenClips(project).map(({clip}) => clip.id));
     selectedClipIds = new Set([...selectedClipIds].filter((id) => liveIds.has(id)));
@@ -1930,6 +1957,61 @@
       }
     });
   };
+
+  click("studio-add-transition", async () => {
+    const fromId = byId("transition-from-clip")?.value;
+    const toId = byId("transition-to-clip")?.value;
+    if (!fromId || !toId || fromId === toId) throw new Error("Choose two different visual clips.");
+    const from = flattenClips(currentProject).find(({clip}) => clip.id === fromId)?.clip;
+    const to = flattenClips(currentProject).find(({clip}) => clip.id === toId)?.clip;
+    if (!from || !to) throw new Error("Refresh the project and select existing clips.");
+    const durationUs = secondsToUs(numeric("transition-duration"));
+    const overlapUs = Number(from.start_us || 0) + Number(from.duration_us || 0) - Number(to.start_us || 0);
+    if (durationUs !== overlapUs) throw new Error("Duration must exactly match the selected clips' overlap (" + (overlapUs / 1000000).toFixed(3) + " seconds).");
+    const type = byId("transition-type").value;
+    const parameters = type === "wipe" ? {
+      direction: byId("transition-direction").value,
+      softness: numeric("transition-softness")
+    } : {};
+    await run([{name:"timeline.add_transition",arguments:{
+      from_clip_id:fromId,to_clip_id:toId,transition_type:type,duration_us:durationUs,parameters
+    }}]);
+    const status=byId("studio-transition-status");
+    if(status)status.textContent="Transition operation submitted. Check the project revision and render preview.";
+  });
+  click("studio-update-transition", async () => {
+    const id=byId("transition-existing")?.value;
+    if(!id)throw new Error("Choose an existing transition first.");
+    const type=byId("transition-type").value;
+    const parameters=type==="wipe"?{
+      direction:byId("transition-direction").value,
+      softness:numeric("transition-softness")
+    }:{};
+    await run([{name:"timeline.update_transition",arguments:{transition_id:id,transition_type:type,parameters}}]);
+    const status=byId("studio-transition-status");
+    if(status)status.textContent="Transition update submitted. Check the project revision and render preview.";
+  });
+  click("studio-remove-transition", async () => {
+    const id=byId("transition-existing")?.value;
+    if(!id)throw new Error("Choose an existing transition first.");
+    if(!window.confirm("Remove this transition? The clips and overlap will remain."))return;
+    await run([{name:"timeline.remove_transition",arguments:{transition_id:id}}]);
+    const status=byId("studio-transition-status");
+    if(status)status.textContent="Transition removal submitted. Check the project revision and render preview.";
+  });
+  click("studio-add-chroma", async () => {
+    const item=selected();
+    if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
+    const parameters={
+      key:byId("chroma-key-color").value,
+      variance:numeric("chroma-variance"),
+      similarity:numeric("chroma-similarity"),
+      blend:numeric("chroma-blend")
+    };
+    await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"chroma",parameters}}]);
+    const status=byId("studio-chroma-status");
+    if(status)status.textContent="Chroma-key effect submitted. Use Undo to revert; render to inspect the keyed result.";
+  });
 
   const titleTrackSelect = byId("studio-title-track");
   if (titleTrackSelect) titleTrackSelect.addEventListener("change", () => {
