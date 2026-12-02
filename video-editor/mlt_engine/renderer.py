@@ -2373,6 +2373,13 @@ def render_project(
                 and clip.get("kind") in {"video", "audio"}
             )
             if external_speed_audio:
+                if (
+                    clip.get("audio_keyframes") is not None
+                    and len(clip["speed_segments"]) > 1
+                ):
+                    raise MltRenderError(
+                        "Audio volume keyframes cannot yet be combined with speed ramps."
+                    )
                 speed_audio_clips.append({
                     **clip,
                     "track_audio_gain_db": track_plan["audio_gain_db"],
@@ -2397,10 +2404,8 @@ def render_project(
                         raise MltRenderError(
                             f"MLT timewarp could not open source clip {clip['id']}."
                         )
-                    # MLT timewarp changes source speed only. Pitch correction
-                    # is attached once to the complete playlist below so the
-                    # RubberBand state survives all frame-level speed segments.
-                    producer.set("warp_pitch", 0)
+                    # MLT is the video time-remapper. Its audio is disabled below
+                    # and reconstructed by FFmpeg from these same speed segments.
                 else:
                     producer = mlt.Producer(profile, str(clip["path"]))
                     if not producer.is_valid():
@@ -2412,8 +2417,9 @@ def render_project(
                 if clip["kind"] == "image":
                     producer.set("eof", "loop")
                     producer.set("length", clip["duration_frames"])
-                _apply_clip_effects(mlt, profile, producer, clip["effects"])
-                if clip["kind"] in {"video", "audio"}:
+                if not (external_speed_audio and clip["kind"] == "audio"):
+                    _apply_clip_effects(mlt, profile, producer, clip["effects"])
+                if clip["kind"] in {"video", "audio"} and not external_speed_audio:
                     _apply_track_audio_routing(
                         mlt, profile, producer,
                         gain_db=track_plan["audio_gain_db"],

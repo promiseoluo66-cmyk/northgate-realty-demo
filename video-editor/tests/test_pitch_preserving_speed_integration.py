@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mlt_engine.renderer import render_project
+from mlt_engine.renderer import MltRenderError, render_project
 from project_tool_executor import ProjectToolExecutor
 
 
@@ -362,6 +362,38 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             self.assertAlmostEqual(video_duration, 2.0, delta=0.12)
             self.assertAlmostEqual(audio_duration, 2.0, delta=0.12)
             self.assertAlmostEqual(video_duration, audio_duration, delta=0.04)
+
+
+    def test_speed_curve_with_volume_automation_remains_rejected(self):
+        """Do not silently enable a speed/volume combination without dedicated QA."""
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.fail("The speed/volume guard test requires FFmpeg and FFprobe.")
+
+        with tempfile.TemporaryDirectory(prefix="speed-volume-guard-") as directory:
+            root = Path(directory)
+            video = root / "blue-video.mp4"
+            audio = root / "tone-source.wav"
+            output = root / "unsupported-speed-volume.mp4"
+            _make_test_media(video, audio)
+            executor = ProjectToolExecutor(_tone_project(video, audio), asset_root=root)
+            for time_us, value in ((0, 1.0), (1_999_999, 2.0)):
+                executor.execute("animation.set_keyframe", {
+                    "clip_id": "speed-clip",
+                    "property": "playback_rate",
+                    "time_us": time_us,
+                    "value": value,
+                })
+            executor.execute("animation.set_keyframe", {
+                "clip_id": "speed-clip",
+                "property": "volume_db",
+                "time_us": 0,
+                "value": -6.0,
+            })
+            with self.assertRaisesRegex(
+                MltRenderError,
+                "Audio volume keyframes cannot yet be combined with speed ramps",
+            ):
+                render_project(executor.get_project(), root, output)
 
 
     def test_2_double_speed_without_pitch_preservation_shifts_440_hz_to_880_hz(self):
