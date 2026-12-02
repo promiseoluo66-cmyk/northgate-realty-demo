@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import array
+import math
 import shutil
 import subprocess
 import sys
@@ -117,6 +118,65 @@ def _tone_project(video_path: Path, audio_path: Path) -> dict:
     }
 
 
+def _dominant_frequency_hz(samples: array.array, sample_rate: int) -> float:
+    """Estimate the strongest tone with a Hann-windowed radix-2 FFT."""
+    sample_count = 8192
+    if len(samples) < sample_count:
+        raise AssertionError(f"Expected at least {sample_count} samples for frequency analysis.")
+
+    mean = sum(samples[:sample_count]) / sample_count
+    data = [
+        complex(
+            (float(samples[index]) - mean)
+            * (0.5 - 0.5 * math.cos(2.0 * math.pi * index / (sample_count - 1))),
+            0.0,
+        )
+        for index in range(sample_count)
+    ]
+
+    # Iterative Cooley-Tukey FFT.
+    bit_reversed = 0
+    for index in range(1, sample_count):
+        bit = sample_count >> 1
+        while bit_reversed & bit:
+            bit_reversed ^= bit
+            bit >>= 1
+        bit_reversed ^= bit
+        if index < bit_reversed:
+            data[index], data[bit_reversed] = data[bit_reversed], data[index]
+
+    block_size = 2
+    while block_size <= sample_count:
+        half_block = block_size // 2
+        angle = -2.0 * math.pi / block_size
+        step = complex(math.cos(angle), math.sin(angle))
+        for block_start in range(0, sample_count, block_size):
+            twiddle = 1.0 + 0.0j
+            for offset in range(half_block):
+                even = data[block_start + offset]
+                odd = data[block_start + offset + half_block] * twiddle
+                data[block_start + offset] = even + odd
+                data[block_start + offset + half_block] = even - odd
+                twiddle *= step
+        block_size *= 2
+
+    minimum_bin = max(1, math.ceil(120.0 * sample_count / sample_rate))
+    maximum_bin = min(sample_count // 2 - 1, math.floor(1_000.0 * sample_count / sample_rate))
+    powers = [
+        data[index].real * data[index].real + data[index].imag * data[index].imag
+        for index in range(minimum_bin - 1, maximum_bin + 2)
+    ]
+    peak_offset = max(range(1, len(powers) - 1), key=lambda index: powers[index])
+    peak_bin = minimum_bin - 1 + peak_offset
+    left = math.log(max(powers[peak_offset - 1], 1e-12))
+    center = math.log(max(powers[peak_offset], 1e-12))
+    right = math.log(max(powers[peak_offset + 1], 1e-12))
+    denominator = left - 2.0 * center + right
+    fraction = 0.0 if abs(denominator) < 1e-12 else 0.5 * (left - right) / denominator
+    fraction = max(-0.5, min(0.5, fraction))
+    return (peak_bin + fraction) * sample_rate / sample_count
+
+
 def _measure_tone_hz(rendered_video: Path) -> float:
     pcm = subprocess.run(
         [
@@ -132,24 +192,29 @@ def _measure_tone_hz(rendered_video: Path) -> float:
     samples.frombytes(pcm)
     if sys.byteorder != "little":
         samples.byteswap()
-    if len(samples) < 10_000:
-        raise AssertionError("Expected at least 10,000 decoded audio samples.")
+    return _dominant_frequency_hz(samples, 11025)
 
-    # Autocorrelation is more tolerant than raw zero-crossing counts of AAC
-    # harmonics and phase changes introduced by pitch/time processing.
-    stable = samples[1000:9000]
-    minimum_lag = 11025 // 1000
-    maximum_lag = 11025 // 120
-    correlations = []
-    for lag in range(minimum_lag, maximum_lag + 1):
-        correlation = sum(
-            stable[index] * stable[index + lag]
-            for index in range(len(stable) - lag)
+
+class ToneAnalysisTests(unittest.TestCase):
+    def test_fft_estimator_recovers_a_440_hz_tone(self):
+        samples = array.array(
+            "h",
+            (
+                int(14_000 * math.sin(2.0 * math.pi * 440.0 * index / 11_025))
+                for index in range(8_192)
+            ),
         )
-        correlations.append((correlation, lag))
-    _, best_lag = max(correlations)
-    return 11025.0 / best_lag
+        self.assertAlmostEqual(_dominant_frequency_hz(samples, 11_025), 440.0, delta=1.0)
 
+    def test_fft_estimator_distinguishes_a_pitch_shifted_880_hz_tone(self):
+        samples = array.array(
+            "h",
+            (
+                int(14_000 * math.sin(2.0 * math.pi * 880.0 * index / 11_025))
+                for index in range(8_192)
+            ),
+        )
+        self.assertAlmostEqual(_dominant_frequency_hz(samples, 11_025), 880.0, delta=1.0)
 
 class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
     def test_linked_video_and_audio_speed_curve_stays_synchronized(self):
