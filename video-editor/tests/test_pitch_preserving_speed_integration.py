@@ -399,17 +399,19 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
                     "time_us": time_us,
                     "value": value,
                 })
-            executor.execute("animation.set_keyframe", {
-                "clip_id": "speed-clip",
-                "property": "volume_db",
-                "time_us": 0,
-                "value": -6.0,
-            })
+            before_volume_guard = executor.get_project()
             with self.assertRaisesRegex(
-                MltRenderError,
-                "Audio volume keyframes cannot yet be combined with speed ramps",
+                Exception,
+                "Audio volume automation cannot yet be combined with speed curves",
             ):
-                render_project(executor.get_project(), root, output)
+                executor.execute("animation.set_keyframe", {
+                    "clip_id": "speed-clip",
+                    "property": "volume_db",
+                    "time_us": 0,
+                    "value": -6.0,
+                })
+            self.assertEqual(executor.get_project(), before_volume_guard)
+            self.assertFalse(output.exists())
 
 
     def test_2_double_speed_without_pitch_preservation_shifts_440_hz_to_880_hz(self):
