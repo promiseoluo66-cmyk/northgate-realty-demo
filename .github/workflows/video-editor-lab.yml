@@ -1,6 +1,7 @@
 name: Video Editor Stage 1 Lab
 
 on:
+  workflow_dispatch:
   push:
     branches: [video-editor-lab]
     paths:
