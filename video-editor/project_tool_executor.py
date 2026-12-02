@@ -2934,6 +2934,46 @@ class ProjectToolExecutor:
             project.setdefault("transitions", []).append(transition)
             return {"transition": transition}, True
 
+        if name == "timeline.update_transition":
+            transition = next(
+                (item for item in project.get("transitions", [])
+                 if item.get("id") == args["transition_id"]),
+                None,
+            )
+            if transition is None:
+                raise ProjectToolExecutionError("The selected transition ID does not exist.")
+            transition_type = args["transition_type"]
+            parameters = deepcopy(args.get("parameters", {}))
+            if transition_type == "wipe":
+                direction = parameters.get("direction", "left_to_right")
+                softness = parameters.get("softness", 0.08)
+                if direction not in {"left_to_right", "right_to_left"}:
+                    raise ProjectToolExecutionError("Wipe direction is not supported.")
+                if isinstance(softness, bool) or not isinstance(softness, (int, float)) or not math.isfinite(float(softness)) or not 0 <= float(softness) <= 1:
+                    raise ProjectToolExecutionError("Wipe softness must be between 0 and 1.")
+                parameters = {"direction": direction, "softness": float(softness)}
+            elif transition_type == "dissolve":
+                if parameters:
+                    raise ProjectToolExecutionError("Dissolve transitions do not accept parameters.")
+                parameters = {}
+            else:
+                raise ProjectToolExecutionError("Transition type is not supported.")
+            transition["type"] = transition_type
+            transition["parameters"] = parameters
+            return {"transition": deepcopy(transition)}, True
+
+        if name == "timeline.remove_transition":
+            transition_id = args["transition_id"]
+            transitions = project.setdefault("transitions", [])
+            index = next(
+                (i for i, item in enumerate(transitions) if item.get("id") == transition_id),
+                None,
+            )
+            if index is None:
+                raise ProjectToolExecutionError("The selected transition ID does not exist.")
+            transitions.pop(index)
+            return {"removed_transition_id": transition_id}, True
+
         if name == "audio.set_gain":
             _, clip = self._find_clip(project, args["clip_id"])
             if clip["kind"] != "audio":
