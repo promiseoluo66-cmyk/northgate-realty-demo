@@ -2366,6 +2366,7 @@ def render_project(
                 not math.isclose(float(segment["playback_rate"]), 1.0, abs_tol=1e-9)
                 for segment in clip["speed_segments"]
             )
+            # FFmpeg reprocesses only speed-edited audio; MLT keeps the visual render.
             external_speed_audio = (
                 has_speed_change
                 and not track_plan["muted"]
