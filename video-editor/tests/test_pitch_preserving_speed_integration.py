@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import array
+import json
 import math
 import shutil
 import subprocess
@@ -14,14 +15,31 @@ from mlt_engine.renderer import render_project
 from project_tool_executor import ProjectToolExecutor
 
 
-def _make_test_media(video_path: Path, audio_path: Path, audio_sample_rate: int = 44100) -> None:
+def _make_test_media(
+    video_path: Path,
+    audio_path: Path,
+    audio_sample_rate: int = 44100,
+    video_audio_hz: int | None = None,
+) -> None:
+    video_command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=blue:s=160x144:r=10:d=3",
+    ]
+    if video_audio_hz is None:
+        video_command.extend(["-an"])
+    else:
+        video_command.extend([
+            "-f", "lavfi", "-i",
+            f"sine=frequency={video_audio_hz}:sample_rate=44100:duration=3",
+            "-map", "0:v:0", "-map", "1:a:0",
+            "-c:a", "pcm_s16le",
+        ])
+    video_command.extend([
+        "-c:v", "libx264", "-preset", "ultrafast",
+        "-pix_fmt", "yuv420p", str(video_path),
+    ])
     subprocess.run(
-        [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", "color=c=blue:s=160x144:r=10:d=3",
-            "-an", "-c:v", "libx264", "-preset", "ultrafast",
-            "-pix_fmt", "yuv420p", str(video_path),
-        ],
+        video_command,
         check=True,
         capture_output=True,
         text=True,
@@ -177,13 +195,24 @@ def _dominant_frequency_hz(samples: array.array, sample_rate: int) -> float:
     return (peak_bin + fraction) * sample_rate / sample_count
 
 
-def _measure_tone_hz(rendered_video: Path) -> float:
+def _measure_tone_hz(
+    rendered_video: Path,
+    frequency_band: tuple[float, float] | None = None,
+) -> float:
+    command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        "-ss", "0.5", "-t", "1.0", "-i", str(rendered_video),
+    ]
+    if frequency_band is not None:
+        low_hz, high_hz = frequency_band
+        command.extend([
+            "-af", f"highpass=f={low_hz:.3f},lowpass=f={high_hz:.3f}"
+        ])
+    command.extend([
+        "-vn", "-ac", "1", "-ar", "11025", "-f", "s16le", "pipe:1"
+    ])
     pcm = subprocess.run(
-        [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-ss", "0.5", "-t", "1.0", "-i", str(rendered_video),
-            "-vn", "-ac", "1", "-ar", "11025", "-f", "s16le", "pipe:1",
-        ],
+        command,
         check=True,
         capture_output=True,
         timeout=60,
@@ -263,10 +292,12 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             video = root / "blue-video.mp4"
             audio = root / "tone-source.wav"
             output = root / "linked-speed-curve.mp4"
-            _make_test_media(video, audio)
+            _make_test_media(video, audio, video_audio_hz=660)
+            linked_project = _tone_project(video, audio)
+            linked_project["tracks"][0]["muted"] = False
 
             executor = ProjectToolExecutor(
-                _tone_project(video, audio),
+                linked_project,
                 asset_root=root,
             )
             executor.execute("timeline.group_clips", {
@@ -292,13 +323,45 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
             self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
-            self.assertEqual(result["audio_tracks"], 1, "The silent video fixture must not enter the audio mix.")
+            self.assertEqual(result["audio_tracks"], 2, "Both linked AV tracks should be included.")
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
-            measured_hz = _measure_tone_hz(output)
-            print(f"LINKED_PITCH_ACCEPTANCE rendered={measured_hz:.1f}Hz")
-            self.assertGreater(measured_hz, 390.0)
-            self.assertLess(measured_hz, 490.0)
+            separate_audio_hz = _measure_tone_hz(output, (415.0, 465.0))
+            embedded_video_audio_hz = _measure_tone_hz(output, (635.0, 685.0))
+            self.assertGreater(separate_audio_hz, 390.0)
+            self.assertLess(separate_audio_hz, 490.0)
+            self.assertGreater(embedded_video_audio_hz, 610.0)
+            self.assertLess(embedded_video_audio_hz, 710.0)
+
+            probe = subprocess.run(
+                [
+                    "ffprobe", "-v", "error",
+                    "-show_entries", "stream=codec_type,duration",
+                    "-of", "json", str(output),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            streams = json.loads(probe.stdout)["streams"]
+            video_duration = next(
+                float(item["duration"]) for item in streams
+                if item["codec_type"] == "video" and item.get("duration")
+            )
+            audio_duration = next(
+                float(item["duration"]) for item in streams
+                if item["codec_type"] == "audio" and item.get("duration")
+            )
+            print(
+                "LINKED_AV_SYNC "
+                f"video={video_duration:.3f}s audio={audio_duration:.3f}s "
+                f"separate_audio={separate_audio_hz:.1f}Hz "
+                f"embedded_video_audio={embedded_video_audio_hz:.1f}Hz"
+            )
+            self.assertAlmostEqual(video_duration, 2.0, delta=0.12)
+            self.assertAlmostEqual(audio_duration, 2.0, delta=0.12)
+            self.assertAlmostEqual(video_duration, audio_duration, delta=0.04)
 
 
     def test_2_double_speed_without_pitch_preservation_shifts_440_hz_to_880_hz(self):
