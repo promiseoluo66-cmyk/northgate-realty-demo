@@ -19,9 +19,9 @@
 
 ## Current task
 
-**Current:** Task 3.6 — Speed and Time Editing (implementation committed; fresh CI verification pending).
+**Current:** Task 3.7 — Transitions and Compositing (approved design and plan; implementation in progress).
 
-Task 3.5 has passed offline implementation and regression acceptance on `video-editor-lab`. Task 3.6 is implemented on the same isolated branch at head `a435eb92fd38f886918e555719b36deb4c288c3f`, but it is not yet accepted: the connected GitHub interface did not expose a fresh push-workflow result, and no local test runner is available in this session. Do not mark Task 3.6 complete until the branch CI run is confirmed successful. Stage 3 remains in progress; Tasks 3.7–3.14 are not complete. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
+Task 3.6 passed offline/code acceptance on final branch head `4dbafa98e517f6d080c396f9a225a28976ad869e`; Stage 3 execution plan records fresh full CI run #46946810034 with 503 Python and 134 Node tests, zero failures/skips, Blender integration, JavaScript checks and D1 migration validation. Task 3.7 is being developed on the isolated `video-editor-lab` branch. Its approved plan is `docs/superpowers/plans/2026-12-02-task-3-7-transitions-compositing.md`. Transition update/remove operations and Studio controls plus advanced chroma parameters have been added; final CI and rendered-media verification are not yet accepted. Do not mark Task 3.7 complete until the final branch-head workflow and real-render checks pass. Live hosted Worker/private-storage acceptance and real Android-device acceptance remain deferred.
 
 ## Task 3.6 implementation notes
 
