@@ -650,11 +650,27 @@ def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, A
                 raise MltRenderError("chroma.variance must be a number.")
             if not math.isfinite(float(variance)) or not 0.0 <= float(variance) <= 1.0:
                 raise MltRenderError("chroma.variance must be between 0 and 1.")
-            accepted.append({
-                "type": "chroma",
-                "key": key,
-                "variance": float(variance),
-            })
+            if "similarity" in parameters or "blend" in parameters:
+                similarity = parameters.get("similarity", 0.01)
+                blend = parameters.get("blend", 0.0)
+                for name, value, minimum, maximum in (
+                    ("similarity", similarity, 0.00001, 1.0),
+                    ("blend", blend, 0.0, 1.0),
+                ):
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                        raise MltRenderError(f"chroma.{name} must be between {minimum:g} and {maximum:g}.")
+                accepted.append({
+                    "type": "avfilter.chromakey",
+                    "color": key,
+                    "similarity": float(similarity),
+                    "blend": float(blend),
+                })
+            else:
+                accepted.append({
+                    "type": "chroma",
+                    "key": key,
+                    "variance": float(variance),
+                })
         else:
             raise MltRenderError(
                 f"Effect {effect_type!r} is not in the approved MLT filter allowlist."
@@ -1111,6 +1127,10 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
         elif service == "chroma":
             filter_instance.set("key", effect["key"])
             filter_instance.set("variance", effect["variance"])
+        elif service == "avfilter.chromakey":
+            filter_instance.set("av.color", effect["color"])
+            filter_instance.set("av.similarity", effect["similarity"])
+            filter_instance.set("av.blend", effect["blend"])
         elif service == "avfilter.eq":
             filter_instance.set("av.contrast", effect["contrast"])
             filter_instance.set("av.saturation", effect["saturation"])
