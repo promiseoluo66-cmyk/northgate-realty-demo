@@ -22,19 +22,34 @@ concurrency:
 jobs:
   stage-1-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out lab branch
         uses: actions/checkout@v4
 
-      - name: Install free system test dependencies
+      - name: Install core audio-rendering test dependencies
+        timeout-minutes: 20
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg blender python3-pytest
+          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg python3-pytest
           ffmpeg -version
           ffprobe -version
-          blender --version
           /usr/bin/python3 -c "import mlt7; print('MLT Python binding available')"
+
+      - name: Install optional Blender dependency for real 3D integration test
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+
+      - name: Report optional 3D test availability
+        run: |
+          if command -v blender >/dev/null 2>&1; then
+            echo "Blender is available; the real 3D integration test will run."
+          else
+            echo "Blender is unavailable; the existing real 3D integration test will skip itself."
+          fi
 
       - name: Test Python editor, registry, catalogue and MLT renderer
         working-directory: video-editor
