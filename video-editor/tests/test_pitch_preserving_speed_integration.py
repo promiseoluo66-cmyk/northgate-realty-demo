@@ -238,7 +238,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
-            self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
+            self.assertEqual(result["audio_backend"], "MLT")
             self.assertEqual(result["audio_tracks"], 1)
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
@@ -291,6 +291,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
             self.assertEqual(result["audio_tracks"], 1, "The silent video fixture must not enter the audio mix.")
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
@@ -331,6 +332,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
             self.assertEqual(result["audio_tracks"], 1)
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
@@ -409,6 +411,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
             self.assertEqual(result["audio_tracks"], 1, "The silent video fixture must not enter the audio mix.")
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
@@ -437,6 +440,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             self.assertFalse(shifted_project["tracks"][1]["clips"][0]["preserve_pitch"])
             shifted_result = render_project(shifted_project, root, shifted_output)
             self.assertEqual(shifted_result["backend"], "MLT Python API")
+            self.assertEqual(shifted_result["audio_backend"], "FFmpeg speed processing")
             shifted_hz = _measure_tone_hz(shifted_output)
             print(f"PITCH_SHIFT_ACCEPTANCE source={source_hz:.1f}Hz rendered={shifted_hz:.1f}Hz")
             self.assertGreater(shifted_hz, 800.0)

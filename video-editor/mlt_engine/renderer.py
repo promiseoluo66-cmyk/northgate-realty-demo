@@ -2070,7 +2070,7 @@ def _render_speed_audio_mix(
                 volume_keyframes, "volume_db", 0.0, "t"
             )
             post_filters.append(
-                f"volume='pow(10\\\\,({expression})/20)':eval=frame"
+                f"volume='pow(10\\,({expression})/20)':eval=frame"
             )
 
         pan = float(clip.get("track_audio_pan", 0.0))
@@ -2634,10 +2634,14 @@ def render_project(
         )
         base_output.unlink(missing_ok=True)
 
+    speed_audio_rendered = False
     if speed_audio_clips:
         mixed_output = text_directory / "ffmpeg-speed-audio-mix.mp4"
-        _render_speed_audio_mix(target, speed_audio_clips, plan, mixed_output)
-        os.replace(mixed_output, target)
+        speed_audio_rendered = _render_speed_audio_mix(
+            target, speed_audio_clips, plan, mixed_output
+        )
+        if speed_audio_rendered:
+            os.replace(mixed_output, target)
 
     if not target.is_file() or target.stat().st_size == 0:
         target.unlink(missing_ok=True)
@@ -2658,6 +2662,6 @@ def render_project(
         "tracks": len(plan["tracks"]),
         "audio_tracks": len(audio_track_indexes),
         "bytes": target.stat().st_size,
-        "audio": "mixed" if audio_track_indexes or speed_audio_clips else "none",
-        "audio_backend": "FFmpeg speed processing" if speed_audio_clips else "MLT",
+        "audio": "mixed" if audio_track_indexes or speed_audio_rendered else "none",
+        "audio_backend": "FFmpeg speed processing" if speed_audio_rendered else "MLT",
     }
