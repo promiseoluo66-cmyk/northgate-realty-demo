@@ -2255,25 +2255,44 @@ class Task37TransitionAndChromaRenderIntegrationTests(unittest.TestCase):
         import subprocess
         from mlt_engine.renderer import render_project
 
-        source = self.root / "source.mp4"
+        background = self.root / "source.mp4"
+        keyed_source = self.root / "keyed-source.mp4"
         output = self.root / "advanced-chroma.mp4"
-        subprocess.run([
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i",
-            "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=100:y=80:w=120:h=80:color=red:t=fill",
-            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
-        ], check=True, capture_output=True, text=True, timeout=120)
+        for destination, filter_input in (
+            (background, "color=c=blue:s=320x240:r=25:d=2"),
+            (keyed_source,
+             "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=100:y=80:w=120:h=80:color=red:t=fill"),
+        ):
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", filter_input,
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(destination),
+            ], check=True, capture_output=True, text=True, timeout=120)
+
         self.project["assets"][0].update({
-            "size_bytes": source.stat().st_size, "duration_us": 2_000_000,
+            "size_bytes": background.stat().st_size, "duration_us": 2_000_000,
         })
-        clip = self.project["tracks"][0]["clips"][0]
-        clip.update({
+        self.project["tracks"][0]["clips"][0].update({
             "duration_us": 2_000_000, "source_out_us": 2_000_000,
-            "effects": [{
-                "id": "advanced-key", "type": "chroma", "enabled": True,
-                "parameters": {
-                    "key": "#00ff00", "similarity": 0.3, "blend": 0.0,
-                },
+        })
+        self.project["assets"].append({
+            "id": "asset-keyed", "media_type": "video",
+            "file_name": keyed_source.name, "storage_key": keyed_source.name,
+            "size_bytes": keyed_source.stat().st_size, "duration_us": 2_000_000,
+        })
+        self.project["tracks"].append({
+            "id": "track-keyed", "type": "overlay", "name": "Keyed foreground",
+            "order": 1, "locked": False, "clips": [{
+                "id": "clip-keyed", "kind": "video", "media_id": "asset-keyed",
+                "start_us": 0, "duration_us": 2_000_000,
+                "source_in_us": 0, "source_out_us": 2_000_000,
+                "playback_rate": 1, "keyframes": [],
+                "effects": [{
+                    "id": "advanced-key", "type": "chroma", "enabled": True,
+                    "parameters": {
+                        "key": "#00ff00", "similarity": 0.3, "blend": 0.0,
+                    },
+                }],
             }],
         })
 
@@ -2292,17 +2311,19 @@ class Task37TransitionAndChromaRenderIntegrationTests(unittest.TestCase):
 
         keyed_background = sample_rgb(10, 10)
         foreground_subject = sample_rgb(150, 110)
-        self.assertLess(
-            max(keyed_background),
-            80,
-            f"Expected keyed green background to become transparent/black, got {keyed_background}",
+        self.assertGreater(
+            keyed_background[2],
+            150,
+            f"Expected keyed green to reveal the blue lower track, got {keyed_background}",
         )
+        self.assertLess(keyed_background[0], 80)
         self.assertGreater(
             foreground_subject[0],
             150,
             f"Expected red foreground subject to remain visible, got {foreground_subject}",
         )
         self.assertLess(foreground_subject[1], 100)
+        self.assertLess(foreground_subject[2], 100)
 
     @unittest.skipUnless(
         importlib.util.find_spec("mlt7") is not None
