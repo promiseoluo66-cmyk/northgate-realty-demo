@@ -2580,10 +2580,16 @@ def render_project(
         lower_index = visual_track_indexes[position - 1]
         transition = mlt.Transition(profile, "qtblend")
         if not transition.is_valid():
-            # The Ubuntu MLT build used by the prototype does not ship qtblend.
-            # The LGPL composite transition is the tested compatibility fallback.
+            # The installed Ubuntu MLT build falls back to its LGPL Qt compositor.
+            # That service requires an X11 display; headless workers must provide
+            # Xvfb rather than silently exporting uncomposited foreground tracks.
             transition = mlt.Transition(profile, "composite")
             if transition.is_valid():
+                if not os.environ.get("DISPLAY"):
+                    raise MltRenderError(
+                        "The installed MLT composite fallback requires X11. "
+                        "Run the render worker under Xvfb or install a headless qtblend-capable MLT build."
+                    )
                 transition.set("fill", 1)
         if not transition.is_valid():
             raise MltRenderError(

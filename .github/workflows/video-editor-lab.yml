@@ -32,7 +32,7 @@ jobs:
         timeout-minutes: 20
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg python3-pytest
+          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg python3-pytest xvfb xauth
           ffmpeg -version
           ffprobe -version
           dpkg-query -W -f='MLT package: ${Version}\n' libmlt7
@@ -56,7 +56,7 @@ jobs:
 
       - name: Test Python editor, registry, catalogue and MLT renderer
         working-directory: video-editor
-        run: /usr/bin/python3 -m pytest tests -q
+        run: xvfb-run -a env QT_QPA_PLATFORM=xcb /usr/bin/python3 -m pytest tests -q
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
