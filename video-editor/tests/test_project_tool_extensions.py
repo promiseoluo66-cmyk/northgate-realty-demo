@@ -1080,6 +1080,9 @@ class EditorToolExpansionTests(unittest.TestCase):
     def test_linked_speed_curve_is_copied_to_audio_clip_atomically(self):
         self.add_audio_track()
         project = self.executor.get_project()
+        # Speed curves intentionally reject clip effects; this test targets
+        # linked-curve synchronization, not the renderer's effects guard.
+        project["tracks"][0]["clips"][0]["effects"] = []
         project["assets"][-1]["duration_us"] = 4_000_000
         project["tracks"][-1]["clips"] = [{
             "id": "audio-clip", "kind": "audio", "media_id": "asset-audio",
@@ -1129,6 +1132,9 @@ class EditorToolExpansionTests(unittest.TestCase):
     def test_clearing_linked_speed_curve_restores_both_source_ranges(self):
         self.add_audio_track()
         project = self.executor.get_project()
+        # Use a clean source clip so the linked curve test exercises its
+        # intended behavior without conflicting with the effect limitation.
+        project["tracks"][0]["clips"][0]["effects"] = []
         project["assets"][-1]["duration_us"] = 3_000_000
         project["tracks"][-1]["clips"] = [{
             "id": "audio-clip", "kind": "audio", "media_id": "asset-audio",
