@@ -360,7 +360,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             audio = root / "tone-source-48khz.wav"
             output = root / "double-speed-48khz.mp4"
             _make_test_media(video, audio, audio_sample_rate=48000)
-            import mlt
+            import mlt7 as mlt
             profile = mlt.Profile()
             profile.set_frame_rate(10, 1)
             direct = mlt.Producer(profile, "timewarp", f"2.0:{audio}")
