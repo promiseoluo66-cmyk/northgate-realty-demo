@@ -34,6 +34,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg python3-pytest
           ffmpeg -version
           ffprobe -version
+          dpkg-query -W -f='MLT package: ${Version}\\n' libmlt7
+          ffmpeg -hide_banner -filters 2>&1 | grep -E 'atempo|asetrate|aresample|amix'
           /usr/bin/python3 -c "import mlt7; print('MLT Python binding available')"
 
       - name: Install optional Blender dependency for real 3D integration test

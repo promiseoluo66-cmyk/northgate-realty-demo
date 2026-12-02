@@ -238,6 +238,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
             self.assertEqual(result["audio_tracks"], 1)
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
@@ -349,27 +350,17 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
             )
 
 
-    def test_diagnostic_48khz_source_double_speed_pitch(self):
-        """Diagnostic: compare MLT timewarp with source audio already at output rate."""
+    def test_48khz_source_double_speed_uses_ffmpeg_audio_path(self):
+        """A 48 kHz source must double pitch when pitch preservation is disabled."""
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-            self.fail("The 48 kHz diagnostic requires FFmpeg and FFprobe.")
+            self.fail("The 48 kHz speed-audio test requires FFmpeg and FFprobe.")
 
-        with tempfile.TemporaryDirectory(prefix="pitch-speed-48khz-diagnostic-") as directory:
+        with tempfile.TemporaryDirectory(prefix="pitch-speed-48khz-ffmpeg-") as directory:
             root = Path(directory)
             video = root / "blue-video.mp4"
             audio = root / "tone-source-48khz.wav"
             output = root / "double-speed-48khz.mp4"
             _make_test_media(video, audio, audio_sample_rate=48000)
-            import mlt7 as mlt
-            profile = mlt.Profile()
-            profile.set_frame_rate(10, 1)
-            direct = mlt.Producer(profile, "timewarp", f"2.0:{audio}")
-            print(
-                "TIMEWARP_PRODUCER_DIAGNOSTIC "
-                f"valid={direct.is_valid()} service={direct.get('mlt_service')} "
-                f"speed={direct.get('warp_speed')} resource={direct.get('warp_resource')} "
-                f"in={direct.get_in()} out={direct.get_out()} length={direct.get_length()}"
-            )
             executor = ProjectToolExecutor(_tone_project(video, audio), asset_root=root)
             executor.execute("clip.set_speed", {
                 "clip_id": "speed-clip",
@@ -377,15 +368,11 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
                 "preserve_pitch": False,
             })
             result = render_project(executor.get_project(), root, output)
-            self.assertEqual(result["backend"], "MLT Python API")
-            source_hz = _measure_tone_hz(audio)
-            rendered_hz = _measure_tone_hz(output)
-            print(
-                "DIAGNOSTIC_48KHZ_TIMEWARP "
-                f"source={source_hz:.1f}Hz rendered={rendered_hz:.1f}Hz"
-            )
-            self.assertGreater(rendered_hz, 800.0)
-            self.assertLess(rendered_hz, 960.0)
+            self.assertEqual(result["audio_backend"], "FFmpeg speed processing")
+            measured_hz = _measure_tone_hz(output)
+            print(f"FFMPEG_SPEED_AUDIO_48KHZ rendered={measured_hz:.1f}Hz")
+            self.assertGreater(measured_hz, 800.0)
+            self.assertLess(measured_hz, 960.0)
 
     def test_double_speed_keeps_a_440_hz_source_tone_near_440_hz(self):
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):

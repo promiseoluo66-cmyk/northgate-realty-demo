@@ -20,6 +20,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -870,7 +871,7 @@ def compile_render_plan(
                 )
             ):
                 raise MltRenderError(
-                    "MLT pitch compensation is supported from 0.1x speed upward."
+                    "Pitch preservation is supported from 0.1x speed upward."
                 )
             if clip["kind"] in {"image", "text", "graphic"} and not math.isclose(
                 playback_rate, 1.0, abs_tol=1e-9
@@ -1017,6 +1018,7 @@ def compile_render_plan(
                 "duration_frames": duration_frames,
                 "source_in_frame": source_in_frame,
                 "source_out_frame": source_out_frame,
+                "source_in_us": int(clip.get("source_in_us", 0)),
                 "render_in_frame": render_in_frame,
                 "render_out_frame": render_out_frame,
                 "playback_rate": playback_rate,
@@ -1025,6 +1027,10 @@ def compile_render_plan(
                 "effects": effects,
                 "transform": clip_transform,
                 "audio_keyframes": audio_keyframes,
+                "audio_volume_keyframes": [
+                    dict(item) for item in clip.get("keyframes", [])
+                    if item.get("property") == "volume_db"
+                ],
                 "keyframes": clip.get("keyframes", []) if clip["kind"] == "text" else [],
                 "word_timings": clip.get("word_timings", []) if clip["kind"] == "text" else [],
                 "duration_us": clip["duration_us"],
@@ -1895,6 +1901,249 @@ def _apply_text_overlay_images_ffmpeg(
 
 
 
+def _ffprobe_has_audio_stream(path: Path) -> bool:
+    """Return whether a media file has a first audio stream."""
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "stream=index", "-of", "csv=p=0", str(path),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except FileNotFoundError as exc:
+        raise MltRenderError("FFprobe is required for speed-edited audio rendering.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise MltRenderError(f"FFprobe timed out while inspecting {path.name!r}.") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        raise MltRenderError(f"FFprobe could not inspect {path.name!r}: {detail[-800:]}") from exc
+    return bool(result.stdout.strip())
+
+
+def _ffmpeg_tempo_filters(rate: float, preserve_pitch: bool) -> list[str]:
+    """Build FFmpeg filters for one speed segment without relying on MLT audio timewarp."""
+    if not math.isfinite(rate) or not 0.05 <= rate <= 16.0:
+        raise MltRenderError("FFmpeg audio speed must be between 0.05x and 16x.")
+    if math.isclose(rate, 1.0, abs_tol=1e-9):
+        return []
+    if not preserve_pitch:
+        shifted_rate = max(1, round(48000 * rate))
+        return [
+            "aresample=48000",
+            f"asetrate={shifted_rate}",
+            "aresample=48000",
+        ]
+
+    # Keep every atempo stage in the high-quality 0.5–2.0 range. Chaining
+    # prevents FFmpeg from skipping samples at large tempo factors.
+    remaining = rate
+    filters: list[str] = []
+    while remaining > 2.0 + 1e-9:
+        filters.append("atempo=2.0")
+        remaining /= 2.0
+    while remaining < 0.5 - 1e-9:
+        filters.append("atempo=0.5")
+        remaining /= 0.5
+    if not math.isclose(remaining, 1.0, abs_tol=1e-9):
+        filters.append(f"atempo={remaining:.9f}")
+    return filters
+
+
+def _render_speed_audio_mix(
+    base_video: Path,
+    speed_clips: list[dict[str, Any]],
+    plan: dict[str, Any],
+    destination: Path,
+) -> bool:
+    """Replace MLT timewarped audio with FFmpeg-processed, frame-aligned clip audio."""
+    if not speed_clips:
+        return False
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise MltRenderError("FFmpeg is required to render speed-edited audio.")
+    fps_num = int(plan["fps_num"])
+    fps_den = int(plan["fps_den"])
+    total_duration = int(plan["total_frames"]) * fps_den / fps_num
+    if total_duration <= 0:
+        raise MltRenderError("The project audio duration must be positive.")
+
+    base_has_audio = _ffprobe_has_audio_stream(base_video)
+    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(base_video)]
+    next_input = 1
+    if base_has_audio:
+        base_audio_label = "[0:a:0]"
+    else:
+        command.extend([
+            "-f", "lavfi", "-t", f"{total_duration:.9f}",
+            "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+        ])
+        base_audio_label = f"[{next_input}:a:0]"
+        next_input += 1
+
+    usable_clips: list[tuple[dict[str, Any], int]] = []
+    for clip in speed_clips:
+        has_audio = _ffprobe_has_audio_stream(Path(clip["path"]))
+        if not has_audio:
+            if clip.get("kind") == "audio":
+                raise MltRenderError(
+                    f"Audio clip {clip['id']} has no readable audio stream."
+                )
+            # Video clips are allowed to be silent; they still render normally.
+            continue
+        command.extend(["-i", str(clip["path"])])
+        usable_clips.append((clip, next_input))
+        next_input += 1
+
+    if not usable_clips:
+        return False
+
+    filters: list[str] = [
+        f"{base_audio_label}aresample=48000,"
+        "aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        f"asetpts=PTS-STARTPTS,apad=whole_dur={total_duration:.9f}[baseaudio]"
+    ]
+    mix_labels = ["[baseaudio]"]
+
+    for clip_index, (clip, input_index) in enumerate(usable_clips):
+        segment_labels: list[str] = []
+        source_cursor_us = int(clip.get("source_in_us", 0))
+        preserve_pitch = bool(clip.get("preserve_pitch", True))
+        for segment_index, segment in enumerate(clip["speed_segments"]):
+            rate = float(segment["playback_rate"])
+            output_duration = (
+                int(segment["duration_frames"]) * fps_den / fps_num
+            )
+            source_duration = output_duration * rate
+            source_start = source_cursor_us / 1_000_000
+            source_end = source_start + source_duration
+            operations = [
+                f"atrim=start={source_start:.9f}:end={source_end:.9f}",
+                "asetpts=PTS-STARTPTS",
+            ]
+            operations.extend(_ffmpeg_tempo_filters(rate, preserve_pitch))
+            operations.extend([
+                "aresample=48000",
+                "aformat=sample_fmts=fltp:channel_layouts=stereo",
+                f"apad=whole_dur={output_duration:.9f}",
+                f"atrim=duration={output_duration:.9f}",
+                "asetpts=PTS-STARTPTS",
+            ])
+            label = f"[speed{clip_index}seg{segment_index}]"
+            filters.append(
+                f"[{input_index}:a:0]{','.join(operations)}{label}"
+            )
+            segment_labels.append(label)
+            source_cursor_us += round(source_duration * 1_000_000)
+
+        if len(segment_labels) == 1:
+            clip_audio_label = segment_labels[0]
+        else:
+            clip_audio_label = f"[speedclip{clip_index}joined]"
+            filters.append(
+                "".join(segment_labels)
+                + f"concat=n={len(segment_labels)}:v=0:a=1{clip_audio_label}"
+            )
+
+        post_filters: list[str] = []
+        for effect in clip.get("effects", []):
+            service = effect.get("type")
+            if service == "avfilter.volume":
+                post_filters.append(f"volume={float(effect['volume']):.9f}")
+            elif service == "avfilter.afade":
+                post_filters.append(
+                    f"afade=t={effect['direction']}:"
+                    f"st={float(effect['start_time']):.9f}:"
+                    f"d={float(effect['duration']):.9f}:curve={effect['curve']}"
+                )
+
+        gain_db = float(clip.get("track_audio_gain_db", 0.0))
+        if not math.isclose(gain_db, 0.0, abs_tol=1e-9):
+            post_filters.append(f"volume={10.0 ** (gain_db / 20.0):.9f}")
+
+        volume_keyframes = clip.get("audio_volume_keyframes", [])
+        if volume_keyframes:
+            expression = _ffmpeg_expression_for_keyframes(
+                volume_keyframes, "volume_db", 0.0, "t"
+            )
+            post_filters.append(
+                f"volume='pow(10\\\\,({expression})/20)':eval=frame"
+            )
+
+        pan = float(clip.get("track_audio_pan", 0.0))
+        if not math.isclose(pan, 0.0, abs_tol=1e-9):
+            left_gain = 1.0 - max(0.0, pan)
+            right_gain = 1.0 + min(0.0, pan)
+            post_filters.append(
+                f"pan=stereo|c0=c0*{left_gain:.9f}|c1=c1*{right_gain:.9f}"
+            )
+
+        clip_duration = (
+            int(clip["duration_frames"]) * fps_den / fps_num
+        )
+        post_filters.extend([
+            "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
+            "asetpts=PTS-STARTPTS",
+            f"apad=whole_dur={clip_duration:.9f}",
+            f"atrim=duration={clip_duration:.9f}",
+            f"asetpts=PTS-STARTPTS+"
+            f"{int(clip['start_frame']) * fps_den / fps_num:.9f}/TB",
+        ])
+        stem_label = f"[speedclip{clip_index}mix]"
+        filters.append(
+            clip_audio_label
+            + ",".join(post_filters)
+            + stem_label
+        )
+        mix_labels.append(stem_label)
+
+    mix_output = "".join(mix_labels)
+    filters.append(
+        mix_output
+        + f"amix=inputs={len(mix_labels)}:duration=longest:"
+        "dropout_transition=0:normalize=0,"
+        f"apad,atrim=duration={total_duration:.9f}[aout]"
+    )
+    command.extend([
+        "-filter_complex", ";".join(filters),
+        "-map", "0:v:0",
+        "-map", "[aout]",
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-b:a", "192k",
+        "-ar", "48000",
+        "-t", f"{total_duration:.9f}",
+        "-movflags", "+faststart",
+        str(destination),
+    ])
+    timeout = max(120, min(7200, int(total_duration * 4 + 60)))
+    try:
+        subprocess.run(
+            command, check=True, capture_output=True, text=True, timeout=timeout
+        )
+    except FileNotFoundError as exc:
+        raise MltRenderError("FFmpeg is required to finish the speed-edited audio mix.") from exc
+    except subprocess.TimeoutExpired as exc:
+        destination.unlink(missing_ok=True)
+        raise MltRenderError("FFmpeg timed out while rendering speed-edited audio.") from exc
+    except subprocess.CalledProcessError as exc:
+        destination.unlink(missing_ok=True)
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        raise MltRenderError(
+            f"FFmpeg could not render the speed-edited audio mix: {detail[-1800:]}"
+        ) from exc
+
+    if not destination.is_file() or destination.stat().st_size == 0:
+        destination.unlink(missing_ok=True)
+        raise MltRenderError("FFmpeg finished without producing a non-empty audio mix.")
+    return True
+
+
+
+
 
 
 def _make_graphic_overlay_image(graphic: dict[str, Any], width: int, height: int, destination: Path) -> None:
@@ -2035,7 +2284,7 @@ def render_project(
     profile.set_frame_rate(plan["fps_num"], plan["fps_den"])
     profile.set_progressive(1)
     profile.set_explicit(1)
-    track_pitch_filters: list[Any] = []
+    speed_audio_clips: list[dict[str, Any]] = []
 
     playlists: list[Any] = []
     visual_track_indexes: list[int] = []
@@ -2113,6 +2362,21 @@ def render_project(
         cursor_frame = 0
         clip_playlist_indexes: dict[str, int] = {}
         for clip in render_clips:
+            has_speed_change = any(
+                not math.isclose(float(segment["playback_rate"]), 1.0, abs_tol=1e-9)
+                for segment in clip["speed_segments"]
+            )
+            external_speed_audio = (
+                has_speed_change
+                and not track_plan["muted"]
+                and clip.get("kind") in {"video", "audio"}
+            )
+            if external_speed_audio:
+                speed_audio_clips.append({
+                    **clip,
+                    "track_audio_gain_db": track_plan["audio_gain_db"],
+                    "track_audio_pan": track_plan["audio_pan"],
+                })
             gap = clip["start_frame"] - cursor_frame
             if gap > 0:
                 playlist.blank(gap - 1)
@@ -2140,6 +2404,10 @@ def render_project(
                     producer = mlt.Producer(profile, str(clip["path"]))
                     if not producer.is_valid():
                         raise MltRenderError(f"MLT could not open source clip {clip['id']}.")
+                if external_speed_audio:
+                    # The MLT timewarp producer remains responsible for video only.
+                    # Its audio stream is replaced by the matching FFmpeg stem below.
+                    producer.set("audio_index", -1)
                 if clip["kind"] == "image":
                     producer.set("eof", "loop")
                     producer.set("length", clip["duration_frames"])
@@ -2154,7 +2422,7 @@ def render_project(
                 # Animated transforms are rejected when a speed curve is active because
                 # their local keyframe clocks need a combined time-remapping pass.
                 _apply_clip_transform(mlt, profile, producer, clip.get("transform"))
-                if clip.get("audio_keyframes") is not None:
+                if clip.get("audio_keyframes") is not None and not external_speed_audio:
                     if len(clip["speed_segments"]) > 1:
                         raise MltRenderError(
                             "Audio volume keyframes cannot yet be combined with speed ramps."
@@ -2211,22 +2479,6 @@ def render_project(
             )
             if mix_result not in (None, 0):
                 raise MltRenderError("MLT could not create the requested clip transition.")
-
-        pitchscale_animation = _compile_pitchscale_animation(render_clips)
-        if pitchscale_animation is not None:
-            pitch_filter = mlt.Filter(profile, "rbpitch")
-            if not pitch_filter.is_valid():
-                raise MltRenderError(
-                    "Pitch preservation requires the MLT rbpitch filter."
-                )
-            pitch_filter.set("in", 0)
-            pitch_filter.set("out", max(0, plan["total_frames"] - 1))
-            pitch_filter.set("pitchscale", pitchscale_animation)
-            attach_result = playlist.attach(pitch_filter)
-            if attach_result not in (None, 0):
-                raise MltRenderError("MLT could not attach track-level pitch compensation.")
-            # Keep the SWIG wrapper alive for the complete render lifetime.
-            track_pitch_filters.append(pitch_filter)
 
         playlists.append(playlist)
         if track_plan["type"] in {"video", "overlay"}:
@@ -2382,6 +2634,11 @@ def render_project(
         )
         base_output.unlink(missing_ok=True)
 
+    if speed_audio_clips:
+        mixed_output = text_directory / "ffmpeg-speed-audio-mix.mp4"
+        _render_speed_audio_mix(target, speed_audio_clips, plan, mixed_output)
+        os.replace(mixed_output, target)
+
     if not target.is_file() or target.stat().st_size == 0:
         target.unlink(missing_ok=True)
         raise MltRenderError("The final video with text overlays is empty.")
@@ -2401,5 +2658,6 @@ def render_project(
         "tracks": len(plan["tracks"]),
         "audio_tracks": len(audio_track_indexes),
         "bytes": target.stat().st_size,
-        "audio": "mixed" if audio_track_indexes else "none",
+        "audio": "mixed" if audio_track_indexes or speed_audio_clips else "none",
+        "audio_backend": "FFmpeg speed processing" if speed_audio_clips else "MLT",
     }
