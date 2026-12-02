@@ -365,7 +365,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
 
     def test_speed_curve_with_volume_automation_remains_rejected(self):
-        """Do not silently enable a speed/volume combination without dedicated QA."""
+        """Keep speed ramps and volume automation gated until dedicated QA exists."""
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.fail("The speed/volume guard test requires FFmpeg and FFprobe.")
 
