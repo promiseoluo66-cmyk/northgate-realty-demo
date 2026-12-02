@@ -12,6 +12,7 @@ from pathlib import Path
 from mlt_engine.renderer import (
     MltRenderError,
     _apply_clip_transform,
+    _compile_pitchscale_animation,
     _frame_at_us,
     compile_render_plan,
 )
@@ -59,6 +60,70 @@ def make_project(asset_root: Path) -> dict:
         }],
         "transitions": [],
     }
+
+
+class PitchScaleAnimationTests(unittest.TestCase):
+    def test_constant_pitch_preservation_becomes_a_track_level_step(self):
+        clip = {
+            "id": "voice", "kind": "audio", "start_frame": 10,
+            "duration_frames": 20, "preserve_pitch": True,
+            "speed_segments": [{
+                "output_start_frame": 0, "duration_frames": 20,
+                "playback_rate": 2.0,
+            }],
+        }
+        self.assertEqual(
+            _compile_pitchscale_animation([clip]),
+            "0|=1.000000000;10|=0.500000000;30|=1.000000000",
+        )
+
+    def test_speed_curve_emits_frame_rates_and_restores_neutral_pitch(self):
+        clip = {
+            "id": "voice", "kind": "audio", "start_frame": 0,
+            "duration_frames": 15, "preserve_pitch": True,
+            "speed_segments": [
+                {"output_start_frame": 0, "duration_frames": 5, "playback_rate": 1.0},
+                {"output_start_frame": 5, "duration_frames": 5, "playback_rate": 1.5},
+                {"output_start_frame": 10, "duration_frames": 5, "playback_rate": 2.0},
+            ],
+        }
+        self.assertEqual(
+            _compile_pitchscale_animation([clip]),
+            "0|=1.000000000;5|=0.666666667;10|=0.500000000;15|=1.000000000",
+        )
+
+    def test_pitch_shift_opt_out_does_not_attach_track_compensation(self):
+        clip = {
+            "id": "voice", "kind": "audio", "start_frame": 0,
+            "duration_frames": 20, "preserve_pitch": False,
+            "speed_segments": [{
+                "output_start_frame": 0, "duration_frames": 20,
+                "playback_rate": 2.0,
+            }],
+        }
+        self.assertIsNone(_compile_pitchscale_animation([clip]))
+
+    def test_pitch_preservation_rejects_overlapping_av_sources(self):
+        clips = [
+            {
+                "id": "voice", "kind": "audio", "start_frame": 0,
+                "duration_frames": 20, "preserve_pitch": True,
+                "speed_segments": [{
+                    "output_start_frame": 0, "duration_frames": 20,
+                    "playback_rate": 2.0,
+                }],
+            },
+            {
+                "id": "music", "kind": "audio", "start_frame": 10,
+                "duration_frames": 20, "preserve_pitch": False,
+                "speed_segments": [{
+                    "output_start_frame": 0, "duration_frames": 20,
+                    "playback_rate": 1.0,
+                }],
+            },
+        ]
+        with self.assertRaisesRegex(MltRenderError, "cannot overlap another AV clip"):
+            _compile_pitchscale_animation(clips)
 
 
 class FrameConversionTests(unittest.TestCase):

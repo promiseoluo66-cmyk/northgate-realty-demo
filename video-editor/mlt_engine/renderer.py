@@ -195,6 +195,67 @@ def _compile_speed_segments(
     return segments, source_cursor - source_in_frame
 
 
+
+def _compile_pitchscale_animation(clips: list[dict[str, Any]]) -> str | None:
+    """Build one track-wide, step-animated pitch correction for speed-changed AV clips."""
+    points: dict[int, float] = {0: 1.0}
+    pitch_adjusted: list[dict[str, Any]] = []
+
+    for clip in sorted(clips, key=lambda item: (item["start_frame"], item["id"])):
+        if clip.get("kind") not in {"video", "audio"}:
+            continue
+        start_frame = int(clip["start_frame"])
+        end_frame = start_frame + int(clip["duration_frames"])
+        preserve_pitch = bool(clip.get("preserve_pitch", True))
+        segments = clip.get("speed_segments", [])
+        if not segments:
+            continue
+
+        if preserve_pitch and any(
+            not math.isclose(float(segment["playback_rate"]), 1.0, abs_tol=1e-9)
+            for segment in segments
+        ):
+            pitch_adjusted.append(clip)
+
+        for segment in segments:
+            rate = float(segment["playback_rate"])
+            if not math.isfinite(rate) or rate <= 0.0:
+                raise MltRenderError("Pitch compensation requires a finite positive playback rate.")
+            pitchscale = 1.0 / rate if preserve_pitch else 1.0
+            if preserve_pitch and not 0.1 <= pitchscale <= 10.0:
+                raise MltRenderError(
+                    "MLT pitch preservation supports playback rates from 0.1x through 10x."
+                )
+            frame = start_frame + int(segment["output_start_frame"])
+            points[frame] = pitchscale
+
+        # Reset at the clip boundary. A following clip starting on the same
+        # frame replaces this value with its own pitch scale.
+        points[end_frame] = 1.0
+
+    if not pitch_adjusted:
+        return None
+
+    # One playlist filter cannot independently correct two overlapping AV
+    # producers. Fail closed rather than applying one source's ratio to both.
+    for adjusted in pitch_adjusted:
+        adjusted_start = int(adjusted["start_frame"])
+        adjusted_end = adjusted_start + int(adjusted["duration_frames"])
+        for other in clips:
+            if other["id"] == adjusted["id"] or other.get("kind") not in {"video", "audio"}:
+                continue
+            other_start = int(other["start_frame"])
+            other_end = other_start + int(other["duration_frames"])
+            if other_start < adjusted_end and other_end > adjusted_start:
+                raise MltRenderError(
+                    "Pitch-preserving speed edits cannot overlap another AV clip on the same track."
+                )
+
+    return ";".join(
+        f"{frame}|={value:.9f}" for frame, value in sorted(points.items())
+    )
+
+
 def _compile_clip_transform(
     clip: dict[str, Any], width: int, height: int,
     fps_num: int, fps_den: int, duration_frames: int,
@@ -1974,7 +2035,7 @@ def render_project(
     profile.set_frame_rate(plan["fps_num"], plan["fps_den"])
     profile.set_progressive(1)
     profile.set_explicit(1)
-    pitch_filter_probe = None
+    track_pitch_filters: list[Any] = []
 
     playlists: list[Any] = []
     visual_track_indexes: list[int] = []
@@ -2071,20 +2132,10 @@ def render_project(
                         raise MltRenderError(
                             f"MLT timewarp could not open source clip {clip['id']}."
                         )
-                    # MLT's timewarp producer performs pitch compensation
-                    # inside its audio-frame path when warp_pitch is enabled.
-                    # Attaching rbpitch to the outer producer runs at the wrong
-                    # stage and can leave the timewarped sample-rate change intact.
-                    if clip.get("preserve_pitch"):
-                        if pitch_filter_probe is None:
-                            pitch_filter_probe = mlt.Filter(profile, "rbpitch")
-                            if not pitch_filter_probe.is_valid():
-                                raise MltRenderError(
-                                    "Pitch preservation requires the MLT rbpitch filter."
-                                )
-                        producer.set("warp_pitch", 1)
-                    else:
-                        producer.set("warp_pitch", 0)
+                    # MLT timewarp changes source speed only. Pitch correction
+                    # is attached once to the complete playlist below so the
+                    # RubberBand state survives all frame-level speed segments.
+                    producer.set("warp_pitch", 0)
                 else:
                     producer = mlt.Producer(profile, str(clip["path"]))
                     if not producer.is_valid():
@@ -2160,6 +2211,22 @@ def render_project(
             )
             if mix_result not in (None, 0):
                 raise MltRenderError("MLT could not create the requested clip transition.")
+
+        pitchscale_animation = _compile_pitchscale_animation(render_clips)
+        if pitchscale_animation is not None:
+            pitch_filter = mlt.Filter(profile, "rbpitch")
+            if not pitch_filter.is_valid():
+                raise MltRenderError(
+                    "Pitch preservation requires the MLT rbpitch filter."
+                )
+            pitch_filter.set("in", 0)
+            pitch_filter.set("out", max(0, plan["total_frames"] - 1))
+            pitch_filter.set("pitchscale", pitchscale_animation)
+            attach_result = playlist.attach(pitch_filter)
+            if attach_result not in (None, 0):
+                raise MltRenderError("MLT could not attach track-level pitch compensation.")
+            # Keep the SWIG wrapper alive for the complete render lifetime.
+            track_pitch_filters.append(pitch_filter)
 
         playlists.append(playlist)
         if track_plan["type"] in {"video", "overlay"}:
