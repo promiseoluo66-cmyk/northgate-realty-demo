@@ -1,9 +1,9 @@
 # Project State — New-Chat Handoff
 
-**Last reconciled:** 2026-12-02 (Task 3.6 FFmpeg audio path implemented; final-head verification pending)  
+**Last reconciled:** 2026-12-02 (Stage A / Task 3.6 final-head offline CI passed)  
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
-**Project status:** Stage 1 and Stage 2 offline/code acceptance recorded; Stage 3 in progress; Tasks 3.1–3.5 have offline CI evidence; Task 3.6 implementation is committed but final-head verification is pending; Tasks 3.7–3.14 remain.
+**Project status:** Stage 1 and Stage 2 offline/code acceptance recorded; Stage 3 in progress; Stage A (Tasks 3.1–3.6 regression/foundation) passed offline CI on final branch head; Tasks 3.7–3.14 remain.
 
 > This file is the quick handoff for a new ChatGPT conversation. It is a current-state summary, not a replacement for the detailed plans, source code, tests, or architecture records linked below. Verify the live GitHub state before acting.
 
@@ -75,7 +75,7 @@ The saved `docs/superpowers/plans/2026-11-27-stage-2-completion.md` contains the
 
 Stage 2 is complete for the agreed offline/code acceptance scope. Tasks 2.1–2.4, 2.6–2.9, 2.11 and 2.13 are offline-CI accepted. Tasks 2.5, 2.10 and 2.12 have completed feasibility assessments and remain intentionally `gated_optional`; no optional AI provider is enabled. Tasks 2.14 and 2.15 passed final full-suite verification in run #46254440374 (458 Python, 93 Node, 0 failures/skips, D1 migrations passed).
 
-Stage 3 is in progress under the approved 14-task roadmap. Tasks 3.1–3.5 have offline CI evidence (Task 3.5 retains deferred 3D viewport and camera-interpolation enhancements). Task 3.6 has an FFmpeg-based speed-audio implementation and earlier successful full-suite runs, but the latest final-head guard/unit-test changes still require fresh CI. Tasks 3.7–3.14 remain unstarted. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
+Stage 3 is in progress under the approved 14-task roadmap. Stage A is now offline/code accepted: final-head Actions run #46946810034 on `4dbafa98e517f6d080c396f9a225a28976ad869e` passed 503 Python tests (0 failures), 134 Node tests (0 failures, 0 skipped), with Blender available for the real 3D integration, JavaScript syntax checks green and all D1 migrations applied to in-memory SQLite. Task 3.6's frequency-based audio tests, linked AV tests and unsupported speed-volume guard are included in the passing suite. Task 3.5's dedicated viewport and eased camera-interpolation enhancements remain deferred. Stage B may now enter Task 3.7 design and approval; implementation still requires the task-specific design and detailed plan approvals. Tasks 3.8–3.14 remain unstarted. Hosted Worker/private-media end-to-end acceptance and actual Android-device acceptance remain future activities; no deployment, merge or release is implied.
 
 ## 6. Task 2.4 authorization and evidence reconciliation
 
@@ -472,3 +472,12 @@ The branch remains `video-editor-lab`; `main` is untouched. Stage 3 has not star
 - **Task plan update:** `docs/superpowers/plans/2026-12-01-task-3-6-speed-time-editing.md` now documents the FFmpeg audio path, frequency evidence and remaining final test gates. Roadmap/plan documentation commit: `8c872b9c7c5ca520cd502d675ea36f046b388d80`.
 - **Separate final acceptance:** Hosted Worker/D1/private-media and actual Android-device tests remain gated on user approval for the test/deployment environment. No merge, deployment, publication or release is authorised by this plan.
 - **Next step:** Obtain a fresh full CI run on the final code/test head and inspect exact logs. Do not start Task 3.7 until Task 3.6 has passed its final verification and its ledger/handoff has been reconciled.
+
+
+## 20. Stage A / Task 3.6 final verification closeout — 2026-12-02
+- **Status:** Offline/code acceptance passed; Stage A is closed.
+- **Verified branch/head:** `video-editor-lab` / `4dbafa98e517f6d080c396f9a225a28976ad869e`. The Actions checkout log confirms this exact SHA.
+- **CI evidence:** [Run #46946810034](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46946810034) completed successfully. Python pytest: 503 passed in 50.95 seconds. Node: 134 passed, 0 failed, 0 skipped. Blender 4.0.2 was available and the real 3D integration test was not skipped. MLT 7.22.0-1build6; FFmpeg/FFprobe 6.1.1-3ubuntu5. JavaScript syntax checks passed and all D1 migrations applied successfully to in-memory SQLite.
+- **Task 3.6 acceptance:** Final test suite covers pitch/frequency checks, linked AV speed editing using embedded and separate audio, audio/video duration equality, FFmpeg tempo filter factors and the unsupported speed-ramp/volume-automation guard. The exact latest test code is included in the green run.
+- **Scope note:** Stage A means offline/code acceptance and regression confidence; it does not certify live Cloudflare Worker/private-storage integration or real Android-device behaviour. Those remain deferred environment gates.
+- **Next permitted work:** Task 3.7 enters design and implementation-plan review. No application code until its design and detailed plan are explicitly approved. Branch stays `video-editor-lab`; `main` untouched; no merge, deployment, release or paid service.
