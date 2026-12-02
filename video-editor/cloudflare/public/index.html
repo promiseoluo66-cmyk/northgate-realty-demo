@@ -367,6 +367,41 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   <p id="studio-text-status" class="hint" aria-live="polite">Select a text clip to edit it.</p>
 </section>
 
+<section class="edit-panel" aria-label="Transitions and chroma key">
+  <h3>Transitions and compositing</h3>
+  <p class="hint">Use adjacent overlapping visual clips for transitions. The transition duration must equal their timeline overlap.</p>
+  <div class="edit-section">
+    <h3>Transition library</h3>
+    <div class="edit-grid">
+      <label for="transition-from-clip">Outgoing clip<select id="transition-from-clip"></select></label>
+      <label for="transition-to-clip">Incoming clip<select id="transition-to-clip"></select></label>
+      <label for="transition-type">Style<select id="transition-type"><option value="dissolve">Dissolve</option><option value="wipe">Horizontal wipe</option></select></label>
+      <label for="transition-duration">Overlap duration (seconds)<input id="transition-duration" type="number" min="0.001" step="0.01" value="0.4"></label>
+      <label for="transition-direction">Wipe direction<select id="transition-direction"><option value="left_to_right">Left to right</option><option value="right_to_left">Right to left</option></select></label>
+      <label for="transition-softness">Wipe softness (0–1)<input id="transition-softness" type="number" min="0" max="1" step="0.01" value="0.08"></label>
+      <label for="transition-existing">Existing transition<select id="transition-existing"></select></label>
+    </div>
+    <div class="edit-actions">
+      <button class="btn secondary" id="studio-add-transition" type="button">Apply transition</button>
+      <button class="btn secondary" id="studio-update-transition" type="button">Update selected transition</button>
+      <button class="btn secondary" id="studio-remove-transition" type="button">Remove selected transition</button>
+    </div>
+    <p id="studio-transition-status" class="hint" aria-live="polite">Select two adjacent clips with a matching overlap.</p>
+  </div>
+  <div class="edit-section">
+    <h3>Advanced chroma key</h3>
+    <p class="hint">Adds a reversible chroma-key effect to the selected video/image clip. Advanced similarity controls use the FFmpeg chromakey filter; default colour/variance retains the existing MLT keyer.</p>
+    <div class="edit-grid">
+      <label for="chroma-key-color">Key colour<input id="chroma-key-color" type="color" value="#00ff00"></label>
+      <label for="chroma-variance">Legacy variance (0–1)<input id="chroma-variance" type="number" min="0" max="1" step="0.01" value="0.15"></label>
+      <label for="chroma-similarity">Advanced tolerance (0.00001–1)<input id="chroma-similarity" type="number" min="0.00001" max="1" step="0.01" value="0.1"></label>
+      <label for="chroma-blend">Edge softness (0–1)<input id="chroma-blend" type="number" min="0" max="1" step="0.01" value="0.05"></label>
+    </div>
+    <div class="edit-actions"><button class="btn secondary" id="studio-add-chroma" type="button">Add chroma key to selected clip</button></div>
+    <p id="studio-chroma-status" class="hint" aria-live="polite">Select a video or image clip. Use Undo to remove this effect.</p>
+  </div>
+</section>
+
 <section class="edit-panel" aria-label="Direct clip editing">
   <h3>Direct editing controls</h3>
   <div class="hint">These controls call the registered editor operations. Each accepted change is saved as a new project revision and rendered by the cloud editor.</div>
