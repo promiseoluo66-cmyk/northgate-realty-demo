@@ -2235,6 +2235,130 @@ class NativeGraphicMltRenderTests(unittest.TestCase):
         self.assertGreater(outside_rgb[2], 150, f"Expected blue outside the shape bounds, got {outside_rgb}")
         self.assertGreater(after[2], 150, f"Expected blue after shape, got {after}")
 
+class Task37TransitionAndChromaRenderIntegrationTests(unittest.TestCase):
+    """Exercise Task 3.7 transitions and advanced chroma through real MLT output."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.project = make_project(self.root)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("mlt7") is not None
+        and shutil.which("ffmpeg") and shutil.which("ffprobe"),
+        "The real MLT/FFmpeg runtime is not installed.",
+    )
+    def test_advanced_chroma_key_changes_real_rendered_pixels(self):
+        import subprocess
+        from mlt_engine.renderer import render_project
+
+        source = self.root / "source.mp4"
+        output = self.root / "advanced-chroma.mp4"
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i",
+            "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=100:y=80:w=120:h=80:color=red:t=fill",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
+        ], check=True, capture_output=True, text=True, timeout=120)
+        self.project["assets"][0].update({
+            "size_bytes": source.stat().st_size, "duration_us": 2_000_000,
+        })
+        clip = self.project["tracks"][0]["clips"][0]
+        clip.update({
+            "duration_us": 2_000_000, "source_out_us": 2_000_000,
+            "effects": [{
+                "id": "advanced-key", "type": "chroma", "enabled": True,
+                "parameters": {
+                    "key": "#00ff00", "similarity": 0.3, "blend": 0.0,
+                },
+            }],
+        })
+
+        receipt = render_project(self.project, self.root, output, timeout_seconds=120)
+        self.assertTrue(receipt["ok"], receipt)
+
+        def sample_rgb(x, y):
+            decoded = subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(output),
+                "-ss", "1.0",
+                "-vf", f"crop=20:20:{x}:{y},scale=1:1:flags=area,format=rgb24",
+                "-frames:v", "1", "-f", "rawvideo", "-",
+            ], check=True, capture_output=True, timeout=60)
+            self.assertEqual(len(decoded.stdout), 3)
+            return tuple(decoded.stdout)
+
+        keyed_background = sample_rgb(10, 10)
+        foreground_subject = sample_rgb(150, 110)
+        self.assertLess(
+            max(keyed_background),
+            80,
+            f"Expected keyed green background to become transparent/black, got {keyed_background}",
+        )
+        self.assertGreater(
+            foreground_subject[0],
+            150,
+            f"Expected red foreground subject to remain visible, got {foreground_subject}",
+        )
+        self.assertLess(foreground_subject[1], 100)
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("mlt7") is not None
+        and shutil.which("ffmpeg") and shutil.which("ffprobe"),
+        "The real MLT/FFmpeg runtime is not installed.",
+    )
+    def test_horizontal_wipe_transition_renders_real_output(self):
+        import subprocess
+        from mlt_engine.renderer import render_project
+
+        first = self.root / "source.mp4"
+        second = self.root / "incoming.mp4"
+        output = self.root / "wipe-transition.mp4"
+        for destination, colour in ((first, "red"), (second, "blue")):
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", f"color=c={colour}:s=320x240:r=25:d=2",
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(destination),
+            ], check=True, capture_output=True, text=True, timeout=120)
+
+        first_asset = self.project["assets"][0]
+        first_asset.update({
+            "size_bytes": first.stat().st_size, "duration_us": 2_000_000,
+        })
+        incoming_asset = {
+            "id": "asset-incoming", "media_type": "video",
+            "file_name": second.name, "storage_key": second.name,
+            "size_bytes": second.stat().st_size, "duration_us": 2_000_000,
+        }
+        self.project["assets"].append(incoming_asset)
+        outgoing = self.project["tracks"][0]["clips"][0]
+        outgoing.update({
+            "duration_us": 2_000_000, "source_out_us": 2_000_000,
+        })
+        incoming = {
+            "id": "clip-incoming", "kind": "video", "media_id": "asset-incoming",
+            "start_us": 1_600_000, "duration_us": 1_500_000,
+            "source_in_us": 0, "source_out_us": 1_500_000,
+            "playback_rate": 1, "effects": [], "keyframes": [],
+        }
+        self.project["tracks"][0]["clips"].append(incoming)
+        self.project["transitions"] = [{
+            "id": "wipe-render", "type": "wipe",
+            "from_clip_id": outgoing["id"], "to_clip_id": incoming["id"],
+            "duration_us": 400_000,
+            "parameters": {"direction": "left_to_right", "softness": 0.08},
+        }]
+
+        receipt = render_project(self.project, self.root, output, timeout_seconds=120)
+        self.assertTrue(receipt["ok"], receipt)
+        probe = subprocess.run([
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(output),
+        ], check=True, capture_output=True, text=True, timeout=60)
+        self.assertGreater(float(probe.stdout.strip()), 3.0)
+
 class ExportSettingsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
