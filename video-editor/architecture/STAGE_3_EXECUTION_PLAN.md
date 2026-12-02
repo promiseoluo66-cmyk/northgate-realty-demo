@@ -39,7 +39,7 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 | 3.4 | Project Quality and Recovery | **offline_ci_passed** | Added bounded authenticated video/audio technical receipts, SHA-256 project/history checkpoint integrity, one-time legacy baselines, fail-closed reads/edit/recovery, revision-safe project/media updates and Studio quality/recovery status. CI #463 passed 468 Python tests, 127 Node/Studio/Worker tests, JavaScript syntax and all D1 migrations. Hosted/Android acceptance remains deferred. |
 | 3.5 | Advanced Transform and Animation | **offline_ci_passed_with_deferred_enhancements** | 2D cinematic transform controls plus genuine Blender 3D scene/camera-path rendering and timeline clip insertion. CI #481: 481 Python, 133 Node, 0 skipped; JS checks and D1 migrations passed. Dedicated draggable 3D viewport and spline/eased 3D camera interpolation deferred; hosted/Android acceptance also deferred. |
 | 3.6 | Speed and Time Editing | **offline_ci_passed** | Constant-speed duration recalculation, linked AV speed curves, pitch preservation/shift control and Studio freeze-frame hold; final-head CI #46946810034 passed (503 Python, 134 Node, 0 skipped/failures, Blender integration available, JS/D1 checks green) |
-| 3.7 | Transitions and Compositing | not_started | Transition library, blend modes, shape masks and advanced chroma key |
+| 3.7 | Transitions and Compositing | **in_progress** | Approved plan; safe transition update/remove operations, mobile controls and advanced chroma parameters added. Final tests/render verification pending. |
 | 3.8 | Professional Colour Editing | not_started | Exposure, temperature, HSL, colour curves, wheels, LUTs and advanced corrections |
 | 3.9 | Advanced Audio Studio | not_started | Waveform display, beat grids, voiceover recording, audio sync and voice effects |
 | 3.10 | Graphics and Asset Library | not_started | Editable graphics, reusable templates, licensed assets and brand kits |
@@ -47,6 +47,16 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 | 3.12 | AI Editing Assistant | not_started | Natural-language editing improvements, scene detection, smart media search and suggestions |
 | 3.13 | Cloud Projects and Collaboration | not_started | Cross-device synchronisation, review links, version conflicts and shared workspaces |
 | 3.14 | Final Stage 3 Integration and Acceptance | not_started | Cross-feature testing, security audit, generated-media verification and final records |
+
+## Task 3.7 — Transitions and Compositing (in progress)
+
+- User approved the design and test-first implementation plan on 2026-12-02.
+- Plan: `docs/superpowers/plans/2026-12-02-task-3-7-transitions-compositing.md`.
+- Implemented to date: registered `timeline.update_transition` and `timeline.remove_transition` operations with fail-closed parameter validation and undoable project mutations; added phone-sized Studio controls for transition add/update/remove; added advanced chroma `similarity`/`blend` controls using FFmpeg's documented `avfilter.chromakey` path while preserving the existing MLT chroma route as default.
+- Added regression coverage for transition lifecycle, advanced chroma parameter validation/render-plan compilation and Studio controls.
+- Current code/test head: `3813079576d99c0596d4537d5d180096951bc0ef`; documentation reconciliation follows.
+- **Not accepted yet:** final CI status and generated-media chroma integration have not been confirmed. Blend-mode and shape-mask implementations remain subject to installed-filter discovery and real-render verification; do not claim they are complete.
+- No merge, deployment, release or changes to `main`; hosted and Android acceptance remain deferred.
 
 ## Task 3.1 — Project and Media Management
 
