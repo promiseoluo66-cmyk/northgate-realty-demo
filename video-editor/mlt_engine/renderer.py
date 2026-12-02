@@ -1938,8 +1938,9 @@ def _ffmpeg_tempo_filters(rate: float, preserve_pitch: bool) -> list[str]:
             "aresample=48000",
         ]
 
-    # Keep every atempo stage in the high-quality 0.5–2.0 range. Chaining
-    # prevents FFmpeg from skipping samples at large tempo factors.
+    # Keep every atempo stage in the 0.5–2.0 range. Chaining avoids
+    # FFmpeg's sample-skipping behaviour at high tempo factors and keeps
+    # pitch-preserved constant-speed and curve segments on one audio path.
     remaining = rate
     filters: list[str] = []
     while remaining > 2.0 + 1e-9:
