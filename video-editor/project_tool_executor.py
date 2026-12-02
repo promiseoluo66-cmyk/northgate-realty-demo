@@ -3152,8 +3152,13 @@ class ProjectToolExecutor:
             variance = parameters.get("variance", 0.15)
             if not isinstance(key, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", key):
                 raise ProjectToolExecutionError("Chroma key must use #RRGGBB.")
-            if isinstance(variance, bool) or not isinstance(variance, (int, float)) or not 0 <= variance <= 1:
+            if isinstance(variance, bool) or not isinstance(variance, (int, float)) or not math.isfinite(float(variance)) or not 0 <= variance <= 1:
                 raise ProjectToolExecutionError("Chroma variance must be between 0 and 1.")
+            for name, minimum, maximum in (("similarity", 0.00001, 1.0), ("blend", 0.0, 1.0)):
+                if name in parameters:
+                    value = parameters[name]
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                        raise ProjectToolExecutionError(f"Chroma {name} must be between {minimum:g} and {maximum:g}.")
         elif effect_type == "gain":
             value = parameters.get("gain_db", 0.0)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not -96 <= value <= 24:
