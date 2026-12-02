@@ -11,6 +11,24 @@
 
 Complete the next set of professional editing workflows by extending the existing canonical project model, Worker, browser Studio, renderer, media storage and tests. Preserve existing functionality and avoid duplicate implementations. Each task requires its own inspected design/plan and explicit user approval before application code changes.
 
+## Completion roadmap — remaining work grouped into delivery stages
+
+This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It does not replace the task-level design and approval gate.
+
+| Delivery stage | Existing tasks | Goal and exit gate |
+|---|---|---|
+| **Stage A — Finish and verify the current foundation** | Task 3.6, plus regression of 3.1–3.5 | Complete speed/time audio rendering; verify constant speed, pitch modes, linked AV curves, freeze holds and the full existing regression suite. Task 3.6 is not accepted until the final branch head has a fresh green full-suite run. |
+| **Stage B — Core professional editing** | 3.7 Transitions and Compositing; 3.8 Professional Colour Editing; 3.9 Advanced Audio Studio | Finish core picture and sound editing using the existing project model and renderer. Each task gets its own approved design, focused real-render tests and full regression CI. |
+| **Stage C — Creative assets and image tools** | 3.10 Graphics and Asset Library; 3.11 Image and Thumbnail Studio | Complete reusable graphics/brand assets and image/thumbnail editing. Validate formats, dimensions, private asset handling, export output and save/reopen behaviour. |
+| **Stage D — Intelligent and connected workflows** | 3.12 AI Editing Assistant; 3.13 Cloud Projects and Collaboration | Add assistive editing and cross-device collaboration only after free-tier, privacy, permission, conflict and reliability limits are proven. Paid model APIs, billing and paid storage are excluded unless separately approved. |
+| **Stage E — Final integration and acceptance** | 3.14 Final Stage 3 Integration and Acceptance | Run cross-feature regression, generated-media verification, persistence/recovery tests, security and cost review, capability-ledger reconciliation and final documentation. No task is closed from code presence alone. |
+
+**Separate acceptance gate after the offline stages:** hosted Worker/D1/private-media lifecycle tests and actual Android-device tests remain outstanding. They require a user-approved test/deployment environment. Production deployment, merge to `main`, publication and release are not included in these stages and still require explicit approval.
+
+**Current position:** Stage A is active. Tasks 3.1–3.5 have offline CI evidence (Task 3.5 retains its documented viewport/interpolation enhancements as deferred). Task 3.6 is implemented but its latest final-branch changes still require fresh full-suite verification. Tasks 3.7–3.14 remain unstarted.
+
+---
+
 ## Task ledger
 
 | Task | Scope | Status | Notes |
@@ -168,27 +186,39 @@ The approved plan is `docs/superpowers/plans/2026-11-29-task-3-2-timeline-editin
 ## Task 3.6 — Speed and Time Editing
 
 **Status:** `implementation_committed_verification_pending`  
-**Implementation branch:** `video-editor-lab`  
-**Implementation head:** `a435eb92fd38f886918e555719b36deb4c288c3f`  
-**Verification:** Pending. The workflow is configured to run on pushes to this branch, but the connected GitHub interface did not expose the latest push-run result; no local test runner was available in this session. Do not mark this task accepted until the fresh workflow run is confirmed successful.
+**Current implementation branch:** `video-editor-lab`  
+**Latest code/test head:** `901950832b41e31a9e2b2a93591942a9c70fd1af`  
+**Verification:** Two full Actions runs passed on earlier implementation commits, but the latest guard and filter-unit tests were added afterwards. The final head has no attached Actions check yet; do not mark Task 3.6 accepted until the final head is tested.
 
 ### Implemented
 
 - Constant-speed edits retain the source range and calculate a frame-aligned timeline duration. If the requested rate cannot fit the project frame grid, the tool returns the closest representable rate. Linked AV clips can be updated atomically; incompatible groups, locked tracks and timeline collisions are rejected.
 - Playback-rate keyframes are supported on audio and video. Linked curves synchronize keyframes and base rate, and add/remove/clear operations recalculate source out-points.
-- AV speed edits preserve pitch by default, with an explicit pitch-shift opt-out. The MLT `rbpitch` service is checked before rendering; pitch compensation is rejected below 0.1x.
 - Studio reuses the existing keyframe graph and adds linked speed/pitch controls. The existing freeze-frame operation is exposed through an overlay-track selector, with overlap preflight before still extraction.
+- **Audio speed implementation changed after real MLT failures:** MLT 7.22.0's timewarp producer is retained for video, but speed-edited audio is rebuilt with FFmpeg. The MLT runner also uses FFmpeg 6.1.1. Speed-edited MLT producers have their audio stream disabled; the same sampled speed segments, source in/out range and timeline frame positions drive the FFmpeg audio stems.
+- Pitch preservation defaults on for AV speed edits and uses chained FFmpeg `atempo` filters (each factor kept within 0.5x–2x). Turning preservation off uses `asetrate` followed by resampling to create the natural pitch shift. The resulting stems are mixed with the MLT base audio at 48 kHz. Unchanged, normal-speed audio remains on the existing MLT path.
+- Overlapping AV audio stems are mixed in the same output pass. Linked curves are tested with both audio from the video source and a separate audio-track source. Audio/video output durations are checked against each other.
+- Speed ramps combined with volume automation remain explicitly rejected until separately proven safe. Reverse playback, optical-flow synthesis, animated visual transforms and clip-effect combinations remain outside the supported scope.
 
-### Regression coverage added
+### Regression coverage
 
 - `video-editor/tests/test_project_tool_extensions.py`: duration recalculation, linked constant speed, linked curve/pitch propagation, curve clearing, sub-0.1x pitch-shift opt-out, timeline-overlap rejection and freeze-hold overlap rejection.
 - `video-editor/tests/test_mlt_renderer.py`: audio speed-curve compilation and pitch-mode plan output.
-- `video-editor/tests/test_pitch_preserving_speed_integration.py`: real MLT pitch-preserved versus pitch-shifted output and linked AV speed-curve synchronization.
+- `video-editor/tests/test_pitch_preserving_speed_integration.py`: normal-speed baseline, natural 2x pitch shift, 48 kHz-source speed, pitch-preserved 2x output, linked AV source-frequency checks, audio/video duration equality, unsupported speed/volume guard and FFmpeg tempo-factor unit tests.
 - `video-editor/cloudflare/tests/studio-ui.test.mjs`: speed, pitch and freeze-hold Studio controls.
+
+### Verified evidence so far
+
+- Runner versions from Actions: MLT `7.22.0-1build6`; FFmpeg/FFprobe `6.1.1-3ubuntu5`.
+- [Actions run #46935409327](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46935409327), commit `d370a1032f72e01ce77114e3b4bd34a990b194a9`: 500 Python tests and 134 Node tests passed; D1 migrations passed.
+- [Actions run #46935636225](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46935636225), commit `4cb619ba3bed8185c82b45576e8ca65390c94b65`: 500 Python tests and 134 Node tests passed; JavaScript checks and D1 migrations passed. This run included the linked test with embedded video audio, a separate audio track, frequency-band checks and stream-duration equality.
+- Later commits `264680666ef612ff682cf6b12c51d45ecd8768a0`, `a144f2c46f0817a94b72f87f3569f1c2ba6fe79a`, `c31f275d61c6d59709ab9cc6008cf05576cbb97c` and `901950832b41e31a9e2b2a93591942a9c70fd1af` added the explicit unsupported-combination regression, clarified its guard, added a manual workflow trigger and added two FFmpeg tempo-filter unit tests. They do not yet have a fresh green run.
+- Manual GitHub Actions dispatch was checked using the signed-in repository owner account, but the workflow page showed no `Run workflow` control. The container could not reach GitHub to clone/run the suite locally. This is a verification blocker, not a test pass.
 
 ### Acceptance still required
 
-- Confirm the fresh `video-editor-lab` GitHub Actions run passes all Python, Node, JavaScript syntax and D1 migration checks, including the real MLT audio integration tests.
-- Review the resulting CI log for skipped tests and the measured pitch output.
+- Obtain a fresh full Actions run on the latest `video-editor-lab` code/test head; inspect the actual pytest, Node, JavaScript syntax and D1 logs.
+- Confirm frequency tests, linked video+separate-audio tests, stream-duration equality, unsupported-combination guard and both new FFmpeg tempo-filter tests executed and passed.
+- Review test skips and the entire Python/Node totals before accepting Task 3.6.
 - Keep hosted Worker/private-storage and physical Android-device acceptance separate from offline CI acceptance.
 - No merge, deployment, release or change to `main` has been performed.
