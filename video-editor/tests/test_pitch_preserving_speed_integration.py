@@ -101,6 +101,7 @@ def _tone_project(video_path: Path, audio_path: Path) -> dict:
                 "name": "Video",
                 "order": 0,
                 "locked": False,
+                "muted": True,
                 "clips": [base_clip],
             },
             {
@@ -188,6 +189,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_tracks"], 1, "The silent video fixture must not enter the audio mix.")
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
             measured_hz = _measure_tone_hz(output)
@@ -230,6 +232,7 @@ class PitchPreservingSpeedIntegrationTests(unittest.TestCase):
 
             result = render_project(project, root, output)
             self.assertEqual(result["backend"], "MLT Python API")
+            self.assertEqual(result["audio_tracks"], 1, "The silent video fixture must not enter the audio mix.")
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
 
