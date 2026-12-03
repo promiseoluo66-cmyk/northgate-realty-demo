@@ -246,6 +246,45 @@ def _validate_effects(value: Any, path: str) -> None:
                 "blue_highlights": (-1.0, 1.0),
             },
         }
+        layer_two_ranges = {
+            "vibrance": {"intensity": (-2.0, 2.0)},
+            "hsl_range": {"hue_degrees": (-180.0, 180.0),
+                          "range_saturation": (-1.0, 1.0),
+                          "range_intensity": (-1.0, 1.0)},
+        }
+        if effect_type == "curves":
+            if not parameters or set(parameters) - {"master", "red", "green", "blue"}:
+                raise ProjectValidationError(f"{item_path}.parameters must contain supported curve channels.")
+            for channel, curve in parameters.items():
+                if not isinstance(curve, str) or len(curve) > 128:
+                    raise ProjectValidationError(f"{item_path}.parameters.{channel} must be a curve string.")
+                points = curve.split()
+                if not 2 <= len(points) <= 8:
+                    raise ProjectValidationError(f"{item_path}.parameters.{channel} needs 2 to 8 points.")
+                parsed = []
+                try:
+                    parsed = [tuple(float(part) for part in point.split("/")) for point in points]
+                except (TypeError, ValueError):
+                    raise ProjectValidationError(f"{item_path}.parameters.{channel} has invalid x/y points.") from None
+                if any(len(point) != 2 or not all(math.isfinite(v) and 0 <= v <= 1 for v in point) for point in parsed):
+                    raise ProjectValidationError(f"{item_path}.parameters.{channel} points must be between 0 and 1.")
+                if parsed[0][0] != 0 or parsed[-1][0] != 1 or any(a[0] >= b[0] for a,b in zip(parsed, parsed[1:])):
+                    raise ProjectValidationError(f"{item_path}.parameters.{channel} x coordinates must increase from 0 to 1.")
+        if effect_type == "hsl_range":
+            if parameters.get("color_range") not in {"red", "yellow", "green", "cyan", "blue", "magenta"}:
+                raise ProjectValidationError(f"{item_path}.parameters.color_range is unsupported.")
+            if set(parameters) != {"color_range", "hue_degrees", "range_saturation", "range_intensity"}:
+                raise ProjectValidationError(f"{item_path}.parameters contains unsupported hue-range fields.")
+        if effect_type in layer_two_ranges:
+            ranges = layer_two_ranges[effect_type]
+            if effect_type == "hsl_range":
+                allowed = {"color_range", *ranges}
+                unknown = set(parameters) - allowed
+                if unknown:
+                    raise ProjectValidationError(f"{item_path}.parameters contains unsupported fields.")
+            for name, (minimum, maximum) in ranges.items():
+                _number(parameters.get(name, 0.0), f"{item_path}.parameters.{name}",
+                        minimum=minimum, maximum=maximum)
         if effect_type in colour_ranges:
             allowed = set(colour_ranges[effect_type])
             if effect_type in {"temperature", "color_balance"}:

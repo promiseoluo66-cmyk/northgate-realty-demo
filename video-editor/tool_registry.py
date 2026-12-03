@@ -157,6 +157,15 @@ _PARAMETER_SCHEMA = {
         "red_highlights": _field("number", minimum=-1, maximum=1),
         "green_highlights": _field("number", minimum=-1, maximum=1),
         "blue_highlights": _field("number", minimum=-1, maximum=1),
+        "master": _field("string", max_length=128),
+        "red": _field("string", max_length=128),
+        "green": _field("string", max_length=128),
+        "blue": _field("string", max_length=128),
+        "intensity": _field("number", minimum=-2, maximum=2),
+        "color_range": _field("string", choices=("red", "yellow", "green", "cyan", "blue", "magenta")),
+        "hue_degrees": _field("number", minimum=-180, maximum=180),
+        "range_saturation": _field("number", minimum=-1, maximum=1),
+        "range_intensity": _field("number", minimum=-1, maximum=1),
         "key": _field("string", max_length=7),
         "variance": _field("number", minimum=0, maximum=1),
         "similarity": _field("number", minimum=0.00001, maximum=1),
@@ -773,7 +782,8 @@ TOOL_DEFINITIONS = (
             "clip_id": _field("string", max_length=64),
             "effect_type": _field("string", choices=(
                 "brightness", "contrast", "saturation", "exposure", "temperature",
-                "hue", "color_balance", "chroma", "gain", "fade",
+                "hue", "color_balance", "curves", "vibrance", "hsl_range",
+                "chroma", "gain", "fade",
             )),
             "parameters": _field("object", nested=_PARAMETER_SCHEMA),
         }, ("clip_id", "effect_type", "parameters")),
@@ -1002,6 +1012,34 @@ def validate_tool_call(name: str, arguments: Any) -> dict[str, Any]:
     _validate_value(clean, definition.input_schema, name)
     _validate_identifier_values(clean)
 
+    if name == "effect.add":
+        effect_type = clean["effect_type"]
+        parameters = clean["parameters"]
+        if effect_type == "curves":
+            if not parameters or not set(parameters).issubset({"master", "red", "green", "blue"}):
+                raise ToolValidationError("curves requires one or more master/red/green/blue curves.")
+            for channel, curve in parameters.items():
+                points = curve.split()
+                if len(points) < 2 or len(points) > 8:
+                    raise ToolValidationError(f"curves.{channel} requires 2 to 8 x/y points.")
+                parsed = []
+                for point in points:
+                    if point.count("/") != 1:
+                        raise ToolValidationError(f"curves.{channel} points must use x/y notation.")
+                    try:
+                        x, y = (float(part) for part in point.split("/"))
+                    except (TypeError, ValueError):
+                        raise ToolValidationError(f"curves.{channel} contains an invalid point.") from None
+                    if not math.isfinite(x) or not math.isfinite(y) or not 0 <= x <= 1 or not 0 <= y <= 1:
+                        raise ToolValidationError(f"curves.{channel} points must be between 0 and 1.")
+                    parsed.append((x, y))
+                if parsed[0][0] != 0 or parsed[-1][0] != 1 or any(
+                    left[0] >= right[0] for left, right in zip(parsed, parsed[1:])
+                ):
+                    raise ToolValidationError(f"curves.{channel} x coordinates must increase from 0 to 1.")
+        elif effect_type == "hsl_range":
+            if not {"color_range", "hue_degrees", "range_saturation", "range_intensity"}.issubset(parameters):
+                raise ToolValidationError("hsl_range requires a colour range, hue, saturation and intensity.")
     if name in {"timeline.trim_clip", "timeline.add_clip"}:
         source_in = clean.get("source_in_us", 0)
         source_out = clean.get("source_out_us")

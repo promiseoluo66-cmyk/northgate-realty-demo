@@ -600,7 +600,7 @@
     const resetButton = byId("studio-reset-colour-effects");
     const supportedTypes = new Set([
       "brightness", "contrast", "saturation", "exposure",
-      "temperature", "hue", "color_balance"
+      "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range"
     ]);
     const visual = selectedItem && ["video", "image"].includes(selectedItem.clip.kind);
     const effects = visual && Array.isArray(selectedItem.clip.effects)
@@ -614,7 +614,7 @@
       return;
     }
     if (!effects.length) {
-      host.append(element("p", "hint", "No Layer 1 colour effects are applied to this clip."));
+      host.append(element("p", "hint", "No colour effects are applied to this clip."));
       return;
     }
     effects.forEach(effect => {
@@ -2095,6 +2095,21 @@
     hue_degrees:numeric("colour-hue"),saturation:numeric("colour-hue-saturation"),
     brightness:numeric("colour-hue-brightness")
   }));
+  click("studio-add-curves",()=>addColourEffect("curves",{
+    master:byId("colour-curves-master").value.trim(),
+    red:byId("colour-curves-red").value.trim(),
+    green:byId("colour-curves-green").value.trim(),
+    blue:byId("colour-curves-blue").value.trim()
+  }));
+  click("studio-add-vibrance",()=>addColourEffect("vibrance",{
+    intensity:numeric("colour-vibrance")
+  }));
+  click("studio-add-hsl-range",()=>addColourEffect("hsl_range",{
+    color_range:byId("colour-range-select").value,
+    hue_degrees:numeric("colour-range-hue"),
+    range_saturation:numeric("colour-range-saturation"),
+    range_intensity:numeric("colour-range-intensity")
+  }));
   click("studio-add-colour-balance",()=>addColourEffect("color_balance",{
     red_shadows:numeric("colour-red-shadows"),green_shadows:numeric("colour-green-shadows"),
     blue_shadows:numeric("colour-blue-shadows"),red_midtones:numeric("colour-red-midtones"),
@@ -2110,17 +2125,17 @@
     }
     const supported = new Set([
       "brightness", "contrast", "saturation", "exposure",
-      "temperature", "hue", "color_balance"
+      "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range"
     ]);
     const effects = (item.clip.effects || []).filter(effect => supported.has(effect.type));
-    if (!effects.length) throw new Error("This clip has no Layer 1 colour effects to reset.");
-    if (!window.confirm("Remove all Layer 1 colour effects from this clip? Undo can restore them.")) return;
+    if (!effects.length) throw new Error("This clip has no colour effects to reset.");
+    if (!window.confirm("Remove all colour effects from this clip? Undo can restore them.")) return;
     await run(effects.map(effect => ({
       name: "effect.remove",
       arguments: {clip_id: item.clip.id, effect_id: effect.id}
     })));
     const status = byId("studio-colour-status");
-    if (status) status.textContent = "Layer 1 colour effects removed. Use Undo to restore them.";
+    if (status) status.textContent = "Colour effects removed. Use Undo to restore them.";
   });
 
   const titleTrackSelect = byId("studio-title-track");

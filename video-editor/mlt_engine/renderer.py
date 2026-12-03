@@ -674,6 +674,41 @@ def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, A
                 "type": "avfilter.hue", "hue": values["hue_degrees"],
                 "saturation": values["saturation"], "brightness": values["brightness"],
             })
+        elif effect_type == "curves":
+            if not parameters or set(parameters) - {"master", "red", "green", "blue"}:
+                raise MltRenderError("curves requires supported master/red/green/blue channels.")
+            mapped = {}
+            for channel, curve in parameters.items():
+                if not isinstance(curve, str) or len(curve) > 128:
+                    raise MltRenderError(f"curves.{channel} must be a curve string.")
+                points = curve.split()
+                try:
+                    parsed = [tuple(float(part) for part in point.split("/")) for point in points]
+                except (TypeError, ValueError):
+                    raise MltRenderError(f"curves.{channel} has invalid x/y points.") from None
+                if not 2 <= len(parsed) <= 8 or any(len(p) != 2 or not all(math.isfinite(v) and 0 <= v <= 1 for v in p) for p in parsed):
+                    raise MltRenderError(f"curves.{channel} points must be between 0 and 1.")
+                if parsed[0][0] != 0 or parsed[-1][0] != 1 or any(a[0] >= b[0] for a,b in zip(parsed, parsed[1:])):
+                    raise MltRenderError(f"curves.{channel} x coordinates must increase from 0 to 1.")
+                mapped[channel] = curve
+            accepted.append({"type": "avfilter.curves", **mapped})
+        elif effect_type == "vibrance":
+            intensity = parameters.get("intensity", 0.0)
+            if set(parameters) - {"intensity"} or isinstance(intensity, bool) or not isinstance(intensity, (int, float)) or not math.isfinite(float(intensity)) or not -2 <= float(intensity) <= 2:
+                raise MltRenderError("vibrance.intensity must be between -2 and 2.")
+            accepted.append({"type": "avfilter.vibrance", "intensity": float(intensity)})
+        elif effect_type == "hsl_range":
+            names = {"red": "r", "yellow": "y", "green": "g", "cyan": "c", "blue": "b", "magenta": "m"}
+            if set(parameters) != {"color_range", "hue_degrees", "range_saturation", "range_intensity"} or parameters.get("color_range") not in names:
+                raise MltRenderError("hsl_range requires a supported colour range and all three adjustments.")
+            mapped = {}
+            for name, low, high in (("hue_degrees", -180, 180), ("range_saturation", -1, 1), ("range_intensity", -1, 1)):
+                value = parameters[name]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not low <= float(value) <= high:
+                    raise MltRenderError(f"hsl_range.{name} must be between {low} and {high}.")
+                mapped[{"hue_degrees":"hue","range_saturation":"saturation","range_intensity":"intensity"}[name]] = float(value)
+            mapped["colors"] = names[parameters["color_range"]]
+            accepted.append({"type": "avfilter.huesaturation", **mapped})
         elif effect_type == "color_balance":
             channel_names = {
                 "red_shadows": "rs", "green_shadows": "gs", "blue_shadows": "bs",
@@ -1212,6 +1247,17 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
         elif service == "avfilter.colorbalance":
             for option in ("rs", "gs", "bs", "rm", "gm", "bm", "rh", "gh", "bh", "pl"):
                 filter_instance.set("av." + option, effect[option])
+        elif service == "avfilter.curves":
+            for option in ("master", "red", "green", "blue"):
+                if option in effect:
+                    filter_instance.set("av." + option, effect[option])
+        elif service == "avfilter.vibrance":
+            filter_instance.set("av.intensity", effect["intensity"])
+        elif service == "avfilter.huesaturation":
+            filter_instance.set("av.colors", effect["colors"])
+            filter_instance.set("av.hue", effect["hue"])
+            filter_instance.set("av.saturation", effect["saturation"])
+            filter_instance.set("av.intensity", effect["intensity"])
         elif service == "avfilter.volume":
             filter_instance.set("av.volume", effect["volume"])
             filter_instance.set("av.precision", "double")
