@@ -172,6 +172,12 @@ class ColourEffectContractTests(unittest.TestCase):
                 {"id": "neutral-temp", "type": "temperature", "parameters": {"temperature": 6500, "mix": 0, "preserve_lightness": True}},
                 {"id": "neutral-hue", "type": "hue", "parameters": {"hue_degrees": 0, "saturation": 1, "brightness": 0}},
                 {"id": "neutral-balance", "type": "color_balance", "parameters": {"preserve_lightness": True}},
+                {"id": "neutral-curves", "type": "curves", "parameters": {"master": "0/0 1/1"}},
+                {"id": "neutral-vibrance", "type": "vibrance", "parameters": {"intensity": 0}},
+                {"id": "neutral-range", "type": "hsl_range", "parameters": {
+                    "color_range": "blue", "hue_degrees": 0,
+                    "range_saturation": 0, "range_intensity": 0,
+                }},
             ]
             clip["effects"] = neutral_effects
             neutral_output = root / "neutral.mp4"
@@ -197,6 +203,12 @@ class ColourEffectContractTests(unittest.TestCase):
                     "red_shadows": 1.0, "red_midtones": 1.0, "red_highlights": 1.0,
                     "preserve_lightness": True,
                 }},
+                {"id": "curves", "type": "curves", "parameters": {"master": "0/0 0.5/0.8 1/1"}},
+                {"id": "vibrance", "type": "vibrance", "parameters": {"intensity": 1.0}},
+                {"id": "hsl-range", "type": "hsl_range", "parameters": {
+                    "color_range": "blue", "hue_degrees": 0,
+                    "range_saturation": 0.8, "range_intensity": 0,
+                }},
             ]
             for effect in cases:
                 with self.subTest(effect=effect["type"]):
@@ -206,6 +218,83 @@ class ColourEffectContractTests(unittest.TestCase):
                         effect["type"] + " must change decoded output pixels; baseline="
                         + str(baseline) + ", changed=" + str(changed),
                     )
+
+
+
+    def test_layer_two_tool_contract_accepts_curves_vibrance_and_hue_ranges(self):
+        cases = [
+            ("curves", {"master": "0/0 0.5/0.65 1/1", "red": "0/0 1/1"}),
+            ("vibrance", {"intensity": 0.65}),
+            ("hsl_range", {"color_range": "red", "hue_degrees": 18,
+                           "range_saturation": 0.25, "range_intensity": -0.1}),
+        ]
+        for effect_type, parameters in cases:
+            with self.subTest(effect_type=effect_type):
+                validate_tool_call("effect.add", {
+                    "clip_id": "main-clip", "effect_type": effect_type,
+                    "parameters": parameters,
+                })
+
+    def test_layer_two_tool_contract_rejects_invalid_curves_and_colour_ranges(self):
+        cases = [
+            ("curves", {"master": "0/0 0.8/0.7 0.5/1"}),
+            ("curves", {"master": "0/0 0.5/1 1/1;movie=evil"}),
+            ("vibrance", {"intensity": 2.1}),
+            ("hsl_range", {"color_range": "orange", "hue_degrees": 0,
+                           "range_saturation": 0, "range_intensity": 0}),
+            ("hsl_range", {"color_range": "blue", "hue_degrees": 181,
+                           "range_saturation": 0, "range_intensity": 0}),
+        ]
+        for effect_type, parameters in cases:
+            with self.subTest(effect_type=effect_type, parameters=parameters), self.assertRaises(ToolValidationError):
+                validate_tool_call("effect.add", {
+                    "clip_id": "main-clip", "effect_type": effect_type,
+                    "parameters": parameters,
+                })
+
+    def test_layer_two_effects_validate_in_project_and_use_undoable_lifecycle(self):
+        project = make_tool_project()
+        clip = project["tracks"][0]["clips"][0]
+        clip["effects"] = [
+            {"id": "curve-valid", "type": "curves",
+             "parameters": {"master": "0/0 0.5/0.6 1/1"}},
+            {"id": "range-valid", "type": "hsl_range",
+             "parameters": {"color_range": "blue", "hue_degrees": 12,
+                            "range_saturation": 0.2, "range_intensity": -0.1}},
+        ]
+        validate_project(project)
+        executor = ProjectToolExecutor(make_tool_project())
+        executor.execute_batch([{
+            "name": "effect.add",
+            "arguments": {"clip_id": "main-clip", "effect_type": "vibrance",
+                          "parameters": {"intensity": 0.7}},
+        }])
+        effects = executor.get_project()["tracks"][0]["clips"][0]["effects"]
+        self.assertEqual(effects[-1]["type"], "vibrance")
+        executor.execute_batch([{"name": "history.undo", "arguments": {}}])
+        self.assertFalse(any(effect["type"] == "vibrance" for effect in
+                             executor.get_project()["tracks"][0]["clips"][0]["effects"]))
+
+    def test_layer_two_renderer_compiles_curves_vibrance_and_hue_ranges_in_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = make_project(root)
+            project["tracks"][0]["clips"][0]["effects"] = [
+                {"id": "curves", "type": "curves", "parameters": {
+                    "master": "0/0 0.5/0.7 1/1", "red": "0/0 1/1"}},
+                {"id": "vibrance", "type": "vibrance", "parameters": {"intensity": 0.6}},
+                {"id": "range", "type": "hsl_range", "parameters": {
+                    "color_range": "blue", "hue_degrees": 12,
+                    "range_saturation": 0.2, "range_intensity": -0.1}},
+            ]
+            effects = compile_render_plan(project, root)["tracks"][0]["clips"][0]["effects"]
+            self.assertEqual([item["type"] for item in effects], [
+                "avfilter.curves", "avfilter.vibrance", "avfilter.huesaturation"
+            ])
+            self.assertEqual(effects[0]["master"], "0/0 0.5/0.7 1/1")
+            self.assertEqual(effects[1]["intensity"], 0.6)
+            self.assertEqual(effects[2]["colors"], "b")
+
 
 if __name__ == "__main__":
     unittest.main()
