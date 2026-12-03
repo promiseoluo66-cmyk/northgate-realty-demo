@@ -2831,7 +2831,10 @@ class ProjectToolExecutor:
                 raise ProjectToolExecutionError("Clip effects cannot yet be combined with speed curves.")
             effect_type = args["effect_type"]
             parameters = deepcopy(args["parameters"])
-            visual_effects = {"brightness", "contrast", "saturation", "chroma"}
+            visual_effects = {
+                "brightness", "contrast", "saturation", "exposure",
+                "temperature", "hue", "color_balance", "chroma",
+            }
             audio_effects = {"gain", "fade"}
             if clip["kind"] == "audio":
                 if effect_type not in audio_effects:
@@ -2841,7 +2844,7 @@ class ProjectToolExecutor:
             elif clip["kind"] in {"video", "image"}:
                 if effect_type not in visual_effects:
                     raise ProjectToolExecutionError(
-                        "Visual clips support brightness, contrast, saturation and chroma key."
+                        "Visual clips support the registered correction, colour and chroma-key effects."
                     )
                 if any(item["property"] == "playback_rate" for item in clip.get("keyframes", [])):
                     raise ProjectToolExecutionError(
@@ -3140,6 +3143,57 @@ class ProjectToolExecutor:
             value = parameters.get("level", 1.0)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 15:
                 raise ProjectToolExecutionError("Brightness level must be between 0 and 15.")
+        elif effect_type == "exposure":
+            allowed = {"exposure", "black"}
+            if set(parameters) - allowed:
+                raise ProjectToolExecutionError("Exposure contains unsupported parameters.")
+            for name, default, minimum, maximum in (
+                ("exposure", 0.0, -3.0, 3.0), ("black", 0.0, -1.0, 1.0),
+            ):
+                value = parameters.get(name, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                    raise ProjectToolExecutionError(f"Exposure {name} must be between {minimum:g} and {maximum:g}.")
+        elif effect_type == "temperature":
+            allowed = {"temperature", "mix", "preserve_lightness"}
+            if set(parameters) - allowed:
+                raise ProjectToolExecutionError("Temperature contains unsupported parameters.")
+            temperature = parameters.get("temperature", 6500)
+            mix = parameters.get("mix", 1.0)
+            preserve = parameters.get("preserve_lightness", True)
+            if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or not 1000 <= float(temperature) <= 40000:
+                raise ProjectToolExecutionError("Colour temperature must be between 1000 and 40000 K.")
+            if isinstance(mix, bool) or not isinstance(mix, (int, float)) or not math.isfinite(float(mix)) or not 0 <= float(mix) <= 1:
+                raise ProjectToolExecutionError("Temperature mix must be between 0 and 1.")
+            if not isinstance(preserve, bool):
+                raise ProjectToolExecutionError("preserve_lightness must be true or false.")
+        elif effect_type == "hue":
+            allowed = {"hue_degrees", "saturation", "brightness"}
+            if set(parameters) - allowed:
+                raise ProjectToolExecutionError("Hue contains unsupported parameters.")
+            for name, default, minimum, maximum in (
+                ("hue_degrees", 0.0, -180.0, 180.0),
+                ("saturation", 1.0, 0.0, 3.0),
+                ("brightness", 0.0, -1.0, 1.0),
+            ):
+                value = parameters.get(name, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                    raise ProjectToolExecutionError(f"Hue {name} must be between {minimum:g} and {maximum:g}.")
+        elif effect_type == "color_balance":
+            channels = {
+                "red_shadows", "green_shadows", "blue_shadows",
+                "red_midtones", "green_midtones", "blue_midtones",
+                "red_highlights", "green_highlights", "blue_highlights",
+            }
+            allowed = channels | {"preserve_lightness"}
+            if set(parameters) - allowed:
+                raise ProjectToolExecutionError("Colour balance contains unsupported parameters.")
+            for name in channels:
+                value = parameters.get(name, 0.0)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not -1 <= float(value) <= 1:
+                    raise ProjectToolExecutionError(f"Colour balance {name} must be between -1 and 1.")
+            preserve = parameters.get("preserve_lightness", True)
+            if not isinstance(preserve, bool):
+                raise ProjectToolExecutionError("preserve_lightness must be true or false.")
         elif effect_type in {"contrast", "saturation"}:
             value = parameters.get("value", 1.0)
             maximum = 4.0 if effect_type == "contrast" else 3.0

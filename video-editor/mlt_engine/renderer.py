@@ -629,6 +629,70 @@ def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, A
             if not math.isfinite(float(level)) or not 0.0 <= float(level) <= 15.0:
                 raise MltRenderError("brightness.level must be between 0 and 15.")
             accepted.append({"type": "brightness", "level": float(level)})
+        elif effect_type == "exposure":
+            if set(parameters) - {"exposure", "black"}:
+                raise MltRenderError("exposure contains unsupported parameters.")
+            values = {}
+            for name, default, minimum, maximum in (
+                ("exposure", 0.0, -3.0, 3.0), ("black", 0.0, -1.0, 1.0),
+            ):
+                value = parameters.get(name, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                    raise MltRenderError(f"exposure.{name} must be between {minimum:g} and {maximum:g}.")
+                values[name] = float(value)
+            accepted.append({"type": "avfilter.exposure", **values})
+        elif effect_type == "temperature":
+            if set(parameters) - {"temperature", "mix", "preserve_lightness"}:
+                raise MltRenderError("temperature contains unsupported parameters.")
+            temperature = parameters.get("temperature", 6500)
+            mix = parameters.get("mix", 1.0)
+            preserve = parameters.get("preserve_lightness", True)
+            if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or not 1000 <= float(temperature) <= 40000:
+                raise MltRenderError("temperature.temperature must be between 1000 and 40000 K.")
+            if isinstance(mix, bool) or not isinstance(mix, (int, float)) or not math.isfinite(float(mix)) or not 0 <= float(mix) <= 1:
+                raise MltRenderError("temperature.mix must be between 0 and 1.")
+            if not isinstance(preserve, bool):
+                raise MltRenderError("temperature.preserve_lightness must be boolean.")
+            accepted.append({
+                "type": "avfilter.colortemperature", "temperature": float(temperature),
+                "mix": float(mix), "preserve_lightness": preserve,
+            })
+        elif effect_type == "hue":
+            if set(parameters) - {"hue_degrees", "saturation", "brightness"}:
+                raise MltRenderError("hue contains unsupported parameters.")
+            values = {}
+            for name, default, minimum, maximum in (
+                ("hue_degrees", 0.0, -180.0, 180.0),
+                ("saturation", 1.0, 0.0, 3.0),
+                ("brightness", 0.0, -1.0, 1.0),
+            ):
+                value = parameters.get(name, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                    raise MltRenderError(f"hue.{name} must be between {minimum:g} and {maximum:g}.")
+                values[name] = float(value)
+            accepted.append({
+                "type": "avfilter.hue", "hue": values["hue_degrees"],
+                "saturation": values["saturation"], "brightness": values["brightness"],
+            })
+        elif effect_type == "color_balance":
+            channel_names = {
+                "red_shadows": "rs", "green_shadows": "gs", "blue_shadows": "bs",
+                "red_midtones": "rm", "green_midtones": "gm", "blue_midtones": "bm",
+                "red_highlights": "rh", "green_highlights": "gh", "blue_highlights": "bh",
+            }
+            if set(parameters) - set(channel_names) - {"preserve_lightness"}:
+                raise MltRenderError("color_balance contains unsupported parameters.")
+            mapped = {}
+            for name, option in channel_names.items():
+                value = parameters.get(name, 0.0)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not -1 <= float(value) <= 1:
+                    raise MltRenderError(f"color_balance.{name} must be between -1 and 1.")
+                mapped[option] = float(value)
+            preserve = parameters.get("preserve_lightness", True)
+            if not isinstance(preserve, bool):
+                raise MltRenderError("color_balance.preserve_lightness must be boolean.")
+            mapped["pl"] = 1 if preserve else 0
+            accepted.append({"type": "avfilter.colorbalance", **mapped})
         elif effect_type in {"contrast", "saturation"}:
             value = parameters.get("value", 1.0)
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -1134,6 +1198,20 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
         elif service == "avfilter.eq":
             filter_instance.set("av.contrast", effect["contrast"])
             filter_instance.set("av.saturation", effect["saturation"])
+        elif service == "avfilter.exposure":
+            filter_instance.set("av.exposure", effect["exposure"])
+            filter_instance.set("av.black", effect["black"])
+        elif service == "avfilter.colortemperature":
+            filter_instance.set("av.temperature", effect["temperature"])
+            filter_instance.set("av.mix", effect["mix"])
+            filter_instance.set("av.preserve_lightness", 1 if effect["preserve_lightness"] else 0)
+        elif service == "avfilter.hue":
+            filter_instance.set("av.h", effect["hue"])
+            filter_instance.set("av.s", effect["saturation"])
+            filter_instance.set("av.b", effect["brightness"])
+        elif service == "avfilter.colorbalance":
+            for option in ("rs", "gs", "bs", "rm", "gm", "bm", "rh", "gh", "bh", "pl"):
+                filter_instance.set("av." + option, effect[option])
         elif service == "avfilter.volume":
             filter_instance.set("av.volume", effect["volume"])
             filter_instance.set("av.precision", "double")

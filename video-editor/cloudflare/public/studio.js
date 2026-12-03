@@ -2008,12 +2008,39 @@
       key:byId("chroma-key-color").value,
       variance:numeric("chroma-variance"),
       similarity:numeric("chroma-similarity"),
-      blend:numeric("chroma-blend")
+      blend:numeric("chroma-blend)
     };
     const ok=await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"chroma",parameters}}]);
     const status=byId("studio-chroma-status");
     if(status)status.textContent=ok?"Chroma-key effect added. Use Undo to revert; render to inspect the result.":"Chroma-key operation failed; see the status above.";
   });
+
+  const addColourEffect = async (effectType, parameters) => {
+    const item=selected();
+    if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
+    const ok=await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:effectType,parameters}}]);
+    const status=byId("studio-colour-status");
+    if(status)status.textContent=ok?effectType.replace("_"," ")+" effect added. Use Undo to revert; render to inspect the result.":"Colour effect failed; see the status above.";
+  };
+  click("studio-add-exposure",()=>addColourEffect("exposure",{
+    exposure:numeric("colour-exposure"),black:numeric("colour-black")
+  }));
+  click("studio-add-temperature",()=>addColourEffect("temperature",{
+    temperature:numeric("colour-temperature"),mix:numeric("colour-temperature-mix"),
+    preserve_lightness:byId("colour-temperature-preserve").checked
+  }));
+  click("studio-add-hue",()=>addColourEffect("hue",{
+    hue_degrees:numeric("colour-hue"),saturation:numeric("colour-hue-saturation"),
+    brightness:numeric("colour-hue-brightness")
+  }));
+  click("studio-add-colour-balance",()=>addColourEffect("color_balance",{
+    red_shadows:numeric("colour-red-shadows"),green_shadows:numeric("colour-green-shadows"),
+    blue_shadows:numeric("colour-blue-shadows"),red_midtones:numeric("colour-red-midtones"),
+    green_midtones:numeric("colour-green-midtones"),blue_midtones:numeric("colour-blue-midtones"),
+    red_highlights:numeric("colour-red-highlights"),green_highlights:numeric("colour-green-highlights"),
+    blue_highlights:numeric("colour-blue-highlights"),
+    preserve_lightness:byId("colour-balance-preserve").checked
+  }));
 
   const titleTrackSelect = byId("studio-title-track");
   if (titleTrackSelect) titleTrackSelect.addEventListener("change", () => {

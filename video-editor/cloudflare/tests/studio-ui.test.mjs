@@ -628,3 +628,19 @@ test("Task 3.7 exposes transition lifecycle and advanced chroma controls", () =>
   assert.match(studioScript, /window\.confirm/);
   assert.match(studioScript, /textContent/);
 });
+
+
+test("Task 3.8 Layer 1 exposes real non-destructive colour correction controls", () => {
+  for (const id of [
+    "colour-exposure", "colour-black", "colour-temperature", "colour-temperature-mix",
+    "colour-temperature-preserve", "colour-hue", "colour-hue-saturation",
+    "colour-hue-brightness", "colour-red-shadows", "colour-green-midtones",
+    "colour-blue-highlights", "colour-balance-preserve", "studio-add-exposure",
+    "studio-add-temperature", "studio-add-hue", "studio-add-colour-balance",
+    "studio-colour-status"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  for (const effectType of ["exposure", "temperature", "hue", "color_balance"]) {
+    assert.match(studioScript, new RegExp('effect_type:\\s*"' + effectType + '"'));
+  }
+  assert.match(studioScript, /name:"effect\.add"/);
+});
