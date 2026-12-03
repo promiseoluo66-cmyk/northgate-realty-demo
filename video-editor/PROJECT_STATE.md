@@ -101,3 +101,17 @@ Task 3.8 Layers 1 and 2 are implemented on `video-editor-lab`. Layer 2 reuses th
 - Camera-path interpolation is linear in this version; spline/eased 3D camera interpolation is deferred.
 - Live Cloudflare Worker/D1/private GitHub asset upload and real Android-device interaction/download acceptance remain deferred. CI proves offline rendering and integration only; it does not prove production infrastructure is configured.
 - No merge, deployment, release, publication, paid service, billing activation or secret change occurred. `main` remains untouched.
+
+
+## Task 3.8 — Layer 3 Creative Colour Finishing
+
+**Status:** approved_planned_not_implemented
+**Branch:** video-editor-lab
+**Planning baseline head:** 0a5cad082fe75b666e1842c2b5922a44efb7ba30
+**Scope:** Validated private .cube LUT import/application, film grain, vignette, sharpening and reusable colour presets.
+**Design:** docs/superpowers/specs/2026-12-03-layer-3-creative-colour-design.md
+**Implementation plan:** docs/superpowers/plans/2026-12-03-layer-3-creative-colour.md
+
+The user approved the complete Layer 3 scope. Planning is committed before production changes. Implementation must follow test-first red/green/refactor. LUTs must be registered private project assets and referenced only by project asset ID; arbitrary paths and remote URLs are prohibited. Filter availability must be probed in the pinned CI environment before implementation. Layer 1/2 remain accepted and must not regress.
+
+No production code, project schema, storage configuration, deployment, merge, release or publication is changed by the planning commit. main remains untouched.
