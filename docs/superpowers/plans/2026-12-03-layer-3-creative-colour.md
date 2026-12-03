@@ -21,11 +21,17 @@ The accepted Layer 1/2 colour effects use the canonical effect stack and MLT ren
 ## Task sequence
 
 ### 3.8-L3.1 — LUT validation and private asset lifecycle
+
+**Status:** complete  
+**Implementation head:** e911449d0a39205f5e84fc7514b3fecf8ab618cf  
+**Verification:** [GitHub Actions run #635](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47147008130) — 536 Python tests, 141 Node/Studio/Worker tests, filter probes, Blender integration, JavaScript checks and D1 migrations passed.
 1. Inspect existing upload/import routes, project asset registration, private storage and asset download code.
 2. Add tests first for valid .cube parsing and malformed, oversized, binary, NUL, duplicate-header, missing-header, invalid-size, non-finite, wrong-entry-count and unsupported-directive cases.
 3. Implement a strict parser with explicit byte, line, dimension and entry limits.
 4. Add a dedicated import operation/route only where existing asset APIs do not already provide the required safe path. Register the LUT as a project asset; persist through the existing private asset mechanism.
 5. Add tests proving transaction rollback and path containment; no path or URL is accepted from effect parameters.
+
+**Delivered:** video-editor/cube_lut.py parses the bounded 3D .cube subset (UTF-8, no NUL/BOM, 16 MiB cap, 512-byte line cap, dimensions 2–65, exact RGB rows, finite values in [-16,16], valid domain). The existing authenticated /api/v1/jobs/{id}/assets route now accepts .cube LUTs, validates the bounded request stream before upload, stores the asset in the existing private GitHub Release storage, and adds it to the project with the normal revision/checkpoint/undo transaction. project_model.py recognizes only .cube LUT assets up to 16 MiB and rejects media duration metadata. The runner revalidates downloaded LUT bytes and rejects symlink/path escapes. No effect parameter accepts a path, URL or release asset ID.
 
 ### 3.8-L3.2 — LUT effect and renderer
 1. Add failing tool/project/executor tests for an effect referencing a project LUT asset ID.
