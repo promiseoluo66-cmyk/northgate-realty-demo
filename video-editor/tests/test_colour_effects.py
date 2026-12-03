@@ -206,7 +206,7 @@ class ColourEffectContractTests(unittest.TestCase):
                 {"id": "curves", "type": "curves", "parameters": {"master": "0/0 0.5/0.8 1/1"}},
                 {"id": "vibrance", "type": "vibrance", "parameters": {"intensity": 1.0}},
                 {"id": "hsl-range", "type": "hsl_range", "parameters": {
-                    "color_range": "blue", "hue_degrees": 0,
+                    "color_range": "blue", "hue_degrees": 120,
                     "range_saturation": 0.8, "range_intensity": 0,
                 }},
             ]
