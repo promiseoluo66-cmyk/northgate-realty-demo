@@ -2833,7 +2833,8 @@ class ProjectToolExecutor:
             parameters = deepcopy(args["parameters"])
             visual_effects = {
                 "brightness", "contrast", "saturation", "exposure",
-                "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range", "chroma",
+                "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range",
+                "lut3d", "film_grain", "vignette", "sharpen", "chroma",
             }
             audio_effects = {"gain", "fade"}
             if clip["kind"] == "audio":
@@ -3208,6 +3209,30 @@ class ProjectToolExecutor:
                     raise ProjectToolExecutionError(f"Curves {channel} points must be between 0 and 1.")
                 if points[0][0] != 0 or points[-1][0] != 1 or any(a[0] >= b[0] for a,b in zip(points, points[1:])):
                     raise ProjectToolExecutionError(f"Curves {channel} x coordinates must increase from 0 to 1.")
+        elif effect_type == "lut3d":
+            if set(parameters) - {"asset_id", "interpolation"}:
+                raise ProjectToolExecutionError("LUT parameters contain unsupported fields.")
+            asset_id = parameters.get("asset_id")
+            if not isinstance(asset_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", asset_id):
+                raise ProjectToolExecutionError("LUT asset_id must be a registered project asset ID.")
+            if parameters.get("interpolation", "tetrahedral") not in {"nearest", "trilinear", "tetrahedral", "pyramid", "prism"}:
+                raise ProjectToolExecutionError("LUT interpolation is unsupported.")
+        elif effect_type == "film_grain":
+            strength, seed = parameters.get("strength", 0), parameters.get("seed", -1)
+            if set(parameters) - {"strength", "seed"} or isinstance(strength, bool) or not isinstance(strength, int) or not 0 <= strength <= 100:
+                raise ProjectToolExecutionError("Film grain strength must be an integer from 0 to 100.")
+            if isinstance(seed, bool) or not isinstance(seed, int) or not -1 <= seed <= 2147483647:
+                raise ProjectToolExecutionError("Film grain seed must be between -1 and 2147483647.")
+        elif effect_type == "vignette":
+            angle = parameters.get("angle", 0.0)
+            if set(parameters) - {"angle"} or isinstance(angle, bool) or not isinstance(angle, (int, float)) or not math.isfinite(float(angle)) or not 0 <= angle <= 1.5:
+                raise ProjectToolExecutionError("Vignette angle must be between 0 and 1.5 radians.")
+        elif effect_type == "sharpen":
+            amount, size = parameters.get("amount", 0.0), parameters.get("size", 5)
+            if set(parameters) - {"amount", "size"} or isinstance(amount, bool) or not isinstance(amount, (int, float)) or not math.isfinite(float(amount)) or not -2 <= amount <= 5:
+                raise ProjectToolExecutionError("Sharpen amount must be between -2 and 5.")
+            if isinstance(size, bool) or not isinstance(size, int) or not 3 <= size <= 23 or size % 2 == 0:
+                raise ProjectToolExecutionError("Sharpen size must be an odd integer from 3 to 23.")
         elif effect_type == "vibrance":
             value = parameters.get("intensity", 0.0)
             if set(parameters) - {"intensity"} or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not -2 <= float(value) <= 2:
