@@ -219,7 +219,9 @@ def _validate_word_timings(
         raise ProjectValidationError(f"{path} words must match the text content exactly.")
 
 
-def _validate_effects(value: Any, path: str) -> None:
+def _validate_effects(
+    value: Any, path: str, assets: dict[str, dict[str, Any]] | None = None
+) -> None:
     effects = _array(value, path)
     ids: set[str] = set()
     for index, raw in enumerate(effects):
@@ -255,7 +257,10 @@ def _validate_effects(value: Any, path: str) -> None:
         if effect_type == "lut3d":
             if set(parameters) - {"asset_id", "interpolation"}:
                 raise ProjectValidationError(f"{item_path}.parameters contains unsupported LUT fields.")
-            _identifier(parameters.get("asset_id"), f"{item_path}.parameters.asset_id")
+            asset_id = _identifier(parameters.get("asset_id"), f"{item_path}.parameters.asset_id")
+            lut_asset = (assets or {}).get(asset_id)
+            if not lut_asset or lut_asset.get("media_type") != "lut":
+                raise ProjectValidationError(f"{item_path}.parameters.asset_id must reference a registered LUT asset.")
             if parameters.get("interpolation", "tetrahedral") not in {"nearest", "trilinear", "tetrahedral", "pyramid", "prism"}:
                 raise ProjectValidationError(f"{item_path}.parameters.interpolation is unsupported.")
         elif effect_type == "film_grain":
@@ -693,7 +698,7 @@ def validate_project(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError(f"{path} crop keyframes cannot be combined with automatic framing.")
             if crop_keyframes and any(item["property"] == "playback_rate" for item in clip.get("keyframes", [])):
                 raise ProjectValidationError(f"{path} crop keyframes cannot be combined with speed ramps.")
-            _validate_effects(clip.get("effects", []), f"{path}.effects")
+            _validate_effects(clip.get("effects", []), f"{path}.effects", assets)
             clips[clip_id] = clip
             # Keep local values referenced here to make the timing contract explicit.
             _ = start, rate
