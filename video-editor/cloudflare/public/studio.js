@@ -598,9 +598,22 @@
     if (!host) return;
     host.replaceChildren();
     const resetButton = byId("studio-reset-colour-effects");
+    const lutSelect=byId("studio-lut-asset");
+    if(lutSelect){
+      const previous=lutSelect.value;lutSelect.replaceChildren();
+      const placeholder=element("option","","Select an imported .cube LUT");placeholder.value="";lutSelect.append(placeholder);
+      (currentProject?.assets||[]).filter(asset=>asset.media_type==="lut").forEach(asset=>{
+        const option=element("option","",asset.file_name+" · "+asset.id);option.value=asset.id;lutSelect.append(option);
+      });
+      if([...lutSelect.options].some(option=>option.value===previous))lutSelect.value=previous;
+    }
     const supportedTypes = new Set([
       "brightness", "contrast", "saturation", "exposure",
-      "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range"
+      "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range",
+      "lut3d",
+      "film_grain",
+      "vignette",
+      "sharpen"
     ]);
     const visual = selectedItem && ["video", "image"].includes(selectedItem.clip.kind);
     const effects = visual && Array.isArray(selectedItem.clip.effects)
@@ -2110,6 +2123,64 @@
     range_saturation:numeric("colour-range-saturation"),
     range_intensity:numeric("colour-range-intensity")
   }));
+  click("studio-apply-lut",()=>addColourEffect("lut3d",{
+    asset_id:byId("studio-lut-asset").value,
+    interpolation:byId("studio-lut-interpolation").value
+  }));
+  click("studio-add-grain",()=>addColourEffect("film_grain",{
+    strength:numeric("studio-grain-strength"),seed:numeric("studio-grain-seed")
+  }));
+  click("studio-add-vignette",()=>addColourEffect("vignette",{
+    angle:numeric("studio-vignette-angle")
+  }));
+  click("studio-add-sharpen",()=>addColourEffect("sharpen",{
+    amount:numeric("studio-sharpen-amount"),size:numeric("studio-sharpen-size")
+  }));
+  const builtInColourPresets={
+    "warm-film":[
+      {type:"temperature",parameters:{temperature:7200,mix:0.35,preserve_lightness:true}},
+      {type:"vibrance",parameters:{intensity:0.25}},
+      {type:"curves",parameters:{master:"0/0 0.5/0.58 1/1"}}
+    ],
+    "cool-cinema":[
+      {type:"temperature",parameters:{temperature:5000,mix:0.4,preserve_lightness:true}},
+      {type:"saturation",parameters:{value:0.9}},
+      {type:"vignette",parameters:{angle:0.45}}
+    ],
+    vivid:[{type:"vibrance",parameters:{intensity:0.7}},{type:"saturation",parameters:{value:1.25}}],
+    soft:[{type:"contrast",parameters:{value:0.85}},{type:"vibrance",parameters:{intensity:0.12}}]
+  };
+  const colourPresetStorageKey=()=>"video-editor-colour-presets:"+(currentProject?.id||"no-project");
+  const refreshSavedColourPresets=()=>{
+    const select=byId("studio-saved-colour-presets");if(!select)return;
+    select.replaceChildren();let saved={};try{saved=JSON.parse(localStorage.getItem(colourPresetStorageKey())||"{}");}catch{}
+    Object.keys(saved).sort().forEach(name=>{const option=element("option","",name);option.value=name;select.append(option);});
+    if(!select.options.length){const option=element("option","","No saved presets yet");option.value="";select.append(option);}
+  };
+  click("studio-apply-colour-preset",async()=>{
+    const item=selected();if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
+    const preset=builtInColourPresets[byId("studio-colour-preset").value];if(!preset)throw new Error("Choose a supported built-in preset.");
+    await run(preset.map(effect=>({name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:effect.type,parameters:effect.parameters}})));
+  });
+  click("studio-save-colour-preset",()=>{
+    const item=selected();if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
+    const name=byId("studio-custom-preset-name").value.trim();if(!name||name.length>40)throw new Error("Enter a preset name from 1 to 40 characters.");
+    const allowed=new Set(["brightness","contrast","saturation","exposure","temperature","hue","color_balance","curves","vibrance","hsl_range","lut3d","film_grain","vignette","sharpen"]);
+    const effects=(item.clip.effects||[]).filter(effect=>allowed.has(effect.type)).map(effect=>({type:effect.type,parameters:JSON.parse(JSON.stringify(effect.parameters||{}))}));
+    if(!effects.length)throw new Error("Add a supported colour effect before saving.");
+    let saved={};try{saved=JSON.parse(localStorage.getItem(colourPresetStorageKey())||"{}");}catch{}saved[name]=effects;
+    localStorage.setItem(colourPresetStorageKey(),JSON.stringify(saved));refreshSavedColourPresets();
+    const status=byId("studio-colour-status");if(status)status.textContent="Saved as a browser-local preset for this project (not synced to other devices).";
+  });
+  click("studio-apply-saved-colour-preset",async()=>{
+    const item=selected();if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
+    const name=byId("studio-saved-colour-presets").value;if(!name)throw new Error("Choose a saved preset.");
+    let saved={};try{saved=JSON.parse(localStorage.getItem(colourPresetStorageKey())||"{}");}catch{}
+    const effects=saved[name];if(!Array.isArray(effects)||!effects.length||effects.length>20)throw new Error("Saved preset is invalid or exceeds 20 effects.");
+    await run(effects.map(effect=>({name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:effect.type,parameters:effect.parameters}})));
+  });
+  refreshSavedColourPresets();
+
   click("studio-add-colour-balance",()=>addColourEffect("color_balance",{
     red_shadows:numeric("colour-red-shadows"),green_shadows:numeric("colour-green-shadows"),
     blue_shadows:numeric("colour-blue-shadows"),red_midtones:numeric("colour-red-midtones"),
@@ -2125,7 +2196,11 @@
     }
     const supported = new Set([
       "brightness", "contrast", "saturation", "exposure",
-      "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range"
+      "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range",
+      "lut3d",
+      "film_grain",
+      "vignette",
+      "sharpen"
     ]);
     const effects = (item.clip.effects || []).filter(effect => supported.has(effect.type));
     if (!effects.length) throw new Error("This clip has no colour effects to reset.");
