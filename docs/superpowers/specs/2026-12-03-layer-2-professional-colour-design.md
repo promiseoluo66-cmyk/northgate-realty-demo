@@ -32,6 +32,9 @@ The range selector maps to FFmpeg colour flags: red `r`, yellow `y`, green `g`, 
 
 ## Acceptance
 
+**Verified:** GitHub Actions run [#624](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47132600444) passed 524 Python tests, 137 Node tests and the D1 migration check, including real rendered-pixel identity/change assertions for Layer 2 filters.
+
+
 - Valid contracts accepted; malformed curves and out-of-range values rejected.
 - Project validation and executor enforce the same constraints.
 - Render plan contains the expected filters in user-defined effect order.

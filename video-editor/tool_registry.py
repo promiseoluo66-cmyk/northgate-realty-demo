@@ -777,7 +777,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "effect.add", "effects",
-        "Add a verified brightness, contrast, saturation, exposure, temperature, hue, colour-balance, chroma-key, gain or fade effect.",
+        "Add verified primary colour corrections, curves, vibrance, per-colour-range hue/saturation/intensity, chroma-key, gain or fade effects.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "effect_type": _field("string", choices=(

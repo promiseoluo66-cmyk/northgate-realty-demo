@@ -2,7 +2,7 @@
 
 **Branch:** `video-editor-lab`  
 **Base:** Layer 1 accepted at `c682606b`  
-**Status:** Implementation in progress; final acceptance depends on fresh CI.
+**Status:** Complete — CI #624 passed on 2026-12-03.
 
 ## Scope
 

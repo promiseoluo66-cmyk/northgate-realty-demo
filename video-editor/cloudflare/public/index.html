@@ -416,16 +416,18 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="colour-hue">Hue (degrees)<input id="colour-hue" type="number" min="-180" max="180" step="1" value="0"></label>
       <label for="colour-hue-saturation">Hue saturation (0–3)<input id="colour-hue-saturation" type="number" min="0" max="3" step="0.05" value="1"></label>
       <label for="colour-hue-brightness">Hue brightness (−1 to +1)<input id="colour-hue-brightness" type="number" min="-1" max="1" step="0.05" value="0"></label>
+      <h4>Layer 2 · Curves and vibrance</h4>
       <label for="colour-curves-master">Master curve (x/y points, 0–1)<input id="colour-curves-master" type="text" maxlength="128" value="0/0 1/1"></label>
       <label for="colour-curves-red">Red curve (optional)<input id="colour-curves-red" type="text" maxlength="128" value="0/0 1/1"></label>
       <label for="colour-curves-green">Green curve (optional)<input id="colour-curves-green" type="text" maxlength="128" value="0/0 1/1"></label>
       <label for="colour-curves-blue">Blue curve (optional)<input id="colour-curves-blue" type="text" maxlength="128" value="0/0 1/1"></label>
       <label for="colour-vibrance">Vibrance intensity (−2 to +2)<input id="colour-vibrance" type="number" min="-2" max="2" step="0.05" value="0"></label>
+      <h4>Layer 2 · Colour-range adjustments</h4>
       <label for="colour-range-select">Colour range<select id="colour-range-select"><option value="red">Red</option><option value="yellow">Yellow</option><option value="green">Green</option><option value="cyan">Cyan</option><option value="blue">Blue</option><option value="magenta">Magenta</option></select></label>
       <label for="colour-range-hue">Range hue (degrees)<input id="colour-range-hue" type="number" min="-180" max="180" step="1" value="0"></label>
       <label for="colour-range-saturation">Range saturation (−1 to +1)<input id="colour-range-saturation" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-range-intensity">Range intensity (−1 to +1)<input id="colour-range-intensity" type="number" min="-1" max="1" step="0.05" value="0"></label>
-      <h4>Layer 2 · Curves and vibrance</h4>
+      <h4>Layer 1 · Three-way colour balance</h4>
       <label for="colour-red-shadows">Red · shadows<input id="colour-red-shadows" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-green-shadows">Green · shadows<input id="colour-green-shadows" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-blue-shadows">Blue · shadows<input id="colour-blue-shadows" type="number" min="-1" max="1" step="0.05" value="0"></label>
@@ -437,7 +439,6 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="colour-blue-highlights">Blue · highlights<input id="colour-blue-highlights" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-balance-preserve" class="check-label"><input id="colour-balance-preserve" type="checkbox" checked> Preserve colour-balance lightness</label>
     </div>
-    <h4>Layer 2 · Colour-range adjustments</h4>
     <div class="edit-actions">
       <button class="btn secondary" id="studio-add-brightness" type="button">Add brightness</button>
       <button class="btn secondary" id="studio-add-contrast" type="button">Add contrast</button>
