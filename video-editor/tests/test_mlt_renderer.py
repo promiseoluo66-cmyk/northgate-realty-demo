@@ -347,7 +347,7 @@ class CompilePlanTests(unittest.TestCase):
         }]
         effect = self.compile()["tracks"][0]["clips"][0]["effects"][0]
         self.assertEqual(effect, {
-            "type": "avfilter.chromakey", "color": "#00ff00",
+            "type": "avfilter.colorkey", "color": "#00ff00",
             "similarity": 0.18, "blend": 0.07,
         })
 
