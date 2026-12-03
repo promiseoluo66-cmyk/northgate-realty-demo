@@ -660,7 +660,7 @@ def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, A
                     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
                         raise MltRenderError(f"chroma.{name} must be between {minimum:g} and {maximum:g}.")
                 accepted.append({
-                    "type": "avfilter.chromakey",
+                    "type": "avfilter.colorkey",
                     "color": key,
                     "similarity": float(similarity),
                     "blend": float(blend),
@@ -1127,7 +1127,7 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
         elif service == "chroma":
             filter_instance.set("key", effect["key"])
             filter_instance.set("variance", effect["variance"])
-        elif service == "avfilter.chromakey":
+        elif service == "avfilter.colorkey":
             filter_instance.set("av.color", effect["color"])
             filter_instance.set("av.similarity", effect["similarity"])
             filter_instance.set("av.blend", effect["blend"])
@@ -2625,6 +2625,19 @@ def render_project(
     if not consumer.is_valid():
         raise MltRenderError("The MLT avformat output consumer is not installed.")
     consumer.set("vcodec", "mpeg4")
+    # FFmpeg chromakey is YUV-only in MLT's avfilter adapter: its adapter
+    # negotiates a non-alpha YUV format and copies only Y/U/V planes back.
+    # RGB colorkey supports RGBA, so request RGBA from the tractor only when
+    # an advanced chroma effect needs its alpha channel preserved to the
+    # multi-track compositor. The encoded file remains yuv420p below.
+    requires_rgba = any(
+        effect.get("type") == "avfilter.colorkey"
+        for track in plan["tracks"]
+        for clip in track["clips"]
+        for effect in clip.get("effects", [])
+    )
+    if requires_rgba:
+        consumer.set("mlt_image_format", "rgba")
     quality_scale = {"draft": 7, "standard": 3, "high": 1}.get(plan["quality"])
     if quality_scale is not None:
         consumer.set("qscale", quality_scale)
