@@ -1,0 +1,1093 @@
+{
+  "schema_version": 1,
+  "generated_on": "2026-11-27",
+  "purpose": "Planning catalogue and current coverage audit. This is not a runtime capability manifest and does not claim that every feature is exposed through the Studio UI.",
+  "benchmark": "Public CapCut feature families across mobile, desktop and web. Exact availability varies by platform, region, account, rollout and subscription.",
+  "implementation_rule": "Independent implementations only. Do not copy CapCut source code, private APIs, binaries, model weights, templates, music, fonts, stickers or protected assets.",
+  "status_vocabulary": [
+    "prototype_verified",
+    "partially_implemented",
+    "under_test",
+    "planned",
+    "gated_optional"
+  ],
+  "categories": [
+    {
+      "id": "project_timeline",
+      "label": "Project, media library and timeline",
+      "priority": "P0",
+      "features": [
+        [
+          "project_save_reopen",
+          "Canonical project JSON, revisions and D1-backed project/history APIs exist; full project manager, recovery UX and cross-device lifecycle remain incomplete.",
+          "partially_implemented"
+        ],
+        [
+          "autosave_history",
+          "Bounded undo/redo snapshots and revision persistence exist; automatic autosave and user-facing history/recovery UI remain incomplete.",
+          "partially_implemented"
+        ],
+        [
+          "media_import_probe",
+          "Single-video upload and technical probing paths exist; multi-file video/audio/image/subtitle import and a full searchable media bin remain incomplete.",
+          "partially_implemented"
+        ],
+        [
+          "media_bin",
+          "Searchable media bin, folders, labels, thumbnails and relinking",
+          "planned"
+        ],
+        [
+          "multitrack_timeline",
+          "Multiple video, overlay, image, text, caption and audio tracks",
+          "prototype_verified"
+        ],
+        [
+          "clip_operations",
+          "Add, move, trim, split, delete and duplicate operations exist; slip, replace, group, linked-clip and broader reorder workflows remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "ripple_editing",
+          "Same-track ripple delete is implemented with overlap rejection; ripple insert/overwrite, cross-track ripple, snapping and timeline markers remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "track_controls",
+          "Track rename, lock, enabled state and mute controls exist; solo, hide, reorder and full track-level audio controls remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "audio_extract_freeze",
+          "Detach audio, capture frame and freeze frame",
+          "planned"
+        ],
+        [
+          "proxy_preview",
+          "Proxy media and low-resolution previews",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "transform_animation",
+      "label": "Clip transforms, framing and animation",
+      "priority": "P1",
+      "features": [
+        [
+          "clip_transform",
+          "Static position, scale, rotation and opacity plus fit/fill/stretch framing exist; manual crop rectangles, flip/mirror and anchor/pivot controls remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "canvas_aspect",
+          "Custom project dimensions/frame rate and layered overlays are supported; a guided canvas/preset/background workflow is not complete.",
+          "partially_implemented"
+        ],
+        [
+          "keyframes",
+          "Rendered position, scale, rotation and opacity keyframes with hold, linear, ease-in, ease-out, ease-in-out and cubic Bezier interpolation; crop/effect keyframes remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "keyframe_graphs",
+          "Easing, graph editor, interpolation and reusable animation presets",
+          "planned"
+        ],
+        [
+          "motion_presets",
+          "Animated pan, zoom, rotate, scale, fade, slide and motion paths",
+          "planned"
+        ],
+        [
+          "keyframe_clipboard",
+          "Copy, paste, remove and reset keyframes",
+          "planned"
+        ],
+        [
+          "safe_area_guides",
+          "Social format guides and safe-area overlays",
+          "planned"
+        ],
+        [
+          "graph_viewport_controls",
+          "Keyframe and speed graph zoom in/out, panning, fit-all and reset-view controls; touch-friendly as well as mouse-friendly",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "speed_time",
+      "label": "Speed and time effects",
+      "priority": "P1",
+      "features": [
+        [
+          "constant_speed",
+          "Constant speed changes and reverse playback",
+          "prototype_verified"
+        ],
+        [
+          "speed_curves",
+          "Constant video playback speed and keyframed variable-speed ramps with real-render source-time verification; interactive graph editor and presets remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "freeze_hold",
+          "Freeze and hold frame sections",
+          "planned"
+        ],
+        [
+          "smooth_slow_motion",
+          "Frame-blend or optical-flow slow motion",
+          "gated_optional"
+        ],
+        [
+          "time_remapping",
+          "Constant speed and keyframed speed-curve source-time remapping are render-tested; fully coordinated audio, animation and retiming workflows remain incomplete.",
+          "partially_implemented"
+        ],
+        [
+          "pitch_preserve",
+          "Audio pitch controls when speed changes",
+          "planned"
+        ],
+        [
+          "speed_curve_graph_editor",
+          "Dedicated editable speed-curve graph with draggable/addable/removable control points, zoom in/out, pan, fit-to-clip, reset view and precise numeric speed/time editing",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "transitions_effects",
+      "label": "Transitions, effects and compositing",
+      "priority": "P1",
+      "features": [
+        [
+          "transition_dissolve",
+          "Dissolve transition",
+          "prototype_verified"
+        ],
+        [
+          "transition_horizontal_wipe",
+          "Horizontal luma-map wipes in both directions with softness control and decoded-pixel verification; other wipe patterns remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "transition_library",
+          "Dissolve and horizontal luma wipe are render-tested; slide, push, split, blur, zoom, mask and dip transitions remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "video_effects",
+          "Basic brightness, chroma-key, contrast and saturation filters with rendered-pixel checks; advanced effect stacks and subject/body effects remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "blend_modes",
+          "Blend modes, transparency and cross-track compositing",
+          "planned"
+        ],
+        [
+          "shape_masks",
+          "Shape masks, feathering and mask animation",
+          "planned"
+        ],
+        [
+          "chroma_key",
+          "A basic chroma-key effect path exists; advanced green-screen edge, spill and matte controls are not complete.",
+          "partially_implemented"
+        ],
+        [
+          "background_cutout",
+          "AI subject cutout and background removal",
+          "gated_optional"
+        ],
+        [
+          "stabilization",
+          "Video stabilisation and motion effects",
+          "gated_optional"
+        ]
+      ]
+    },
+    {
+      "id": "color_image",
+      "label": "Colour, lighting and image quality",
+      "priority": "P1",
+      "features": [
+        [
+          "basic_colour",
+          "Brightness, contrast and saturation are supported; full exposure, temperature, tint, gamma and white-balance controls remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "hsl_curves_wheels",
+          "HSL, curves and colour wheels",
+          "planned"
+        ],
+        [
+          "lut_support",
+          "Import and apply LUTs",
+          "planned"
+        ],
+        [
+          "selective_colour",
+          "Selective corrections and skin-tone-aware adjustment",
+          "planned"
+        ],
+        [
+          "advanced_colour",
+          "Highlights, shadows, grain, vignette and sharpen",
+          "planned"
+        ],
+        [
+          "auto_relight",
+          "Auto enhancement and relighting",
+          "gated_optional"
+        ]
+      ]
+    },
+    {
+      "id": "text_graphics",
+      "label": "Text, titles, stickers and graphics",
+      "priority": "P1",
+      "features": [
+        [
+          "text_titles",
+          "Basic timed text/title/caption overlays with RGBA transparency and decoded-frame verification; advanced text animation, typography and templates remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "text_style",
+          "Font family/size/weight, colour, outline, alignment/placement, letter and line spacing, background fill/opacity, and shadow colour/offset/opacity/blur are editable in Studio and offline render-tested through transparent ASS/libass overlays; editable title templates and text animation remain separate pending capabilities.",
+          "prototype_verified"
+        ],
+        [
+          "text_animation",
+          "Text entrance, exit, loop and per-word animation",
+          "prototype_verified"
+        ],
+        [
+          "title_templates",
+          "Four original built-in, schema-versioned editable title templates with validated text styles and duration-resolved animation; inserted titles remain ordinary editable text clips. User-defined template saving/import/export is not included.",
+          "prototype_verified"
+        ],
+        [
+          "stickers_graphics",
+          "Stickers, emoji, shapes, arrows, frames and overlays",
+          "planned"
+        ],
+        [
+          "ai_stickers",
+          "Stability AI Community License is conditional; Cloudflare Workers Free cannot host generation and no dependable free GPU runtime or acceptable CPU latency has been verified. Native editable graphics take priority.",
+          "gated_optional"
+        ]
+      ]
+    },
+    {
+      "id": "captions_localization",
+      "label": "Captions, transcription and localisation",
+      "priority": "P1",
+      "features": [
+        [
+          "manual_subtitles",
+          "SRT/VTT subtitle import/export, selected text-clip correction, transcript-driven word cuts and measured-silence review with individual approval are offline-verified; automatic speech recognition and advanced caption animation remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "auto_captions",
+          "Whisper/whisper.cpp is a local MIT-licensed candidate with CPU support and a plausible free GitHub Actions runner path; automatic captions remain gated until representative real-footage quality, timestamp drift, language coverage and 30-minute runtime tests pass.",
+          "gated_optional"
+        ],
+        [
+          "word_timing",
+          "Source-linked timed word records can be imported from user-supplied timestamps, validated against media duration, searched lexically by exact word or phrase and mapped to constant-speed timeline clip instances. Existing word-timed caption clip creation remains supported; automatic speech recognition and timestamp generation are not included.",
+          "prototype_verified"
+        ],
+        [
+          "bilingual_captions",
+          "Two independently editable manual language-tagged text tracks with separate SRT/VTT import/export and selectable both/first/second track visibility; generated MLT frames verify independent cue windows and overlapping bilingual captions. Automatic translation remains excluded.",
+          "prototype_verified"
+        ],
+        [
+          "caption_animations",
+          "Caption templates, keyword highlights and animated captions",
+          "partially_implemented"
+        ],
+        [
+          "karaoke_lyrics",
+          "Karaoke/lyric captions when timing data exists",
+          "prototype_verified"
+        ],
+        [
+          "subtitle_import_export",
+          "SRT and WebVTT sidecar import/export with tested text/timestamp round-trips to millisecond precision; malformed, empty, overlapping and over-limit cues are rejected.",
+          "prototype_verified"
+        ],
+        [
+          "tts_dubbing",
+          "Piper remains a gated local TTS candidate. Its engine is GPL-3.0-or-later and every exact voice file needs MODEL_CARD/full training-chain review. A shortlist of public-domain/CC0 and attribution-required voices is documented; no model, audio-quality benchmark, licence acceptance or dubbing workflow is approved.",
+          "gated_optional"
+        ],
+        [
+          "transcript_driven_editing",
+          "Mobile Studio supports exact transcript phrase search, 50-word pages and inclusive timed word-range selection/correction. Text corrections preserve each word's source timestamp, speaker and confidence metadata, use revision-checked atomic undo/redo, and survive project JSON save/reopen. Source-clip cut previews are read-only; a cut needs explicit human confirmation. Current cut scope remains one selected source clip/track; multi-track A/V sync and automatic speech recognition remain pending.",
+          "prototype_verified"
+        ]
+      ]
+    },
+    {
+      "id": "audio",
+      "label": "Audio and voice production",
+      "priority": "P1",
+      "features": [
+        [
+          "audio_track_mix",
+          "Multiple audio tracks mixed with video audio",
+          "prototype_verified"
+        ],
+        [
+          "audio_gain_fades",
+          "Audio gain, fade-in/fade-out and mute support with decoded-audio verification; solo and pan remain pending.",
+          "prototype_verified"
+        ],
+        [
+          "audio_keyframes",
+          "Clip-level volume_db keyframes with decoded-audio verification; advanced track automation remains pending.",
+          "prototype_verified"
+        ],
+        [
+          "audio_waveforms_beats",
+          "Audio analysis measures streams, silence and loudness; waveform display, beat-grid extraction and beat-aware timeline editing are not implemented.",
+          "partially_implemented"
+        ],
+        [
+          "voiceover_record",
+          "Record, import and synchronize voiceovers",
+          "planned"
+        ],
+        [
+          "music_sfx_library",
+          "Music and sound-effect library with licence metadata",
+          "planned"
+        ],
+        [
+          "voice_effects",
+          "Voice effects and voice changer",
+          "planned"
+        ],
+        [
+          "noise_reduction",
+          "Noise reduction and voice enhancement",
+          "gated_optional"
+        ],
+        [
+          "vocal_separation",
+          "Vocal/instrumental separation",
+          "gated_optional"
+        ],
+        [
+          "speech_cleanup",
+          "Speech cleanup, silence and filler-word removal",
+          "gated_optional"
+        ],
+        [
+          "tts_audio",
+          "Piper provides local TTS, but the engine is GPL-3.0-or-later and voice-model rights vary by training chain. Keep gated until one exact commercial-use voice and rendered output are verified.",
+          "gated_optional"
+        ],
+        [
+          "audio_sync",
+          "Align separate camera, dialogue or recording clips by matching their audio waveforms.",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "ai_assistance",
+      "label": "AI editing assistants",
+      "priority": "P2",
+      "features": [
+        [
+          "natural_language_edit",
+          "Gemini structured JSON planning and safe execution are wired to the 34-operation registry and covered by offline integration tests; a live account-backed Gemini-to-render acceptance test remains pending.",
+          "under_test"
+        ],
+        [
+          "auto_cut",
+          "Auto cut by beats, speech pauses or instruction",
+          "gated_optional"
+        ],
+        [
+          "silence_filler_detect",
+          "FFmpeg measures technical silence intervals; transcript-aware review returns candidates between adjacent words and supports individually approved, freshly remeasured cuts. Filler-word recognition and automatic multi-track cleanup remain unimplemented.",
+          "partially_implemented"
+        ],
+        [
+          "scene_detection",
+          "FFmpeg returns candidate scene-change timestamps; semantic shot labels and visual confirmation are not provided.",
+          "partially_implemented"
+        ],
+        [
+          "beat_detection",
+          "Automatic beat detection",
+          "gated_optional"
+        ],
+        [
+          "smart_media_search",
+          "Search media using names, transcripts or supported metadata",
+          "planned"
+        ],
+        [
+          "auto_reframe",
+          "Subject-aware reframing for different aspect ratios",
+          "gated_optional"
+        ],
+        [
+          "motion_tracking",
+          "Face, body, hand and object tracking",
+          "gated_optional"
+        ],
+        [
+          "ai_polish",
+          "Background removal, stabilisation and relighting",
+          "gated_optional"
+        ],
+        [
+          "ai_suggestions",
+          "AI title, caption, thumbnail and colour suggestions",
+          "gated_optional"
+        ]
+      ]
+    },
+    {
+      "id": "generative_ai",
+      "label": "Generative AI creation",
+      "priority": "P3",
+      "features": [
+        [
+          "script_storyboard",
+          "Script/idea assistance and storyboarding",
+          "gated_optional"
+        ],
+        [
+          "text_to_video",
+          "Text-to-video generation",
+          "gated_optional"
+        ],
+        [
+          "image_to_video",
+          "Image-to-video and guided frame generation",
+          "gated_optional"
+        ],
+        [
+          "image_generation",
+          "AI image generation and editing",
+          "gated_optional"
+        ],
+        [
+          "avatar_presenter",
+          "AI presenter/avatar and talking-photo features",
+          "gated_optional"
+        ],
+        [
+          "style_transfer",
+          "Image/video style transfer and animation looks",
+          "gated_optional"
+        ],
+        [
+          "generative_expand",
+          "Generative expand, outpainting and object removal",
+          "gated_optional"
+        ],
+        [
+          "ai_upscale",
+          "Image/video upscaling and enhancement",
+          "gated_optional"
+        ]
+      ]
+    },
+    {
+      "id": "photo_design",
+      "label": "Photo and thumbnail design",
+      "priority": "P2",
+      "features": [
+        [
+          "image_edit",
+          "Image clips support transforms and fit/fill/stretch framing; a standalone image-editing canvas and complete photo tools are missing.",
+          "partially_implemented"
+        ],
+        [
+          "image_background",
+          "Image background removal/replacement",
+          "gated_optional"
+        ],
+        [
+          "image_cleanup",
+          "Object cleanup/removal",
+          "gated_optional"
+        ],
+        [
+          "portrait_enhance",
+          "Portrait retouching and enhancement",
+          "gated_optional"
+        ],
+        [
+          "photo_restore",
+          "Upscale, low-light enhancement, restoration and colourisation",
+          "gated_optional"
+        ],
+        [
+          "thumbnail_canvas",
+          "Thumbnail, cover, poster and social graphic canvas",
+          "planned"
+        ],
+        [
+          "image_export",
+          "Export images separately from video projects",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "assets_templates",
+      "label": "Templates, stock media and creative assets",
+      "priority": "P2",
+      "features": [
+        [
+          "template_library",
+          "Searchable intro, outro, short-form, promo and slideshow templates",
+          "planned"
+        ],
+        [
+          "editable_templates",
+          "Editable templates with replaceable media slots",
+          "planned"
+        ],
+        [
+          "user_templates",
+          "Save and reuse user-created templates",
+          "planned"
+        ],
+        [
+          "licensed_asset_packs",
+          "Effects, transitions, filters, titles, stickers, fonts, stock, music and SFX packs",
+          "planned"
+        ],
+        [
+          "brand_kit",
+          "Brand kit with logos, colours and approved fonts",
+          "planned"
+        ],
+        [
+          "asset_licence_metadata",
+          "Asset attribution and licence/redistribution metadata",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "export_delivery",
+      "label": "Export, delivery and sharing",
+      "priority": "P0",
+      "features": [
+        [
+          "mp4_export",
+          "Standard MP4 export",
+          "prototype_verified"
+        ],
+        [
+          "export_controls",
+          "Project dimensions and frame rate can be set and MP4 export is available; complete codec, bitrate, quality and audio export controls remain missing.",
+          "partially_implemented"
+        ],
+        [
+          "audio_export_controls",
+          "Audio codec, sample rate and channel controls",
+          "planned"
+        ],
+        [
+          "export_queue",
+          "Cloud render jobs expose status and result information; full cancellation, retry, queue controls and robust job lifecycle UX remain incomplete.",
+          "partially_implemented"
+        ],
+        [
+          "caption_export",
+          "Burned-in captions and separate subtitle files",
+          "planned"
+        ],
+        [
+          "project_vs_video",
+          "Editable canonical project data is kept separately from rendered MP4 output; portable project package import/export remains missing.",
+          "partially_implemented"
+        ],
+        [
+          "still_audio_export",
+          "Thumbnail/still frame and audio-only export",
+          "planned"
+        ],
+        [
+          "social_share",
+          "Platform presets and optional direct sharing integrations",
+          "planned"
+        ],
+        [
+          "high_resolution_export",
+          "2K/4K and above, subject to benchmark and quota gates",
+          "gated_optional"
+        ]
+      ]
+    },
+    {
+      "id": "cloud_collaboration",
+      "label": "Cloud workspace and collaboration",
+      "priority": "P4",
+      "features": [
+        [
+          "cloud_projects",
+          "D1-backed project/job metadata and revisions exist; multi-user ownership, asset storage, quota/retention controls and cross-device sync remain incomplete.",
+          "partially_implemented"
+        ],
+        [
+          "cross_device_sync",
+          "Cross-device project sync, backup and restore",
+          "planned"
+        ],
+        [
+          "review_links",
+          "Share-for-review links and timestamped comments",
+          "planned"
+        ],
+        [
+          "team_workspaces",
+          "Team workspaces, invitations, roles and permissions",
+          "planned"
+        ],
+        [
+          "shared_brand_assets",
+          "Shared folders, asset libraries and brand kits",
+          "planned"
+        ],
+        [
+          "version_conflicts",
+          "Project versions, activity history and conflict-safe editing",
+          "planned"
+        ],
+        [
+          "presentation_links",
+          "Presentation links and controlled download permissions",
+          "planned"
+        ]
+      ]
+    },
+    {
+      "id": "quality_review",
+      "label": "Quality inspection, visual review and provenance",
+      "priority": "P0",
+      "features": [
+        [
+          "technical_quality_inspection",
+          "Measure source streams, black intervals, silence, loudness and candidate scene changes. Current implementation is technical/signal-level only; it does not approve semantic or artistic quality.",
+          "partially_implemented"
+        ],
+        [
+          "visual_review_evidence",
+          "Generate contact sheets, sampled frames and playable review segments; record what a human or vision model actually inspected.",
+          "planned"
+        ],
+        [
+          "reference_matching",
+          "Compare source/reference and edited output for shot timing, composition, typography, motion and colour, with reviewable differences.",
+          "planned"
+        ],
+        [
+          "workflow_quality_receipts",
+          "Record render inputs, tool actions, output hashes, quality findings and explicit review/approval checkpoints; add bounded retry/re-render loops.",
+          "partially_implemented"
+        ]
+      ]
+    }
+  ],
+  "release_policy": {
+    "mark_available_only_after": [
+      "licence and dependency review",
+      "runtime and resource tier documented",
+      "Studio controls connected to the canonical project model",
+      "input validation and error handling",
+      "generated-media end-to-end output test",
+      "save/reopen and regression tests where relevant",
+      "quota, timeout, cancellation and cleanup checks"
+    ],
+    "zero_budget": "No paid billing, paid fallback or hidden credit use. Optional AI stays disabled until a genuinely free and licensed route is verified.",
+    "production_warning": "This catalogue is not evidence that all listed capabilities exist in the current app."
+  },
+  "audit": {
+    "audited_on": "2026-11-29",
+    "repository": "promiseoluo66-cmyk/northgate-realty-demo",
+    "branch": "video-editor-lab",
+    "base_branch": "main",
+    "base_commit": "38bb9f5bde89191bda1a48a27aa99b4e47d0e6da",
+    "registered_tool_count": 34,
+    "registered_tool_names_are_unique": true,
+    "scope_note": "The 118 CapCut-style entries were retained and six missing cross-repository capabilities were added. The Stage 1 Studio implementation extended the 34-tool Stable baseline to 52 unique operations. Stage 2 adds seven transcript operations and the read-only built-in title-template catalogue operation, bringing the working registry to 62 unique operations after adding editable native graphics, shape updates and range-based transcript correction. Stage 3 currently registers 65 operations after adding transition update and removal.",
+    "status_definitions": {
+      "prototype_verified": "A limited supported subset has passed the relevant generated-media/render or integration assertions. This is not full feature-family parity.",
+      "partially_implemented": "A real tool, API or engine path exists, but important parts of the broader capability are still absent.",
+      "under_test": "Repository integration and offline tests exist; required live provider/account-backed acceptance remains outstanding.",
+      "planned": "No usable implementation is currently verified.",
+      "gated_optional": "The capability depends on optional models, services, licences or compute and remains disabled until the route and cost are approved."
+    },
+    "capability_entry_count": 118,
+    "status_counts": {
+      "partially_implemented": 23,
+      "planned": 43,
+      "prototype_verified": 21,
+      "gated_optional": 30,
+      "under_test": 1
+    },
+    "duplicate_feature_ids": [],
+    "stage1_registered_tool_count": 52,
+    "stage1_registered_tool_names_are_unique": true,
+    "stage1_task_2_3_added_operations": [
+      "captions.import_subtitles",
+      "timeline.ripple_overwrite_clip",
+      "timeline.group_clips",
+      "timeline.ungroup_clips",
+      "timeline.add_marker",
+      "timeline.move_marker",
+      "timeline.remove_marker"
+    ],
+    "stage1_task_9_added_operations": [
+      "media.create_proxy"
+    ],
+    "stage2_task_2_1": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 45983414095,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/45983414095",
+      "commit": "70385fca459b08a7bf6e8957233919bc40347cce",
+      "python_tests_passed": 276,
+      "node_tests_passed": 64,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "rendered_caption_integration": "passed",
+      "hosted_worker_and_android_acceptance": "not_performed"
+    },
+    "stage2_registered_tool_count": 62,
+    "stage3_registered_tool_count": 65,
+    "stage2_registered_tool_names_are_unique": true,
+    "stage2_task_2_2": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 45985231376,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/45985231376",
+      "commit": "320a8597eae5853443ee05e0ae230786f8d6d84f",
+      "python_tests_passed": 296,
+      "node_tests_passed": 64,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "transcript_import_and_search": "passed",
+      "hosted_worker_and_android_acceptance": "not_performed"
+    },
+    "stage2_task_2_3": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 45986714784,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/45986714784",
+      "commit": "25c1b4cf240f36c4ead03a0975f9d22b1509c71d",
+      "python_tests_passed": 304,
+      "node_tests_passed": 64,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "transcript_cut_preview": "passed",
+      "confirmation_gate": "passed",
+      "atomic_split_ripple_and_undo_redo": "passed",
+      "hosted_worker_and_android_acceptance": "not_performed",
+      "limitations": [
+        "one selected source clip and its track only",
+        "no automatic multi-track audio/video sync",
+        "pause and filler review are separate pending work"
+      ]
+    },
+    "stage2_task_2_7": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 46078537336,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46078537336",
+      "commit": "6efb39b23a4c011428201ed1a9c0ec3c92bd2c11",
+      "python_tests_passed": 338,
+      "node_tests_passed": 73,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "generated_media_tests": [
+        "text fade-in and fade-out boundary frames",
+        "animated text position, scale and rotation",
+        "three bounded pulse-loop cycles",
+        "ASS karaoke word-highlight transitions from supplied word timings",
+        "text overlay clip-boundary disappearance",
+        "unsupported legacy text transform static fallback"
+      ],
+      "hosted_worker_and_android_acceptance": "not_performed",
+      "new_registered_operations": 0,
+      "new_d1_migrations": 0
+    },
+    "stage2_task_2_8": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 46122647203,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46122647203",
+      "commit": "b5e58d793c5859b3d70e0bf7a6e5bc1eec187492",
+      "python_tests_passed": 368,
+      "node_tests_passed": 74,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "static_and_animated_title_mlt_render": "passed",
+      "decoded_frame_clip_boundary_checks": "passed",
+      "project_save_reopen": "passed",
+      "undo_redo_revision_checks": "passed",
+      "new_registered_operations": 1,
+      "new_d1_migrations": 0,
+      "hosted_worker_and_android_acceptance": "not_performed"
+    },
+    "stage2_task_2_9_added_operations": [
+      "graphics.add_clip",
+      "graphics.update_clip"
+    ],
+    "stage2_task_2_9": {
+      "status": "offline_ci_passed",
+      "workflow_run_id": 46162416518,
+      "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46162416518",
+      "commit": "a5e38503344014f439407eb9e769353b31e43e27",
+      "python_tests_passed": 410,
+      "node_tests_passed": 79,
+      "node_tests_failed": 0,
+      "d1_migrations": "passed",
+      "native_graphic_decoded_frame_render": "passed",
+      "graphic_opacity_position_and_clip_boundary_checks": "passed",
+      "graphic_project_save_reopen_undo_redo": "passed",
+      "static_sticker_signature_mime_extension_dimension_and_animation_validation": "passed",
+      "mobile_graphic_controls": "passed",
+      "provenance_and_rights_metadata_validation": "passed",
+      "new_registered_operations": 2,
+      "new_d1_migrations": 0,
+      "new_runtime_dependencies": 0,
+      "hosted_worker_and_android_acceptance": "not_performed"
+    }
+  },
+  "stage2_task_2_4": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46000546362,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46000546362",
+    "commit": "6acbade5e6ca0de7022c1d3ae62a546179af8e7d",
+    "python_tests_passed": 314,
+    "node_tests_passed": 69,
+    "node_tests_failed": 0,
+    "d1_migrations": "passed",
+    "silence_review_and_fresh_remeasurement": "passed",
+    "real_mlt_silence_cut_render": "passed",
+    "source_media_preservation": "byte_for_byte_verified",
+    "worker_deployment_and_android_acceptance": "not_performed",
+    "limitations": [
+      "one selected source clip and its track only",
+      "no automatic multi-track audio/video synchronisation",
+      "no filler-word recognition"
+    ]
+  },
+  "stage2_task_2_5": {
+    "status": "gated_optional",
+    "evidence": "STAGE_2_SPEECH_TO_TEXT_EVIDENCE.md",
+    "candidate": "Whisper/whisper.cpp",
+    "code_and_model_license": "MIT",
+    "cpu_runner_candidate": "public GitHub Actions standard runner",
+    "reason": "No representative real-footage quality, timestamp-drift, language/noise or job-runtime acceptance."
+  },
+  "stage2_task_2_10": {
+    "status": "gated_optional",
+    "evidence": "STAGE_2_AI_STICKER_EVIDENCE.md",
+    "candidate": "Stable Diffusion 3.5",
+    "license": "Stability AI Community License (conditional)",
+    "reason": "No dependable free GPU runtime or accepted CPU generation latency; Cloudflare Workers Free limits are unsuitable."
+  },
+  "stage2_task_2_12": {
+    "status": "gated_optional",
+    "evidence": "STAGE_2_TTS_DUBBING_EVIDENCE.md",
+    "assessment": "feasibility_complete_2026-11-28",
+    "candidate_engine": "Piper",
+    "engine_license": "GPL-3.0-or-later",
+    "candidate_voice_shortlist": [
+      "en_US-kristin-medium (Public Domain)",
+      "en_US-john-medium (Public Domain)",
+      "en_US-ljspeech-medium (Public Domain)",
+      "en_US-norman-medium (Public Domain)",
+      "en_US-joe-medium (CC0)",
+      "en_US-mike-medium (CC0)",
+      "de_DE-thorsten-medium (CC0)",
+      "es_ES-davefx-medium (CC0)",
+      "fr_FR-siwis-medium (CC BY 4.0; hifi_tts_92 attribution)",
+      "en_GB-cori-high (Public Domain)"
+    ],
+    "exact_model_card_and_training_chain_required": true,
+    "voice_quality_benchmark": "not_performed",
+    "enabled": false,
+    "runtime_dependencies_added": 0,
+    "paid_services_added": 0,
+    "gating_regression_test": "passed",
+    "candidate_engines": [
+      {
+        "name": "Piper",
+        "engine_license": "GPL-3.0-or-later",
+        "voice_license_check": "exact model card and full training chain"
+      },
+      {
+        "name": "Kokoro-82M",
+        "weights_license": "Apache-2.0",
+        "parameters": 82000000,
+        "official_v1_languages": 8,
+        "official_v1_voices": 54,
+        "training_data_attribution": [
+          "Koniwa CC BY 3.0",
+          "SIWIS CC BY 4.0"
+        ]
+      },
+      {
+        "name": "MeloTTS",
+        "library_license": "MIT",
+        "supported_languages": [
+          "English accents",
+          "Spanish",
+          "French",
+          "Chinese",
+          "Japanese",
+          "Korean"
+        ],
+        "cpu_claim": "maintainer says CPU real-time; not independently benchmarked",
+        "third_party_model_and_training_rights": "not cleared; review required"
+      },
+      {
+        "name": "OpenVoice V2",
+        "license": "MIT",
+        "supported_languages": [
+          "English",
+          "Spanish",
+          "French",
+          "Chinese",
+          "Japanese",
+          "Korean"
+        ],
+        "special_risk": "reference-speaker voice cloning requires explicit consent; not in current scope"
+      }
+    ],
+    "screening_recommendation": "Piper and Kokoro for first controlled voice audition; MeloTTS pending upstream/data rights review; OpenVoice only for separately approved consent-based voice transfer."
+  },
+  "stage2_task_2_9": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46162416518,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46162416518",
+    "commit": "a5e38503344014f439407eb9e769353b31e43e27",
+    "python_tests_passed": 410,
+    "node_tests_passed": 79,
+    "node_tests_failed": 0,
+    "d1_migrations": "passed",
+    "native_graphic_decoded_frame_render": "passed",
+    "sticker_security_validation": "passed",
+    "hosted_worker_and_android_acceptance": "not_performed",
+    "new_registered_operations": 2,
+    "new_d1_migrations": 0,
+    "new_runtime_dependencies": 0
+  },
+  "stage2_task_2_13": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46187014520,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46187014520",
+    "commit": "ad321751b29917f9df140449163d9ef4245d86e8",
+    "python_tests_passed": 446,
+    "node_tests_passed": 84,
+    "node_tests_failed": 0,
+    "d1_migrations": "passed",
+    "mobile_transcript_paging": "passed",
+    "exact_phrase_search_and_timeline_mapping": "passed",
+    "inclusive_range_correction_and_metadata_preservation": "passed",
+    "correction_undo_redo": "passed",
+    "correction_json_save_reopen": "passed",
+    "read_only_search_and_cut_preview": "passed",
+    "explicit_cut_confirmation_gate": "passed",
+    "hosted_worker_and_android_acceptance": "not_performed",
+    "new_registered_operations": 1,
+    "new_d1_migrations": 0,
+    "new_runtime_dependencies": 0,
+    "workflow_attempt": 3,
+    "tts_optional_gate_regression": "passed"
+  },
+  "stage2_task_2_14": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46254440374,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374",
+    "commit": "7818eacdfe29f4af50c48a1f082653f354528483",
+    "python_tests_passed": 458,
+    "node_tests_passed": 93,
+    "node_tests_failed": 0,
+    "node_tests_skipped": 0,
+    "d1_migrations": "passed",
+    "registered_operations": 62,
+    "registered_operation_names_unique": true,
+    "executor_dispatch_references": "passed",
+    "schema_required_type_range_and_confirmation_audit": "passed",
+    "stale_revision_rejection": "passed_for_all_62_operations",
+    "batch_atomic_rollback": "passed",
+    "revisioned_undo_redo": "passed",
+    "project_storage_key_path_validation": "passed",
+    "private_storage_auth_and_repository_visibility_gate": "passed",
+    "image_container_mime_extension_dimension_validation": "passed",
+    "upload_limits": {
+      "per_file_bytes": 52428800,
+      "project_bytes": 209715200,
+      "project_asset_count": 100,
+      "status": "passed"
+    },
+    "image_rights_metadata_pre_upload_validation": "passed",
+    "optional_ai_provider_fail_closed": "passed",
+    "manual_subtitle_transcript_and_graphics_paths_remain_available": true,
+    "new_runtime_dependencies": 0,
+    "new_d1_migrations": 0,
+    "review_outcome": "pass_with_deferred_minors",
+    "deferred": [
+      "Hosted Worker/private-media lifecycle acceptance not performed.",
+      "Private generated-asset retention/deletion policy requires a production decision.",
+      "Actual Android-device acceptance not performed."
+    ],
+    "private_image_sticker_upload_and_project_persistence": "passed",
+    "image_upload_readable_stream_and_rights_metadata": "passed",
+    "image_import_and_relink_use_stream_uploads": true
+  },
+  "stage2_task_2_15": {
+    "status": "offline_ci_passed",
+    "workflow_run_id": 46254440374,
+    "workflow_url": "https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/46254440374",
+    "commit": "7818eacdfe29f4af50c48a1f082653f354528483",
+    "python_tests_passed": 458,
+    "node_tests_passed": 93,
+    "node_tests_failed": 0,
+    "node_tests_skipped": 0,
+    "studio_javascript_syntax_check": "passed",
+    "worker_javascript_syntax_check": "passed",
+    "full_python_and_mlt_integration_suite": "passed",
+    "generated_media_decoded_frame_and_audio_assertions": "passed",
+    "d1_migrations": "passed",
+    "project_save_reopen_undo_redo_regressions": "passed",
+    "capability_entry_count": 118,
+    "capability_status_counts": {
+      "partially_implemented": 23,
+      "planned": 43,
+      "prototype_verified": 21,
+      "gated_optional": 30,
+      "under_test": 1
+    },
+    "stage2_registered_tool_count": 62,
+    "gated_optional_capabilities": [
+      "auto_captions",
+      "ai_stickers",
+      "tts_dubbing"
+    ],
+    "hosted_worker_and_android_acceptance": "not_performed",
+    "stage3_started": false,
+    "merged": false,
+    "deployed": false,
+    "released": false,
+    "private_image_upload_and_project_history_regression": "passed"
+  }
+}

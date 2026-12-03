@@ -2008,7 +2008,7 @@
       key:byId("chroma-key-color").value,
       variance:numeric("chroma-variance"),
       similarity:numeric("chroma-similarity"),
-      blend:numeric("chroma-blend)
+      blend:numeric("chroma-blend")
     };
     const ok=await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"chroma",parameters}}]);
     const status=byId("studio-chroma-status");
