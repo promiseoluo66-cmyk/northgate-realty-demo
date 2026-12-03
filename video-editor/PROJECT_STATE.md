@@ -115,3 +115,5 @@ Task 3.8 Layers 1 and 2 are implemented on `video-editor-lab`. Layer 2 reuses th
 The user approved the complete Layer 3 scope. Planning is committed before production changes. Implementation must follow test-first red/green/refactor. LUTs must be registered private project assets and referenced only by project asset ID; arbitrary paths and remote URLs are prohibited. Filter availability must be probed in the pinned CI environment before implementation. Layer 1/2 remain accepted and must not regress.
 
 No production code, project schema, storage configuration, deployment, merge, release or publication is changed by the planning commit. main remains untouched.
+
+Layer 3 environment discovery: the existing CI filter inventory confirms FFmpeg/MLT support for lut3d, vignette and unsharp. The CI probe was extended to include FFmpeg noise; its result is pending. No production effect code has been added yet.
