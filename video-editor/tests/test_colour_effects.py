@@ -165,6 +165,9 @@ class ColourEffectContractTests(unittest.TestCase):
 
             baseline = render_and_sample(None, "baseline")
             neutral_effects = [
+                {"id": "neutral-brightness", "type": "brightness", "parameters": {"level": 1}},
+                {"id": "neutral-contrast", "type": "contrast", "parameters": {"value": 1}},
+                {"id": "neutral-saturation", "type": "saturation", "parameters": {"value": 1}},
                 {"id": "neutral-exp", "type": "exposure", "parameters": {"exposure": 0, "black": 0}},
                 {"id": "neutral-temp", "type": "temperature", "parameters": {"temperature": 6500, "mix": 0, "preserve_lightness": True}},
                 {"id": "neutral-hue", "type": "hue", "parameters": {"hue_degrees": 0, "saturation": 1, "brightness": 0}},

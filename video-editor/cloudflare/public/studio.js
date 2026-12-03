@@ -593,6 +593,58 @@
     if (linearOnly) control.value = "linear";
   }
 
+  function renderColourEffectStack(selectedItem) {
+    const host = byId("studio-colour-effects");
+    if (!host) return;
+    host.replaceChildren();
+    const resetButton = byId("studio-reset-colour-effects");
+    const supportedTypes = new Set([
+      "brightness", "contrast", "saturation", "exposure",
+      "temperature", "hue", "color_balance"
+    ]);
+    const visual = selectedItem && ["video", "image"].includes(selectedItem.clip.kind);
+    const effects = visual && Array.isArray(selectedItem.clip.effects)
+      ? selectedItem.clip.effects.filter(effect => supportedTypes.has(effect.type))
+      : [];
+    if (resetButton) {
+      resetButton.disabled = !visual || !effects.length || selectedItem.track.locked === true;
+    }
+    if (!visual) {
+      host.append(element("p", "hint", "Select a video or image clip to manage its colour effects."));
+      return;
+    }
+    if (!effects.length) {
+      host.append(element("p", "hint", "No Layer 1 colour effects are applied to this clip."));
+      return;
+    }
+    effects.forEach(effect => {
+      const row = element("div", "edit-actions");
+      const enabled = effect.enabled !== false;
+      row.append(element("span", "hint", effect.type.replace("_", " ") + " · " + (enabled ? "Enabled" : "Disabled")));
+      const toggle = element("button", "btn secondary", enabled ? "Disable" : "Enable");
+      toggle.type = "button";
+      toggle.disabled = selectedItem.track.locked === true;
+      toggle.addEventListener("click", async () => {
+        await run([{
+          name: "effect.set_enabled",
+          arguments: {clip_id: selectedItem.clip.id, effect_id: effect.id, enabled: !enabled}
+        }]);
+      });
+      const remove = element("button", "btn secondary", "Remove");
+      remove.type = "button";
+      remove.disabled = selectedItem.track.locked === true;
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Remove this colour effect? Undo can restore it.")) return;
+        await run([{
+          name: "effect.remove",
+          arguments: {clip_id: selectedItem.clip.id, effect_id: effect.id}
+        }]);
+      });
+      row.append(toggle, remove);
+      host.append(row);
+    });
+  }
+
   function updateInspector() {
     const host = byId("studio-clip-inspector");
     const scope = byId("edit-scope");
@@ -614,6 +666,7 @@
     }
 
     const selected = findSelectedClip();
+    renderColourEffectStack(selected);
     if (byId("studio-update-graphic")) byId("studio-update-graphic").disabled = !selected || selected.clip.kind !== "graphic";
     const textControlIds = [
       "studio-text-content", "studio-text-family", "studio-text-size",
@@ -2050,6 +2103,25 @@
     blue_highlights:numeric("colour-blue-highlights"),
     preserve_lightness:byId("colour-balance-preserve").checked
   }));
+  click("studio-reset-colour-effects", async () => {
+    const item = selected();
+    if (!item || !["video", "image"].includes(item.clip.kind)) {
+      throw new Error("Select a video or image clip first.");
+    }
+    const supported = new Set([
+      "brightness", "contrast", "saturation", "exposure",
+      "temperature", "hue", "color_balance"
+    ]);
+    const effects = (item.clip.effects || []).filter(effect => supported.has(effect.type));
+    if (!effects.length) throw new Error("This clip has no Layer 1 colour effects to reset.");
+    if (!window.confirm("Remove all Layer 1 colour effects from this clip? Undo can restore them.")) return;
+    await run(effects.map(effect => ({
+      name: "effect.remove",
+      arguments: {clip_id: item.clip.id, effect_id: effect.id}
+    })));
+    const status = byId("studio-colour-status");
+    if (status) status.textContent = "Layer 1 colour effects removed. Use Undo to restore them.";
+  });
 
   const titleTrackSelect = byId("studio-title-track");
   if (titleTrackSelect) titleTrackSelect.addEventListener("change", () => {

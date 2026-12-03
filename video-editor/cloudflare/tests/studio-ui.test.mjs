@@ -639,10 +639,13 @@ test("Task 3.8 Layer 1 exposes real non-destructive colour correction controls",
     "colour-blue-highlights", "colour-balance-preserve", "studio-add-brightness",
     "studio-add-contrast", "studio-add-saturation", "studio-add-exposure",
     "studio-add-temperature", "studio-add-hue", "studio-add-colour-balance",
-    "studio-colour-status"
+    "studio-colour-status", "studio-colour-effects", "studio-reset-colour-effects"
   ]) assert.match(html, new RegExp('id="' + id + '"'));
   for (const effectType of ["brightness", "contrast", "saturation", "exposure", "temperature", "hue", "color_balance"]) {
     assert.ok(studioScript.includes('addColourEffect("' + effectType + '"'));
   }
   assert.match(studioScript, /name:"effect\.add"/);
+  assert.match(studioScript, /name: "effect\.set_enabled"/);
+  assert.match(studioScript, /name: "effect\.remove"/);
+  assert.match(studioScript, /Remove all Layer 1 colour effects/);
 });
