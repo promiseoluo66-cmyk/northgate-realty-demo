@@ -30,3 +30,16 @@
 - Phone-friendly, accessible controls use safe DOM text APIs.
 - No new paid service, billing activation, secret, deployment, merge, release or change to `main`.
 - Hosted Cloudflare and physical Android acceptance remain separate gates.
+
+## Verification outcome — 2026-12-03
+
+**Status:** `offline_ci_passed_with_deferred_scope`  
+**Verified branch head:** `d4f4aac1cce99af4568410798b4d5a4182426255`  
+**CI:** [GitHub Actions run #605](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47053688734) — success on the exact head.
+
+- Transition add/update/remove lifecycle and phone-sized Studio controls are implemented and covered by regression tests.
+- Advanced chroma uses RGB `avfilter.colorkey` with MLT RGBA frame negotiation only when advanced chroma is selected. This preserves alpha for the existing multi-track compositor; final video encoding remains `yuv420p`.
+- The real horizontal-wipe render and the pixel-level advanced-chroma transparency render passed. The Python suite ran under Xvfb for the MLT compositor's display requirement.
+- CI totals: **512 Python tests passed**, **135 Node/Studio/Worker tests passed**, zero failures; Blender 4.0.2 integration was available; JavaScript checks and D1 migration validation passed.
+- Blend modes, geometric shape masks and chroma spill suppression are explicitly deferred because no verified deterministic implementation was accepted in this task. They are not exposed as working features.
+- Hosted Worker/D1/private-media lifecycle and physical Android-device acceptance remain deferred. No merge, deployment, release or change to `main` occurred.
