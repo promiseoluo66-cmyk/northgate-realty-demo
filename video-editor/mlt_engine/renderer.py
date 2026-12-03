@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from project_model import validate_project
+from cube_lut import parse_cube_lut
 
 
 logger = logging.getLogger(__name__)
@@ -551,7 +552,10 @@ def _probe_media_dimensions(path: Path) -> tuple[int, int]:
 
 def _resolve_asset(asset: dict[str, Any], asset_root: Path) -> Path:
     storage_key = asset["storage_key"]
-    candidate = (asset_root / storage_key).resolve(strict=True)
+    raw_candidate = asset_root / storage_key
+    if raw_candidate.is_symlink():
+        raise MltRenderError(f"Asset {asset['id']} cannot be a symlink.")
+    candidate = raw_candidate.resolve(strict=True)
     try:
         candidate.relative_to(asset_root)
     except ValueError as exc:
@@ -570,7 +574,11 @@ def _format_sox_time(microseconds: int) -> str:
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{fraction:06d}"
 
 
-def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, Any]]:
+def _validate_effects(
+    clip: dict[str, Any], track_type: str,
+    assets: dict[str, dict[str, Any]] | None = None,
+    asset_root: Path | None = None,
+) -> list[dict[str, Any]]:
     accepted: list[dict[str, Any]] = []
     for effect in clip.get("effects", []):
         if effect.get("enabled", True) is False:
@@ -709,6 +717,49 @@ def _validate_effects(clip: dict[str, Any], track_type: str) -> list[dict[str, A
                 mapped[{"hue_degrees":"hue","range_saturation":"saturation","range_intensity":"intensity"}[name]] = float(value)
             mapped["colors"] = names[parameters["color_range"]]
             accepted.append({"type": "avfilter.huesaturation", **mapped})
+        elif effect_type == "lut3d":
+            if set(parameters) - {"asset_id", "interpolation"}:
+                raise MltRenderError("lut3d contains unsupported parameters.")
+            asset_id = parameters.get("asset_id")
+            lut_asset = (assets or {}).get(asset_id) if isinstance(asset_id, str) else None
+            if not lut_asset or lut_asset.get("media_type") != "lut":
+                raise MltRenderError("lut3d must reference a registered project LUT asset.")
+            if asset_root is None:
+                raise MltRenderError("lut3d asset root is unavailable.")
+            interpolation = parameters.get("interpolation", "tetrahedral")
+            if interpolation not in {"nearest", "trilinear", "tetrahedral", "pyramid", "prism"}:
+                raise MltRenderError("lut3d interpolation is unsupported.")
+            lut_path = _resolve_asset(lut_asset, asset_root)
+            try:
+                parse_cube_lut(lut_path.read_bytes())
+            except (OSError, ValueError) as exc:
+                raise MltRenderError("Registered LUT failed strict .cube validation.") from exc
+            accepted.append({"type": "avfilter.lut3d", "file": str(lut_path),
+                            "interpolation": interpolation})
+        elif effect_type == "film_grain":
+            strength, seed = parameters.get("strength", 0), parameters.get("seed", -1)
+            if set(parameters) - {"strength", "seed"} or isinstance(strength, bool) or not isinstance(strength, int) or not 0 <= strength <= 100:
+                raise MltRenderError("film_grain.strength must be an integer from 0 to 100.")
+            if isinstance(seed, bool) or not isinstance(seed, int) or not -1 <= seed <= 2147483647:
+                raise MltRenderError("film_grain.seed is outside the supported range.")
+            if strength:
+                accepted.append({"type": "avfilter.noise", "all_strength": strength,
+                                "all_seed": seed, "all_flags": "t"})
+        elif effect_type == "vignette":
+            angle = parameters.get("angle", 0.0)
+            if set(parameters) - {"angle"} or isinstance(angle, bool) or not isinstance(angle, (int, float)) or not math.isfinite(float(angle)) or not 0 <= angle <= 1.5:
+                raise MltRenderError("vignette.angle must be between 0 and 1.5 radians.")
+            if angle:
+                accepted.append({"type": "avfilter.vignette", "angle": float(angle), "mode": "forward"})
+        elif effect_type == "sharpen":
+            amount, size = parameters.get("amount", 0.0), parameters.get("size", 5)
+            if set(parameters) - {"amount", "size"} or isinstance(amount, bool) or not isinstance(amount, (int, float)) or not math.isfinite(float(amount)) or not -2 <= amount <= 5:
+                raise MltRenderError("sharpen.amount must be between -2 and 5.")
+            if isinstance(size, bool) or not isinstance(size, int) or not 3 <= size <= 23 or size % 2 == 0:
+                raise MltRenderError("sharpen.size must be an odd integer from 3 to 23.")
+            if amount:
+                accepted.append({"type": "avfilter.unsharp", "luma_msize_x": size,
+                                "luma_msize_y": size, "luma_amount": float(amount)})
         elif effect_type == "color_balance":
             channel_names = {
                 "red_shadows": "rs", "green_shadows": "gs", "blue_shadows": "bs",
@@ -1121,7 +1172,7 @@ def compile_render_plan(
                 )
                 text_spec = None
 
-            effects = _validate_effects(clip, track["type"])
+            effects = _validate_effects(clip, track["type"], assets, root)
             planned_clips.append({
                 "id": clip["id"],
                 "kind": clip["kind"],
@@ -1258,6 +1309,20 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
             filter_instance.set("av.hue", effect["hue"])
             filter_instance.set("av.saturation", effect["saturation"])
             filter_instance.set("av.intensity", effect["intensity"])
+        elif service == "avfilter.lut3d":
+            filter_instance.set("av.file", effect["file"])
+            filter_instance.set("av.interpolation", effect["interpolation"])
+        elif service == "avfilter.noise":
+            filter_instance.set("av.all_strength", effect["all_strength"])
+            filter_instance.set("av.all_seed", effect["all_seed"])
+            filter_instance.set("av.all_flags", effect["all_flags"])
+        elif service == "avfilter.vignette":
+            filter_instance.set("av.angle", effect["angle"])
+            filter_instance.set("av.mode", effect["mode"])
+        elif service == "avfilter.unsharp":
+            filter_instance.set("av.luma_msize_x", effect["luma_msize_x"])
+            filter_instance.set("av.luma_msize_y", effect["luma_msize_y"])
+            filter_instance.set("av.luma_amount", effect["luma_amount"])
         elif service == "avfilter.volume":
             filter_instance.set("av.volume", effect["volume"])
             filter_instance.set("av.precision", "double")
