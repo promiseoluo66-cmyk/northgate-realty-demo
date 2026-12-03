@@ -404,6 +404,9 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
     <h3>Professional colour correction · Layer 1</h3>
     <p class="hint">These controls add non-destructive effects to the selected video or image clip. Neutral defaults leave the picture unchanged. Use Undo to revert an added effect.</p>
     <div class="edit-grid">
+      <label for="colour-brightness">Brightness level (0–15)<input id="colour-brightness" type="number" min="0" max="15" step="0.1" value="1"></label>
+      <label for="colour-contrast">Contrast (0–4)<input id="colour-contrast" type="number" min="0" max="4" step="0.05" value="1"></label>
+      <label for="colour-saturation">Saturation (0–3)<input id="colour-saturation" type="number" min="0" max="3" step="0.05" value="1"></label>
       <label for="colour-exposure">Exposure (stops, −3 to +3)<input id="colour-exposure" type="number" min="-3" max="3" step="0.1" value="0"></label>
       <label for="colour-black">Black level (−1 to +1)<input id="colour-black" type="number" min="-1" max="1" step="0.01" value="0"></label>
       <label for="colour-temperature">Temperature (Kelvin)<input id="colour-temperature" type="number" min="1000" max="40000" step="100" value="6500"></label>
@@ -424,6 +427,9 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="colour-balance-preserve" class="check-label"><input id="colour-balance-preserve" type="checkbox" checked> Preserve colour-balance lightness</label>
     </div>
     <div class="edit-actions">
+      <button class="btn secondary" id="studio-add-brightness" type="button">Add brightness</button>
+      <button class="btn secondary" id="studio-add-contrast" type="button">Add contrast</button>
+      <button class="btn secondary" id="studio-add-saturation" type="button">Add saturation</button>
       <button class="btn secondary" id="studio-add-exposure" type="button">Add exposure</button>
       <button class="btn secondary" id="studio-add-temperature" type="button">Add temperature</button>
       <button class="btn secondary" id="studio-add-hue" type="button">Add hue</button>

@@ -2022,6 +2022,15 @@
     const status=byId("studio-colour-status");
     if(status)status.textContent=ok?effectType.replace("_"," ")+" effect added. Use Undo to revert; render to inspect the result.":"Colour effect failed; see the status above.";
   };
+  click("studio-add-brightness",()=>addColourEffect("brightness",{
+    level:numeric("colour-brightness")
+  }));
+  click("studio-add-contrast",()=>addColourEffect("contrast",{
+    value:numeric("colour-contrast")
+  }));
+  click("studio-add-saturation",()=>addColourEffect("saturation",{
+    value:numeric("colour-saturation")
+  }));
   click("studio-add-exposure",()=>addColourEffect("exposure",{
     exposure:numeric("colour-exposure"),black:numeric("colour-black")
   }));
