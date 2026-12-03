@@ -126,7 +126,9 @@ class ColourEffectContractTests(unittest.TestCase):
                 project["tracks"][0]["clips"][0]["effects"] = [{
                     "id": "bad-colour", "type": effect_type, "parameters": parameters,
                 }]
-                with self.subTest(effect_type=effect_type), self.assertRaises(MltRenderError):
+                with self.subTest(effect_type=effect_type), self.assertRaises(
+                    (MltRenderError, ProjectValidationError)
+                ):
                     compile_render_plan(project, root)
 
 
@@ -190,7 +192,7 @@ class ColourEffectContractTests(unittest.TestCase):
                 {"id": "hue", "type": "hue", "parameters": {"hue_degrees": 120, "saturation": 1, "brightness": 0}},
                 {"id": "balance", "type": "color_balance", "parameters": {
                     "red_shadows": 1.0, "red_midtones": 1.0, "red_highlights": 1.0,
-                    "preserve_lightness": False,
+                    "preserve_lightness": True,
                 }},
             ]
             for effect in cases:

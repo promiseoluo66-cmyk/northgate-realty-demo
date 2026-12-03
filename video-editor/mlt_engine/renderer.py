@@ -1204,7 +1204,7 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
         elif service == "avfilter.colortemperature":
             filter_instance.set("av.temperature", effect["temperature"])
             filter_instance.set("av.mix", effect["mix"])
-            filter_instance.set("av.pl", 1.0 if effect["preserve_lightness"] else 0.0)
+            filter_instance.set("av.pl", "1" if effect["preserve_lightness"] else "0")
         elif service == "avfilter.hue":
             filter_instance.set("av.h", effect["hue"])
             filter_instance.set("av.s", effect["saturation"])
