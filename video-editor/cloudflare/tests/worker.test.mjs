@@ -2265,7 +2265,7 @@ test("LUT import rejects malformed .cube bytes before private storage is contact
       },
       body: invalid
     }),
-    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder" }
+    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder", GITHUB_OWNER: "owner", GITHUB_REPO: "repo" }
   );
   assert.equal(response.status, 400);
 });
