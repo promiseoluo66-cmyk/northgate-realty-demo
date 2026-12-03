@@ -2833,7 +2833,7 @@ class ProjectToolExecutor:
             parameters = deepcopy(args["parameters"])
             visual_effects = {
                 "brightness", "contrast", "saturation", "exposure",
-                "temperature", "hue", "color_balance", "chroma",
+                "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range", "chroma",
             }
             audio_effects = {"gain", "fade"}
             if clip["kind"] == "audio":

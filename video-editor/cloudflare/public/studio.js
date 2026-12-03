@@ -2129,7 +2129,7 @@
     ]);
     const effects = (item.clip.effects || []).filter(effect => supported.has(effect.type));
     if (!effects.length) throw new Error("This clip has no colour effects to reset.");
-    if (!window.confirm("Remove all colour effects from this clip? Undo can restore them.")) return;
+    if (!window.confirm("Remove all Layer 1 colour effects and Layer 2 colour effects from this clip? Undo can restore them.")) return;
     await run(effects.map(effect => ({
       name: "effect.remove",
       arguments: {clip_id: item.clip.id, effect_id: effect.id}

@@ -403,6 +403,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   <div class="edit-section" aria-label="Professional colour correction">
     <h3>Professional colour correction · Layer 1</h3>
     <p class="hint">These controls add non-destructive effects to the selected video or image clip. Neutral defaults leave the picture unchanged. Use Undo to revert an added effect.</p>
+    <h4>Layer 1 · Primary corrections</h4>
     <div class="edit-grid">
       <label for="colour-brightness">Brightness level (0–15)<input id="colour-brightness" type="number" min="0" max="15" step="0.1" value="1"></label>
       <label for="colour-contrast">Contrast (0–4)<input id="colour-contrast" type="number" min="0" max="4" step="0.05" value="1"></label>
@@ -424,6 +425,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="colour-range-hue">Range hue (degrees)<input id="colour-range-hue" type="number" min="-180" max="180" step="1" value="0"></label>
       <label for="colour-range-saturation">Range saturation (−1 to +1)<input id="colour-range-saturation" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-range-intensity">Range intensity (−1 to +1)<input id="colour-range-intensity" type="number" min="-1" max="1" step="0.05" value="0"></label>
+      <h4>Layer 2 · Curves and vibrance</h4>
       <label for="colour-red-shadows">Red · shadows<input id="colour-red-shadows" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-green-shadows">Green · shadows<input id="colour-green-shadows" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-blue-shadows">Blue · shadows<input id="colour-blue-shadows" type="number" min="-1" max="1" step="0.05" value="0"></label>
@@ -435,6 +437,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <label for="colour-blue-highlights">Blue · highlights<input id="colour-blue-highlights" type="number" min="-1" max="1" step="0.05" value="0"></label>
       <label for="colour-balance-preserve" class="check-label"><input id="colour-balance-preserve" type="checkbox" checked> Preserve colour-balance lightness</label>
     </div>
+    <h4>Layer 2 · Colour-range adjustments</h4>
     <div class="edit-actions">
       <button class="btn secondary" id="studio-add-brightness" type="button">Add brightness</button>
       <button class="btn secondary" id="studio-add-contrast" type="button">Add contrast</button>
@@ -448,7 +451,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <button class="btn secondary" id="studio-add-hsl-range" type="button">Add colour-range adjustment</button>
     </div>
     <p id="studio-colour-status" class="hint" aria-live="polite">Select a video or image clip, set values, then add the corresponding effect.</p>
-    <h4>Applied colour effects</h4>
+    <h4>Layer 2 colour effects · Applied effect stack</h4>
     <div id="studio-colour-effects" aria-live="polite">
       <p class="hint">Select a video or image clip to manage its colour effects.</p>
     </div>
