@@ -3194,6 +3194,33 @@ class ProjectToolExecutor:
             preserve = parameters.get("preserve_lightness", True)
             if not isinstance(preserve, bool):
                 raise ProjectToolExecutionError("preserve_lightness must be true or false.")
+        elif effect_type == "curves":
+            if not parameters or set(parameters) - {"master", "red", "green", "blue"}:
+                raise ProjectToolExecutionError("Curves require supported master/red/green/blue channels.")
+            for channel, curve in parameters.items():
+                if not isinstance(curve, str) or len(curve) > 128:
+                    raise ProjectToolExecutionError(f"Curves {channel} must be a point string.")
+                try:
+                    points = [tuple(float(part) for part in point.split("/")) for point in curve.split()]
+                except (TypeError, ValueError):
+                    raise ProjectToolExecutionError(f"Curves {channel} contains invalid x/y points.") from None
+                if not 2 <= len(points) <= 8 or any(len(p) != 2 or not all(math.isfinite(v) and 0 <= v <= 1 for v in p) for p in points):
+                    raise ProjectToolExecutionError(f"Curves {channel} points must be between 0 and 1.")
+                if points[0][0] != 0 or points[-1][0] != 1 or any(a[0] >= b[0] for a,b in zip(points, points[1:])):
+                    raise ProjectToolExecutionError(f"Curves {channel} x coordinates must increase from 0 to 1.")
+        elif effect_type == "vibrance":
+            value = parameters.get("intensity", 0.0)
+            if set(parameters) - {"intensity"} or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not -2 <= float(value) <= 2:
+                raise ProjectToolExecutionError("Vibrance intensity must be between -2 and 2.")
+        elif effect_type == "hsl_range":
+            ranges = {"red", "yellow", "green", "cyan", "blue", "magenta"}
+            allowed = {"color_range", "hue_degrees", "range_saturation", "range_intensity"}
+            if set(parameters) != allowed or parameters.get("color_range") not in ranges:
+                raise ProjectToolExecutionError("Colour range requires a valid range, hue, saturation and intensity.")
+            for name, minimum, maximum in (("hue_degrees", -180, 180), ("range_saturation", -1, 1), ("range_intensity", -1, 1)):
+                value = parameters[name]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                    raise ProjectToolExecutionError(f"Colour range {name} must be between {minimum} and {maximum}.")
         elif effect_type in {"contrast", "saturation"}:
             value = parameters.get("value", 1.0)
             maximum = 4.0 if effect_type == "contrast" else 3.0
