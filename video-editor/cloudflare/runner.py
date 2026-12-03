@@ -10,6 +10,7 @@ from ai_edit_controller import run_ai_edit, validate_tool_plan
 from dual_ai_controller import plan_dual_ai_edit
 from project_tool_executor import ProjectToolExecutor
 from project_model import validate_project
+from cube_lut import parse_cube_lut
 
 MAX_INPUT_VIDEO = 50 * 1024 * 1024
 MAX_RENDER_OUTPUT = 300 * 1024 * 1024
@@ -92,7 +93,10 @@ def download_project_media_assets(
             or storage_key in {".", "..", "input-video"}
         ):
             raise ValueError("Imported asset contains an unsafe storage key.")
-        target = (root / storage_key).resolve()
+        candidate = root / storage_key
+        if candidate.is_symlink():
+            raise ValueError("Imported asset storage path cannot be a symlink.")
+        target = candidate.resolve()
         try:
             target.relative_to(root)
         except ValueError as exc:
@@ -102,6 +106,11 @@ def download_project_media_assets(
         media_type = asset.get("media_type")
         if media_type in {"video", "audio"}:
             asset["duration_us"] = _probe_project_asset_duration_us(target, media_type)
+        elif media_type == "lut":
+            try:
+                parse_cube_lut(target.read_bytes())
+            except (OSError, ValueError) as exc:
+                raise ValueError("Downloaded private LUT asset failed strict .cube validation.") from exc
 
 
 def require_private_storage_repository(owner: str, repo: str, token: str) -> None:

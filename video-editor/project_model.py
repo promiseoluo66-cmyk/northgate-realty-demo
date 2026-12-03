@@ -17,7 +17,7 @@ PROJECT_SCHEMA_VERSION = 1
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _TRACK_TYPES = {"video", "overlay", "text", "audio"}
 _CLIP_KINDS = {"video", "image", "audio", "text", "graphic"}
-_MEDIA_TYPES = {"video", "image", "audio", "font"}
+_MEDIA_TYPES = {"video", "image", "audio", "font", "lut"}
 _KEYFRAME_PROPERTIES = {
     "position_x", "position_y", "scale_x", "scale_y",
     "rotation_deg", "opacity", "volume_db", "playback_rate",
@@ -355,7 +355,14 @@ def validate_project(document: Any) -> dict[str, Any]:
                 f"{path}.storage_key must be a safe project-relative key without traversal, "
                 "absolute-path separators or control characters."
             )
-        _integer(asset.get("size_bytes"), f"{path}.size_bytes", minimum=1)
+        size_bytes = _integer(asset.get("size_bytes"), f"{path}.size_bytes", minimum=1)
+        if media_type == "lut":
+            if not asset["file_name"].lower().endswith(".cube"):
+                raise ProjectValidationError(f"{path}.file_name for a LUT must end in .cube.")
+            if size_bytes > 16 * 1024 * 1024:
+                raise ProjectValidationError(f"{path}.size_bytes for a LUT cannot exceed 16 MiB.")
+            if "duration_us" in asset:
+                raise ProjectValidationError(f"{path}.duration_us is not valid for a LUT asset.")
         if "provenance" in asset:
             if media_type != "image":
                 raise ProjectValidationError(f"{path}.provenance is only valid for image assets.")

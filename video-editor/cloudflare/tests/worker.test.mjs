@@ -249,6 +249,116 @@ test("project media import stores a private asset and an undoable project revisi
 });
 
 
+test("valid 3D LUT import stores a private project asset and an undoable revision", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalFixedLengthStream = globalThis.FixedLengthStream;
+  const project = {
+    schema_version: 1,
+    id: "project-123",
+    name: "Import test",
+    revision: 2,
+    timeline_timebase: "microseconds",
+    video_profile: { width: 720, height: 1280, frame_rate: { numerator: 30, denominator: 1 } },
+    assets: [{ id: "source-video", media_type: "video", file_name: "source.mp4",
+      storage_key: "input-video", size_bytes: 100 }],
+    tracks: [],
+    transitions: []
+  };
+  let updateValues = null;
+  let updateSql = "";
+  const env = {
+    APP_API_TOKEN: "test-app-token",
+    GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner",
+    GITHUB_REPO: "repo",
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            if (sql.startsWith("SELECT status,release_id,project_json")) {
+              return { first: async () => ({
+                status: "completed", release_id: 987,
+                project_json: JSON.stringify(project), project_revision: 2,
+                history_state_json: JSON.stringify({ undo: [], redo: [] }),
+                pending_plan_json: null
+              }) };
+            }
+            if (sql.startsWith("UPDATE jobs SET history_state_json=COALESCE")) {
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
+            if (sql.startsWith("UPDATE jobs SET project_json")) {
+              updateSql = sql;
+              updateValues = args;
+              return { run: async () => ({ meta: { changes: 1 } }) };
+            }
+            throw new Error("Unexpected SQL in media-import test: " + sql);
+          }
+        };
+      }
+    }
+  };
+  globalThis.FixedLengthStream = class extends TransformStream {
+    constructor() { super(); }
+  };
+  globalThis.fetch = async (url, options) => {
+    if (String(url) === "https://api.github.com/repos/owner/repo") {
+      assert.equal(options.headers.authorization, "Bearer github-test-token");
+      return new Response(JSON.stringify({ private: true }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    assert.match(String(url), /uploads\.github\.com/);
+    assert.equal(options.method, "POST");
+    const bytes = await new Response(options.body).arrayBuffer();
+    assert.deepEqual([...new Uint8Array(bytes)], [...cubeFixture()]);
+    return new Response(JSON.stringify({ id: 456 }), {
+      status: 201, headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + "d".repeat(32) + "/assets", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer test-app-token",
+          "X-File-Name": "cinematic.cube",
+          "X-File-Size": String(cubeFixture().length),
+          "X-Media-Type": "lut",
+          "Content-Type": "text/plain"
+        },
+        body: cubeFixture()
+      }),
+      env
+    );
+    assert.equal(response.status, 201);
+    const payload = await response.json();
+    assert.equal(payload.asset.media_type, "lut");
+    assert.equal(payload.asset.release_asset_id, 456);
+    assert.equal(payload.project_revision, 3);
+    assert.match(updateSql, /project_checkpoint_sha256/);
+    assert.match(updateSql, /history_state_sha256/);
+    assert.match(updateValues[3], /^[a-f0-9]{64}$/);
+    assert.match(updateValues[4], /^[a-f0-9]{64}$/);
+    const savedProject = JSON.parse(updateValues[0]);
+    const savedHistory = JSON.parse(updateValues[2]);
+    assert.equal(savedProject.revision, 3);
+    assert.equal(savedProject.assets.length, 2);
+    assert.equal(savedProject.assets[1].file_name, "cinematic.cube");
+    assert.equal("duration_us" in savedProject.assets[1], false);
+    assert.equal(savedProject.assets[1].folder, "Unsorted");
+    assert.deepEqual(savedProject.assets[1].tags, []);
+    assert.equal(savedHistory.undo.length, 1);
+    assert.equal(savedHistory.undo[0].revision, 2);
+    assert.deepEqual(savedHistory.redo, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalFixedLengthStream === undefined) delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream = originalFixedLengthStream;
+  }
+});
+
+
+
 test("image sticker import streams a validated PNG to private storage and persists rights metadata", async () => {
   const image = pngFixture();
   const originalFetch = globalThis.fetch;
@@ -2142,17 +2252,18 @@ test("Worker cube LUT validator rejects malformed, binary and unsupported LUTs",
 });
 
 test("LUT import rejects malformed .cube bytes before private storage is contacted", async () => {
+  const invalid = new TextEncoder().encode("LUT_3D_SIZE 2\\n0 0 0\\n");
   const response = await worker.fetch(
     new Request("https://studio.test/api/v1/jobs/" + "d".repeat(32) + "/assets", {
       method: "POST",
       headers: {
         Authorization: "Bearer test-app-token",
         "X-File-Name": "bad.cube",
-        "X-File-Size": "15",
+        "X-File-Size": String(invalid.length),
         "X-Media-Type": "lut",
         "Content-Type": "text/plain"
       },
-      body: "LUT_3D_SIZE 2\\n0 0 0\\n"
+      body: invalid
     }),
     { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder" }
   );

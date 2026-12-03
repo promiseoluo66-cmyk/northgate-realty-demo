@@ -1,4 +1,5 @@
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_CUBE_LUT_BYTES = 16 * 1024 * 1024;
 const MAX_PROJECT_MEDIA_BYTES = 200 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv"]);
 
@@ -21,6 +22,104 @@ function safeFilename(value) {
 function fileExtension(name) {
   const match = String(name).toLowerCase().match(/\.[a-z0-9]{2,5}$/);
   return match ? match[0] : "";
+}
+
+
+function inspectCubeLut(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.length < 1 || bytes.length > MAX_CUBE_LUT_BYTES) throw new Error("LUT file must be between 1 byte and 16 MiB.");
+  if (bytes.includes(0)) throw new Error("LUT file cannot contain NUL bytes.");
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    throw new Error("UTF-8 byte-order marks are not supported.");
+  }
+  let source;
+  try { source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch (_) { throw new Error("LUT file must contain valid UTF-8 text."); }
+  const numberPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+  const parseTriple = (parts, lineNo, label) => {
+    if (parts.length !== 3 || parts.some(part => !numberPattern.test(part))) {
+      throw new Error("Line " + lineNo + ": " + label + " must contain exactly three decimal numbers.");
+    }
+    const values = parts.map(Number);
+    if (values.some(value => !Number.isFinite(value) || value < -16 || value > 16)) {
+      throw new Error("Line " + lineNo + ": " + label + " values must be finite and between -16 and 16.");
+    }
+    return values;
+  };
+  let size = null, title = null, domainMin = null, domainMax = null;
+  let entries = 0, dataStarted = false;
+  for (const [index, rawLine] of source.split(/\r\n|\n|\r/).entries()) {
+    const lineNo = index + 1;
+    if (new TextEncoder().encode(rawLine).length > 512) throw new Error("Line " + lineNo + ": line exceeds 512 bytes.");
+    const line = rawLine.split("#", 1)[0].trim();
+    if (!line) continue;
+    const parts = line.split(/\s+/);
+    const directive = parts[0];
+    if (directive === "TITLE") {
+      if (dataStarted || title !== null) throw new Error("Line " + lineNo + ": TITLE is misplaced or duplicated.");
+      const match = line.match(/^TITLE\s+"([^"\r\n]{1,128})"$/);
+      if (!match) throw new Error("Line " + lineNo + ": TITLE must be one quoted string of at most 128 characters.");
+      title = match[1];
+      continue;
+    }
+    if (directive === "LUT_3D_SIZE") {
+      if (dataStarted || size !== null || parts.length !== 2 || !/^\d+$/.test(parts[1])) {
+        throw new Error("Line " + lineNo + ": LUT_3D_SIZE is invalid, misplaced or duplicated.");
+      }
+      size = Number(parts[1]);
+      if (!Number.isInteger(size) || size < 2 || size > 65) throw new Error("Line " + lineNo + ": LUT_3D_SIZE must be between 2 and 65.");
+      continue;
+    }
+    if (directive === "DOMAIN_MIN" || directive === "DOMAIN_MAX") {
+      if (dataStarted || size === null) throw new Error("Line " + lineNo + ": domain headers must follow LUT_3D_SIZE and precede data.");
+      if (directive === "DOMAIN_MIN") {
+        if (domainMin !== null) throw new Error("Line " + lineNo + ": DOMAIN_MIN is duplicated.");
+        domainMin = parseTriple(parts.slice(1), lineNo, directive);
+      } else {
+        if (domainMax !== null) throw new Error("Line " + lineNo + ": DOMAIN_MAX is duplicated.");
+        domainMax = parseTriple(parts.slice(1), lineNo, directive);
+      }
+      continue;
+    }
+    if (directive.startsWith("LUT_") || directive.startsWith("DOMAIN_")) {
+      throw new Error("Line " + lineNo + ": unsupported LUT directive " + directive + ".");
+    }
+    if (size === null) throw new Error("Line " + lineNo + ": LUT_3D_SIZE must appear before LUT data.");
+    dataStarted = true;
+    if (entries >= size ** 3) throw new Error("LUT contains more RGB entries than declared.");
+    parseTriple(parts, lineNo, "RGB entry");
+    entries++;
+  }
+  if (size === null) throw new Error("LUT_3D_SIZE header is required.");
+  if (entries !== size ** 3) throw new Error("LUT must contain exactly " + (size ** 3) + " RGB entries; found " + entries + ".");
+  const minimum = domainMin || [0, 0, 0], maximum = domainMax || [1, 1, 1];
+  if (maximum.some((value, index) => value <= minimum[index])) throw new Error("Each DOMAIN_MAX component must be greater than DOMAIN_MIN.");
+  return { size, title, entry_count: entries, domain_min: minimum, domain_max: maximum };
+}
+
+async function readBoundedBody(stream, maximumBytes) {
+  if (!stream) throw new Error("The uploaded file body is missing.");
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maximumBytes) {
+        await reader.cancel("Upload exceeds its size limit.");
+        throw new Error("LUT file exceeds the 16 MiB limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+  return result;
 }
 
 function slug(value) {
@@ -1108,12 +1207,19 @@ async function importMediaAsset(request, env, id) {
   const allowed = {
     video: new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv"]),
     audio: new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]),
-    image: new Set([".jpg", ".jpeg", ".png", ".webp"])
+    image: new Set([".jpg", ".jpeg", ".png", ".webp"]),
+    lut: new Set([".cube"])
   };
   if (!allowed[mediaType] || !allowed[mediaType].has(extension)) {
     return json({ error: "Unsupported media type or file extension." }, 415);
   }
+  if (mediaType === "lut" && length > MAX_CUBE_LUT_BYTES) {
+    return json({ error: "3D LUT files are limited to 16 MiB." }, 413);
+  }
   const durationHeader = request.headers.get("x-media-duration-us");
+  if (mediaType === "lut" && durationHeader !== null && durationHeader !== "") {
+    return json({ error: "LUT assets cannot have a media duration." }, 400);
+  }
   let durationUs = null;
   if (durationHeader !== null && durationHeader !== "") {
     durationUs = Number(durationHeader);
@@ -1122,6 +1228,17 @@ async function importMediaAsset(request, env, id) {
     }
   }
   if (!request.body) return json({ error: "The media file body is missing." }, 400);
+  let cubeLutBytes = null;
+  if (mediaType === "lut") {
+    try {
+      cubeLutBytes = await readBoundedBody(request.body, MAX_CUBE_LUT_BYTES);
+      if (cubeLutBytes.length !== length) return json({ error: "Uploaded LUT size does not match its declared size." }, 400);
+      inspectCubeLut(cubeLutBytes);
+    } catch (error) {
+      const status = /exceeds its size limit/.test(error.message) ? 413 : 400;
+      return json({ error: "Invalid .cube LUT: " + error.message.slice(0, 250) }, status);
+    }
+  }
   const imageRightsMetadata = {};
   if (mediaType === "image") {
     let provenance = request.headers.get("x-media-provenance") || "";
@@ -1176,6 +1293,9 @@ async function importMediaAsset(request, env, id) {
       inspectStaticStickerImage(bytes, extension, uploadContentType);
       uploadBody = new Response(bytes).body;
       uploadContentType = uploadContentType.split(";")[0].trim().toLowerCase();
+    } else if (mediaType === "lut") {
+      uploadBody = new Response(cubeLutBytes).body;
+      uploadContentType = "text/plain; charset=utf-8";
     }
     const uploaded = await uploadReleaseAsset(
       env, { id: row.release_id }, uploadName, uploadBody,
@@ -1674,4 +1794,4 @@ export default {
   }
 };
 
-export { inspectStaticStickerImage };
+export { inspectStaticStickerImage, inspectCubeLut };
