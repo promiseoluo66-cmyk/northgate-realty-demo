@@ -57,6 +57,15 @@ class LayerThreeColourContracts(unittest.TestCase):
             with self.assertRaises(Exception):
                 compile_render_plan(project, root)
 
+    def test_executor_rejects_lut_ids_not_registered_as_private_project_assets(self):
+        executor = ProjectToolExecutor(make_tool_project())
+        with self.assertRaises(Exception):
+            executor.execute_batch([{
+                "name": "effect.add",
+                "arguments": {"clip_id": "main-clip", "effect_type": "lut3d",
+                              "parameters": {"asset_id": "../external.cube"}},
+        }])
+
     def test_grain_vignette_and_sharpen_compile_to_pinned_avfilters(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
