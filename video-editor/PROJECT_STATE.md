@@ -21,9 +21,9 @@
 
 ## Current task
 
-**Current:** Task 3.7 — Transitions and Compositing — offline/code acceptance passed with deferred scope. Task 3.8 is next, pending its own design and explicit approval.
+**Current:** Task 3.8 — Professional Colour Editing — design proposal prepared; awaiting approval of the exact implementation scope. No Task 3.8 application code has been changed.
 
-Task 3.7 is verified on branch `video-editor-lab`, final head `d4f4aac1cce99af4568410798b4d5a4182426255`. GitHub Actions [run #605](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47053688734) succeeded on that exact head: 512 Python tests and 135 Node/Studio/Worker tests passed with zero failures; real MLT horizontal-wipe and pixel-level chroma transparency renders passed under Xvfb; Blender integration was available; JavaScript checks and all D1 migrations passed. The advanced chroma implementation uses RGB `avfilter.colorkey` with conditional RGBA frame negotiation because the prior YUV `avfilter.chromakey` route discarded alpha before compositing. Blend modes, geometric masks and chroma spill suppression remain unimplemented and deferred. Hosted Worker/D1/private-media acceptance and physical Android-device acceptance remain separate outstanding gates.
+Task 3.7 passed offline/code acceptance with deferred scope on `video-editor-lab` head `d4f4aac1cce99af4568410798b4d5a4182426255`; Actions [#605](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47053688734) passed 512 Python and 135 Node/Studio/Worker tests, real MLT wipe/chroma pixel renders, Blender integration, JS checks and D1 migrations. Documentation follow-up [#607](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47060291023) passed. Task 3.8 design proposal: `docs/superpowers/plans/2026-12-03-task-3-8-professional-colour-editing.md`. It reuses the canonical clip effect stack and current MLT/FFmpeg renderer, requires installed-filter discovery and real pixel-level proof, and gates LUT support on safe `.cube` asset handling. Unsupported features must remain deferred. Hosted Worker/D1/private-media and physical Android acceptance remain separate outstanding gates.
 
 ## Task 3.6 implementation notes
 
