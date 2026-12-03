@@ -649,3 +649,17 @@ test("Task 3.8 Layer 1 exposes real non-destructive colour correction controls",
   assert.match(studioScript, /name: "effect\.remove"/);
   assert.match(studioScript, /Remove all Layer 1 colour effects/);
 });
+
+
+test("Layer 2 professional colour controls are exposed and wired through canonical effects", () => {
+  for (const id of [
+    "colour-curves-master", "colour-curves-red", "colour-curves-green",
+    "colour-curves-blue", "colour-vibrance", "colour-range-select",
+    "colour-range-hue", "colour-range-saturation", "colour-range-intensity",
+    "studio-add-curves", "studio-add-vibrance", "studio-add-hsl-range"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  for (const type of ["curves", "vibrance", "hsl_range"]) {
+    assert.ok(studioScript.includes('addColourEffect("' + type + '"'));
+  }
+  assert.match(studioScript, /Layer 2 colour effects/);
+});
