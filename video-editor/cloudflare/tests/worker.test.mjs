@@ -40,7 +40,7 @@ test("job creation requires a declared content length", async () => {
       }),
       duplex: "half"
     }),
-    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder" }
+    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder", GITHUB_OWNER: "owner", GITHUB_REPO: "repo" }
   );
   assert.equal(response.status, 411);
 });
@@ -2227,7 +2227,7 @@ function cubeFixture(size = 2) {
     "DOMAIN_MAX 1 1 1",
     ...Array.from({ length: size ** 3 }, () => "0 0 0"),
     ""
-  ].join("\\n"));
+  ].join("\n"));
 }
 
 test("Worker cube LUT validator accepts a valid bounded 3D LUT", () => {
@@ -2241,10 +2241,10 @@ test("Worker cube LUT validator rejects malformed, binary and unsupported LUTs",
   const valid = cubeFixture();
   for (const bytes of [
     new Uint8Array([0, 76, 85, 84]),
-    new TextEncoder().encode('LUT_1D_SIZE 2\\n'),
-    new TextEncoder().encode('LUT_3D_SIZE 2\\n0 0 0\\n'),
-    new TextEncoder().encode('LUT_3D_SIZE 2\\nnan 0 0\\n' + '0 0 0\\n'.repeat(7)),
-    new TextEncoder().encode('LUT_3D_SIZE 2\\n' + '0 0 0\\n'.repeat(9))
+    new TextEncoder().encode('LUT_1D_SIZE 2\n'),
+    new TextEncoder().encode('LUT_3D_SIZE 2\n0 0 0\n'),
+    new TextEncoder().encode('LUT_3D_SIZE 2\nnan 0 0\n' + '0 0 0\n'.repeat(7)),
+    new TextEncoder().encode('LUT_3D_SIZE 2\n' + '0 0 0\n'.repeat(9))
   ]) {
     assert.throws(() => inspectCubeLut(bytes));
   }
@@ -2252,7 +2252,7 @@ test("Worker cube LUT validator rejects malformed, binary and unsupported LUTs",
 });
 
 test("LUT import rejects malformed .cube bytes before private storage is contacted", async () => {
-  const invalid = new TextEncoder().encode("LUT_3D_SIZE 2\\n0 0 0\\n");
+  const invalid = new TextEncoder().encode("LUT_3D_SIZE 2\n0 0 0\n");
   const response = await worker.fetch(
     new Request("https://studio.test/api/v1/jobs/" + "d".repeat(32) + "/assets", {
       method: "POST",
