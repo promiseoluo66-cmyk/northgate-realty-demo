@@ -32,7 +32,7 @@ jobs:
         timeout-minutes: 20
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-mlt libmlt-data ffmpeg python3-pytest xvfb xauth
+          sudo apt-get install -y --no-install-recommends melt python3-mlt libmlt-data ffmpeg python3-pytest xvfb xauth
           ffmpeg -version
           ffprobe -version
           dpkg-query -W -f='MLT package: ${Version}\\n' libmlt7
