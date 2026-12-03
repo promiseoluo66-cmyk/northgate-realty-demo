@@ -166,6 +166,13 @@ _PARAMETER_SCHEMA = {
         "hue_degrees": _field("number", minimum=-180, maximum=180),
         "range_saturation": _field("number", minimum=-1, maximum=1),
         "range_intensity": _field("number", minimum=-1, maximum=1),
+        "asset_id": _field("string", max_length=64),
+        "interpolation": _field("string", choices=("nearest", "trilinear", "tetrahedral", "pyramid", "prism")),
+        "strength": _field("integer", minimum=0, maximum=100),
+        "seed": _field("integer", minimum=-1, maximum=2147483647),
+        "angle": _field("number", minimum=0, maximum=1.5),
+        "amount": _field("number", minimum=-2, maximum=5),
+        "size": _field("integer", minimum=3, maximum=23),
         "key": _field("string", max_length=7),
         "variance": _field("number", minimum=0, maximum=1),
         "similarity": _field("number", minimum=0.00001, maximum=1),
@@ -777,12 +784,13 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "effect.add", "effects",
-        "Add verified primary colour corrections, curves, vibrance, per-colour-range hue/saturation/intensity, chroma-key, gain or fade effects.",
+        "Add verified colour corrections, 3D LUT, grain, vignette, sharpening, chroma-key, gain or fade effects.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "effect_type": _field("string", choices=(
                 "brightness", "contrast", "saturation", "exposure", "temperature",
                 "hue", "color_balance", "curves", "vibrance", "hsl_range",
+                "lut3d", "film_grain", "vignette", "sharpen",
                 "chroma", "gain", "fade",
             )),
             "parameters": _field("object", nested=_PARAMETER_SCHEMA),
