@@ -252,7 +252,29 @@ def _validate_effects(value: Any, path: str) -> None:
                           "range_saturation": (-1.0, 1.0),
                           "range_intensity": (-1.0, 1.0)},
         }
-        if effect_type == "curves":
+        if effect_type == "lut3d":
+            if set(parameters) - {"asset_id", "interpolation"}:
+                raise ProjectValidationError(f"{item_path}.parameters contains unsupported LUT fields.")
+            _identifier(parameters.get("asset_id"), f"{item_path}.parameters.asset_id")
+            if parameters.get("interpolation", "tetrahedral") not in {"nearest", "trilinear", "tetrahedral", "pyramid", "prism"}:
+                raise ProjectValidationError(f"{item_path}.parameters.interpolation is unsupported.")
+        elif effect_type == "film_grain":
+            if set(parameters) - {"strength", "seed"}:
+                raise ProjectValidationError(f"{item_path}.parameters contains unsupported grain fields.")
+            _integer(parameters.get("strength", 0), f"{item_path}.parameters.strength", minimum=0, maximum=100)
+            _integer(parameters.get("seed", -1), f"{item_path}.parameters.seed", minimum=-1, maximum=2147483647)
+        elif effect_type == "vignette":
+            if set(parameters) - {"angle"}:
+                raise ProjectValidationError(f"{item_path}.parameters contains unsupported vignette fields.")
+            _number(parameters.get("angle", 0.0), f"{item_path}.parameters.angle", minimum=0, maximum=1.5)
+        elif effect_type == "sharpen":
+            if set(parameters) - {"amount", "size"}:
+                raise ProjectValidationError(f"{item_path}.parameters contains unsupported sharpen fields.")
+            _number(parameters.get("amount", 0.0), f"{item_path}.parameters.amount", minimum=-2, maximum=5)
+            size = _integer(parameters.get("size", 5), f"{item_path}.parameters.size", minimum=3, maximum=23)
+            if size % 2 == 0:
+                raise ProjectValidationError(f"{item_path}.parameters.size must be odd.")
+        elif effect_type == "curves";
             if not parameters or set(parameters) - {"master", "red", "green", "blue"}:
                 raise ProjectValidationError(f"{item_path}.parameters must contain supported curve channels.")
             for channel, curve in parameters.items():
