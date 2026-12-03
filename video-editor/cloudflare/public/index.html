@@ -198,7 +198,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   <div class="edit-panel">
     <h3>Import media into this project</h3>
     <p class="hint">Choose multiple video, audio or image files. Each file is limited to 50 MB and the project media library to 200 MB total. Imports are stored privately with this project.</p>
-    <input id="studio-media-files" type="file" multiple accept="video/mp4,video/quicktime,video/webm,video/x-matroska,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg,audio/flac,image/jpeg,image/png,image/webp">
+    <input id="studio-media-files" type="file" multiple accept="video/mp4,video/quicktime,video/webm,video/x-matroska,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg,audio/flac,image/jpeg,image/png,image/webp,.cube,text/plain">
     <label for="studio-media-provenance">Image source / provenance (optional)<input id="studio-media-provenance" maxlength="200" placeholder="Where the image came from"></label>
     <label for="studio-media-rights">Usage rights / permission note (optional)<input id="studio-media-rights" maxlength="500" placeholder="Your declared licence or permission"></label>
     <p class="hint">These notes are user-declared records, not legal verification. They are saved with imported image assets.</p>
@@ -450,6 +450,31 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <button class="btn secondary" id="studio-add-curves" type="button">Add curves</button>
       <button class="btn secondary" id="studio-add-vibrance" type="button">Add vibrance</button>
       <button class="btn secondary" id="studio-add-hsl-range" type="button">Add colour-range adjustment</button>
+      <div class="edit-grid">
+        <label for="studio-lut-asset">Imported .cube LUT<select id="studio-lut-asset"><option value="">Import a .cube LUT in Media first</option></select></label>
+        <label for="studio-lut-interpolation">LUT interpolation<select id="studio-lut-interpolation"><option value="tetrahedral">Tetrahedral (recommended)</option><option value="trilinear">Trilinear</option><option value="nearest">Nearest</option><option value="pyramid">Pyramid</option><option value="prism">Prism</option></select></label>
+        <label for="studio-grain-strength">Film grain strength (0–100)<input id="studio-grain-strength" type="number" min="0" max="100" step="1" value="18"></label>
+        <label for="studio-grain-seed">Grain seed (-1 random)<input id="studio-grain-seed" type="number" min="-1" max="2147483647" step="1" value="7"></label>
+        <label for="studio-vignette-angle">Vignette angle (0–1.5)<input id="studio-vignette-angle" type="number" min="0" max="1.5" step="0.05" value="0.75"></label>
+        <label for="studio-sharpen-amount">Sharpen amount (-2–5)<input id="studio-sharpen-amount" type="number" min="-2" max="5" step="0.1" value="0.8"></label>
+        <label for="studio-sharpen-size">Sharpen kernel (odd 3–23)<input id="studio-sharpen-size" type="number" min="3" max="23" step="2" value="5"></label>
+      </div>
+      <div class="edit-actions">
+        <button class="btn secondary" id="studio-apply-lut" type="button">Apply selected LUT</button>
+        <button class="btn secondary" id="studio-add-grain" type="button">Add film grain</button>
+        <button class="btn secondary" id="studio-add-vignette" type="button">Add vignette</button>
+        <button class="btn secondary" id="studio-add-sharpen" type="button">Add sharpening</button>
+      </div>
+      <div class="edit-grid">
+        <label for="studio-colour-preset">Colour preset<select id="studio-colour-preset"><option value="warm-film">Warm Film</option><option value="cool-cinema">Cool Cinema</option><option value="vivid">Vivid</option><option value="soft">Soft Contrast</option></select></label>
+        <label for="studio-custom-preset-name">Save current stack as device preset<input id="studio-custom-preset-name" maxlength="40" placeholder="My grade"></label>
+      </div>
+      <div class="edit-actions">
+        <button class="btn secondary" id="studio-apply-colour-preset" type="button">Apply built-in preset</button>
+        <button class="btn secondary" id="studio-save-colour-preset" type="button">Save preset on this device</button>
+        <select id="studio-saved-colour-presets" aria-label="Saved device colour presets"><option value="">No saved presets yet</option></select>
+        <button class="btn secondary" id="studio-apply-saved-colour-preset" type="button">Apply saved preset</button>
+      </div>
     </div>
     <p id="studio-colour-status" class="hint" aria-live="polite">Select a video or image clip, set values, then add the corresponding effect.</p>
     <h4>Layer 2 colour effects · Applied effect stack</h4>
@@ -929,8 +954,9 @@ async function loadProject(showRaw=false){
 const VIDEO_EXTENSIONS=new Set(["mp4","mov","m4v","webm","mkv"]);
 const AUDIO_EXTENSIONS=new Set(["mp3","wav","m4a","aac","ogg","flac"]);
 const IMAGE_EXTENSIONS=new Set(["jpg","jpeg","png","webp"]);
+const LUT_EXTENSIONS=new Set(["cube"]);
 async function readBrowserMediaDuration(file,mediaType){
-  if(mediaType==="image")return null;
+  if(mediaType==="image"||mediaType==="lut")return null;
   const url=URL.createObjectURL(file);
   const element=document.createElement(mediaType==="audio"?"audio":"video");
   element.preload="metadata";element.muted=true;
@@ -1023,9 +1049,9 @@ async function importStudioMedia(){
   try{
     for(let index=0;index<files.length;index++){
       const file=files[index];const extension=(file.name.split(".").pop()||"").toLowerCase();
-      const mediaType=VIDEO_EXTENSIONS.has(extension)?"video":AUDIO_EXTENSIONS.has(extension)?"audio":IMAGE_EXTENSIONS.has(extension)?"image":"";
+      const mediaType=VIDEO_EXTENSIONS.has(extension)?"video":AUDIO_EXTENSIONS.has(extension)?"audio":IMAGE_EXTENSIONS.has(extension)?"image":LUT_EXTENSIONS.has(extension)?"lut":"";
       if(!mediaType){failures.push(file.name+": unsupported file type");continue;}
-      if(file.size<1||file.size>50*1024*1024){failures.push(file.name+": file must be 1 byte to 50 MB");continue;}
+      if(file.size<1||file.size>(mediaType==="lut"?16*1024*1024:50*1024*1024)){failures.push(file.name+": file exceeds the "+(mediaType==="lut"?"16 MiB LUT":"50 MB media")+" limit");continue;}
       const status="Importing "+(index+1)+" of "+files.length+": "+file.name;
       message("studio-import-status",status);
       try{
@@ -1047,7 +1073,7 @@ async function importStudioMedia(){
           method:"POST",headers,body:file
         });
         imported++;
-        const preview=await createMediaPreview(file,mediaType);
+        const preview=mediaType==="lut"?{}:await createMediaPreview(file,mediaType);
         if(Object.keys(preview).length){
           try{
             const saved=await api("/api/v1/jobs/"+activeJobId+"/assets/"+encodeURIComponent(result.asset.id)+"/preview",{
