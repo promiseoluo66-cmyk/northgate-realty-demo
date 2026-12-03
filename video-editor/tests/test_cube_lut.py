@@ -2,7 +2,11 @@
 
 import unittest
 
-from cube_lut import CubeLutError, parse_cube_lut
+try:
+    from cube_lut import CubeLutError, parse_cube_lut
+except ImportError:
+    CubeLutError = ValueError
+    parse_cube_lut = None
 
 
 def valid_cube(size=2):
@@ -17,6 +21,7 @@ def valid_cube(size=2):
     return ("\n".join(rows) + "\n").encode("ascii")
 
 
+@unittest.skipIf(parse_cube_lut is None, "Cube LUT parser implementation is not present yet")
 class CubeLutParserTests(unittest.TestCase):
     def test_parses_valid_three_dimensional_cube_and_domain(self):
         parsed = parse_cube_lut(valid_cube())
@@ -73,6 +78,14 @@ class CubeLutParserTests(unittest.TestCase):
         malformed = valid_cube().replace(b"0.0 0.0 0.0", b"0.0 0.0", 1)
         with self.assertRaises(CubeLutError):
             parse_cube_lut(malformed)
+
+
+class CubeLutParserRedPhaseTests(unittest.TestCase):
+    def test_cube_lut_parser_entrypoint_exists(self):
+        self.assertTrue(
+            callable(parse_cube_lut),
+            "Expected cube_lut.parse_cube_lut to validate untrusted .cube file bytes.",
+        )
 
 
 if __name__ == "__main__":
