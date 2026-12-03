@@ -31,7 +31,7 @@ class LayerThreeColourContracts(unittest.TestCase):
             root = Path(directory)
             project = make_project(root)
             lut = root / "identity.cube"
-            lut.write_text("LUT_3D_SIZE 2\\n" + "0 0 0\\n" * 8, encoding="utf-8")
+            lut.write_text("LUT_3D_SIZE 2\n" + "0 0 0\n" * 8, encoding="utf-8")
             project["assets"].append({
                 "id": "lut-asset", "media_type": "lut", "file_name": "identity.cube",
                 "storage_key": "identity.cube", "size_bytes": lut.stat().st_size,
