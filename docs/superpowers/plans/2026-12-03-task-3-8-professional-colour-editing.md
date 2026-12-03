@@ -2,7 +2,7 @@
 
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Branch:** `video-editor-lab`  
-**Status:** Design proposal — implementation approval required  
+**Status:** Approved 2026-12-03; Layer 1 implemented and offline-CI accepted; remaining advanced slices deferred  
 **Budget:** $0; reuse the installed MLT/FFmpeg stack.  
 **Release boundary:** No merge, deployment, publication, release, billing or changes to `main`.
 
@@ -11,7 +11,7 @@
 - The canonical project model already stores per-clip effects as ordered `{id, type, enabled, parameters}` records. No separate colour pipeline or parallel model is needed.
 - The registered `effect.add`, `effect.remove` and `effect.set_enabled` operations already provide a safe edit lifecycle. `effect.add` currently allows brightness, contrast, saturation and chroma for visual clips.
 - The MLT renderer currently maps brightness to the native MLT brightness filter and contrast/saturation to FFmpeg's `avfilter.eq` adapter. It validates each effect and rejects unknown types and invalid parameters.
-- Studio currently exposes basic chroma controls but no professional colour panel.
+- Studio now exposes a mobile-friendly Layer 1 Colour panel with effect-stack enable/disable/remove and reset controls, using the canonical effect operations.
 - The capability ledger already identifies exposure, temperature, tint, gamma/white balance, HSL, curves, wheels, LUTs, selective colour, highlights/shadows, grain, vignette and sharpening as incomplete.
 - CI uses the Ubuntu 24.04 hosted runner with the repository's installed MLT/FFmpeg packages. The plan must verify the actual filter inventory there rather than assume a filter exists.
 
@@ -36,7 +36,7 @@ Build a mobile-friendly **Colour** panel for the selected video/image clip. It w
 - Grain, vignette and sharpening are optional only if the exact filters are installed and real-rendered. They must not be advertised if only simulated in the UI.
 - Built-in presets, if included, must be deterministic parameter sets over the same verified effects—not a second renderer or opaque baked filter.
 
-The first implementation slice should prioritize core correction plus the strongest verified shaping controls. Any unsupported advanced control is explicitly deferred, not represented by a fake or no-op control.
+The approved Layer 1 implementation exposes brightness, contrast, saturation, exposure, Kelvin temperature, hue and shadow/midtone/highlight RGB colour balance. It uses the existing clip effect stack and renderer. Gamma, vibrance, curves, HSL ranges, LUT import, grain, vignette and sharpening remain deferred; no unsupported or no-op controls are exposed.
 
 ## 3. Architecture and safety decisions
 
@@ -51,14 +51,20 @@ The first implementation slice should prioritize core correction plus the strong
 
 ## 4. Test-first implementation slices
 
-### Slice A — Renderer capability probe
-- Record installed FFmpeg version and exact filter names/options on the CI runner.
+### Slice A — Renderer capability probe — complete
+- CI runner verified Ubuntu 24.04, FFmpeg 6.1.1, MLT 7.22.0 and the MLT Python binding.
+- Installed filters/options were inspected before implementation. The selected Layer 1 paths are FFmpeg exposure, colortemperature, hue, colorbalance, existing MLT brightness and existing FFmpeg eq contrast/saturation.
+- MLT adapter properties were verified against the runner and exercised through real MLT renders. Temperature lightness uses av.pl; colour-balance uses av.rs/av.gs/av.bs, av.rm/av.gm/av.bm, av.rh/av.gh/av.bh and av.pl.
+- Probe evidence: CI run #611; implementation acceptance: run #617.
 - Probe candidate filters such as `eq`, `colorbalance`, `curves`, `hue`, `lut3d`, `vignette`, `unsharp`, and any temperature/vibrance filters actually present.
 - Verify the MLT `avfilter` adapter accepts the required options and fails closed when a required filter is missing.
 - Do not select a filter based only on upstream documentation; confirm the pinned runner.
 
-### Slice B — Core corrections
-- Add schema and executor tests before implementation for exposure/brightness, contrast, saturation, and verified temperature/tint controls.
+### Slice B — Core corrections — Layer 1 complete
+- Added test-first schema, executor, project-model and renderer coverage for brightness, contrast, saturation, exposure, temperature, hue and colour balance.
+- New effects use strict bounded values; unknown fields, non-finite values, booleans-as-numbers and out-of-range values are rejected.
+- Deterministic MLT integration tests compare decoded pixels for each control and confirm neutral values preserve the baseline within a small codec tolerance.
+- The existing canonical effect lifecycle remains authoritative: effect.add, effect.set_enabled, effect.remove, history undo and the Studio reset action. No second colour state or renderer was introduced.
 - Test neutral identity, min/max bounds, invalid values, unknown parameters, disabled effects and effect ordering.
 - Add real MLT renders from deterministic generated colour charts and sample decoded pixels to prove each control changes the intended channels/direction.
 - Confirm existing brightness/contrast/saturation/chroma tests remain unchanged and pass.
@@ -75,8 +81,10 @@ The first implementation slice should prioritize core correction plus the strong
 - Add vignette/grain/sharpen only if filter availability and pixel-level behaviour are demonstrated.
 - Do not expose user-uploaded LUT controls until import and render paths both pass.
 
-### Slice E — Studio and regression
-- Add touch-friendly controls for the selected visual clip, with explicit numeric values and reset-to-neutral actions.
+### Slice E — Studio and regression — Layer 1 complete
+- Added touch-friendly numeric controls for the selected visual clip, an applied-effect list with enable/disable/remove, and a confirmed reset action that removes only Layer 1 effects while preserving other effects.
+- Safe DOM creation/textContent and accessible live status are used; existing operation/revision/history handling is reused.
+- Final offline regression: run #617 on branch head d1cbea6cca73faa4b50583c8f1202249c84c92aa — 520 Python tests passed; 136 Node/Studio/Worker tests passed (0 failures, 0 skips); JavaScript syntax and all D1 migrations passed. Blender 4.0.2 was available. Real MLT pixel tests exercised all seven controls and neutral identity.
 - Use safe DOM APIs and accessible labels; provide visible success/error feedback.
 - Keep controls compact on Android and avoid blocking timeline interactions.
 - Run focused Python tests, the full Python suite, Node/Studio/Worker tests, JS syntax checks, D1 migration validation and fresh Actions on the final branch head.
@@ -102,6 +110,6 @@ The first implementation slice should prioritize core correction plus the strong
 - No skin-tone detection, semantic masks or subject-aware grading without a separately approved design.
 - Any filter or control not proven on the installed runner is deferred.
 
-## 7. Approval gate
+## 7. Approval and current implementation status
 
-This document is a design proposal only. The user's approval to begin Task 3.8 planning does not authorize application-code changes. Before implementation, present the final supported feature list and obtain explicit approval of this exact plan.
+The user explicitly approved this Task 3.8 plan and authorized implementation on 2026-12-03. Layer 1 is implemented and offline-CI accepted on video-editor-lab. This does not close all of Task 3.8: Layer 2/3 features remain deferred until separately scoped and proven. No merge, deployment, publication, release, billing activation or change to main was performed.
