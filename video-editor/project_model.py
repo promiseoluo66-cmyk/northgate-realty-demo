@@ -229,10 +229,41 @@ def _validate_effects(value: Any, path: str) -> None:
         if effect_id in ids:
             raise ProjectValidationError(f"{item_path}.id is duplicated.")
         ids.add(effect_id)
-        _string(effect.get("type"), f"{item_path}.type", max_length=80)
+        effect_type = _string(effect.get("type"), f"{item_path}.type", max_length=80)
         if "enabled" in effect and not isinstance(effect["enabled"], bool):
             raise ProjectValidationError(f"{item_path}.enabled must be true or false.")
-        _object(effect.get("parameters", {}), f"{item_path}.parameters")
+        parameters = _object(effect.get("parameters", {}), f"{item_path}.parameters")
+        colour_ranges = {
+            "exposure": {"exposure": (-3.0, 3.0), "black": (-1.0, 1.0)},
+            "temperature": {"temperature": (1000.0, 40000.0), "mix": (0.0, 1.0)},
+            "hue": {"hue_degrees": (-180.0, 180.0), "saturation": (0.0, 3.0),
+                    "brightness": (-1.0, 1.0)},
+            "color_balance": {
+                "red_shadows": (-1.0, 1.0), "green_shadows": (-1.0, 1.0),
+                "blue_shadows": (-1.0, 1.0), "red_midtones": (-1.0, 1.0),
+                "green_midtones": (-1.0, 1.0), "blue_midtones": (-1.0, 1.0),
+                "red_highlights": (-1.0, 1.0), "green_highlights": (-1.0, 1.0),
+                "blue_highlights": (-1.0, 1.0),
+            },
+        }
+        if effect_type in colour_ranges:
+            allowed = set(colour_ranges[effect_type])
+            if effect_type in {"temperature", "color_balance"}:
+                allowed.add("preserve_lightness")
+            unknown = set(parameters) - allowed
+            if unknown:
+                raise ProjectValidationError(
+                    f"{item_path}.parameters contains unsupported fields: {', '.join(sorted(unknown))}."
+                )
+            for name, (minimum, maximum) in colour_ranges[effect_type].items():
+                default = 6500.0 if name == "temperature" else 1.0 if name == "saturation" else 0.0
+                _number(parameters.get(name, default), f"{item_path}.parameters.{name}",
+                        minimum=minimum, maximum=maximum)
+            if "preserve_lightness" in allowed and "preserve_lightness" in parameters:
+                if not isinstance(parameters["preserve_lightness"], bool):
+                    raise ProjectValidationError(
+                        f"{item_path}.parameters.preserve_lightness must be true or false."
+                    )
 
 
 def validate_project(document: Any) -> dict[str, Any]:

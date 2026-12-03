@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from mlt_engine.renderer import MltRenderError, compile_render_plan, render_project
+from project_model import ProjectValidationError, validate_project
 from project_tool_executor import ProjectToolExecutionError, ProjectToolExecutor
 from tool_registry import ToolValidationError, validate_tool_call
 from test_mlt_renderer import make_project
@@ -62,6 +63,23 @@ class ColourEffectContractTests(unittest.TestCase):
         executor.execute_batch([{"name": "history.undo", "arguments": {}}])
         restored_effects = executor.get_project()["tracks"][0]["clips"][0]["effects"]
         self.assertEqual(restored_effects, before_effects)
+
+    def test_project_model_validates_new_colour_effect_parameters(self):
+        project = make_tool_project()
+        clip = project["tracks"][0]["clips"][0]
+        clip["effects"] = [{
+            "id": "colour-valid", "type": "color_balance",
+            "parameters": {"red_shadows": 0.2, "preserve_lightness": True},
+        }]
+        validate_project(project)
+        for parameters in (
+            {"red_shadows": True},
+            {"red_shadows": 0.2, "remote_url": "https://example.invalid/lut.cube"},
+            {"red_shadows": 1.2},
+        ):
+            clip["effects"][0]["parameters"] = parameters
+            with self.subTest(parameters=parameters), self.assertRaises(ProjectValidationError):
+                validate_project(project)
 
     def test_executor_rejects_parameters_from_another_effect_family(self):
         executor = ProjectToolExecutor(make_tool_project())
@@ -164,17 +182,24 @@ class ColourEffectContractTests(unittest.TestCase):
             self.assertLessEqual(max(abs(a - b) for a, b in zip(baseline, neutral)), 3)
 
             cases = [
+                {"id": "brightness", "type": "brightness", "parameters": {"level": 2.0}},
+                {"id": "contrast", "type": "contrast", "parameters": {"value": 2.0}},
+                {"id": "saturation", "type": "saturation", "parameters": {"value": 0.2}},
                 {"id": "exposure", "type": "exposure", "parameters": {"exposure": 2.0, "black": 0}},
                 {"id": "temperature", "type": "temperature", "parameters": {"temperature": 12000, "mix": 1, "preserve_lightness": True}},
                 {"id": "hue", "type": "hue", "parameters": {"hue_degrees": 120, "saturation": 1, "brightness": 0}},
-                {"id": "balance", "type": "color_balance", "parameters": {"red_midtones": 0.6, "preserve_lightness": True}},
+                {"id": "balance", "type": "color_balance", "parameters": {
+                    "red_shadows": 1.0, "red_midtones": 1.0, "red_highlights": 1.0,
+                    "preserve_lightness": False,
+                }},
             ]
             for effect in cases:
                 with self.subTest(effect=effect["type"]):
                     changed = render_and_sample(effect, "changed-" + effect["type"])
                     self.assertGreater(
                         max(abs(a - b) for a, b in zip(baseline, changed)), 3,
-                        effect["type"] + " must change decoded output pixels",
+                        effect["type"] + " must change decoded output pixels; baseline="
+                        + str(baseline) + ", changed=" + str(changed),
                     )
 
 if __name__ == "__main__":
