@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { inspectStaticStickerImage } from "../src/index.js";
+import worker, { inspectStaticStickerImage, inspectCubeLut } from "../src/index.js";
 
 
 test("health endpoint is public", async () => {
@@ -2106,4 +2106,55 @@ test("failed callbacks cannot persist a successful output quality receipt", asyn
   );
   assert.equal(response.status, 400);
   assert.equal(writes, 0);
+});
+
+
+function cubeFixture(size = 2) {
+  return new TextEncoder().encode([
+    'TITLE "worker fixture"',
+    `LUT_3D_SIZE ${size}`,
+    "DOMAIN_MIN 0 0 0",
+    "DOMAIN_MAX 1 1 1",
+    ...Array.from({ length: size ** 3 }, () => "0 0 0"),
+    ""
+  ].join("\\n"));
+}
+
+test("Worker cube LUT validator accepts a valid bounded 3D LUT", () => {
+  const parsed = inspectCubeLut(cubeFixture());
+  assert.equal(parsed.size, 2);
+  assert.equal(parsed.title, "worker fixture");
+  assert.equal(parsed.entry_count, 8);
+});
+
+test("Worker cube LUT validator rejects malformed, binary and unsupported LUTs", () => {
+  const valid = cubeFixture();
+  for (const bytes of [
+    new Uint8Array([0, 76, 85, 84]),
+    new TextEncoder().encode('LUT_1D_SIZE 2\\n'),
+    new TextEncoder().encode('LUT_3D_SIZE 2\\n0 0 0\\n'),
+    new TextEncoder().encode('LUT_3D_SIZE 2\\nnan 0 0\\n' + '0 0 0\\n'.repeat(7)),
+    new TextEncoder().encode('LUT_3D_SIZE 2\\n' + '0 0 0\\n'.repeat(9))
+  ]) {
+    assert.throws(() => inspectCubeLut(bytes));
+  }
+  assert.equal(inspectCubeLut(valid).entry_count, 8);
+});
+
+test("LUT import rejects malformed .cube bytes before private storage is contacted", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.test/api/v1/jobs/" + "d".repeat(32) + "/assets", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-app-token",
+        "X-File-Name": "bad.cube",
+        "X-File-Size": "15",
+        "X-Media-Type": "lut",
+        "Content-Type": "text/plain"
+      },
+      body: "LUT_3D_SIZE 2\\n0 0 0\\n"
+    }),
+    { APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "placeholder" }
+  );
+  assert.equal(response.status, 400);
 });

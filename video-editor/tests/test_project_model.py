@@ -680,3 +680,26 @@ def test_asset_storage_keys_reject_ascii_control_characters(control_code):
     project["assets"][0]["storage_key"] = "private/" + chr(control_code) + "asset.png"
     with pytest.raises(ProjectValidationError, match="storage_key"):
         validate_project(project)
+
+
+def test_cube_lut_is_a_registered_project_asset_with_a_strict_extension_and_size():
+    project = sample_project()
+    project["assets"].append({
+        "id": "look-lut",
+        "media_type": "lut",
+        "file_name": "cinematic.cube",
+        "storage_key": "private/projects/project-demo/cinematic.cube",
+        "size_bytes": 4096,
+    })
+    validated = validate_project(project)
+    assert validated["assets"][-1]["media_type"] == "lut"
+
+    for changes in (
+        {"file_name": "cinematic.txt"},
+        {"size_bytes": 16 * 1024 * 1024 + 1},
+        {"duration_us": 1000},
+    ):
+        invalid = copy.deepcopy(project)
+        invalid["assets"][-1].update(changes)
+        with pytest.raises(ProjectValidationError, match="LUT|lut|cube"):
+            validate_project(invalid)
