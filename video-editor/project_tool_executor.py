@@ -2853,6 +2853,15 @@ class ProjectToolExecutor:
                     )
             else:
                 raise ProjectToolExecutionError("This clip kind does not support effects.")
+            if effect_type == "lut3d":
+                lut_asset_id = parameters.get("asset_id")
+                registered_lut = next(
+                    (asset for asset in project.get("assets", [])
+                     if asset.get("id") == lut_asset_id and asset.get("media_type") == "lut"),
+                    None,
+                )
+                if registered_lut is None:
+                    raise ProjectToolExecutionError("LUT effects must reference a registered project LUT asset.")
             self._validate_effect_parameters(effect_type, parameters, clip["duration_us"])
             effect = {
                 "id": _new_id("effect"),
