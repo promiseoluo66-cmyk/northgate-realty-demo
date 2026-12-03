@@ -25,7 +25,7 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 
 **Separate acceptance gate after the offline stages:** hosted Worker/D1/private-media lifecycle tests and actual Android-device tests remain outstanding. They require a user-approved test/deployment environment. Production deployment, merge to `main`, publication and release are not included in these stages and still require explicit approval.
 
-**Current position:** Stage A has passed offline/code acceptance on final branch head `4dbafa98e517f6d080c396f9a225a28976ad869e`. Task 3.6 and regression coverage for 3.1–3.5 are verified by fresh green Actions run #46946810034: 503 Python tests, 134 Node tests, 0 failures/skips; Blender real 3D integration was available; JS syntax and D1 migration checks passed. Task 3.5's documented viewport/interpolation enhancements remain deferred. Stage B is now eligible to begin its task-specific design/approval phase; Tasks 3.7–3.14 are not implemented.
+**Current position:** Stage A (Tasks 3.1–3.6) has passed offline/code acceptance. Task 3.7, the first Stage B task, is now `offline_ci_passed_with_deferred_scope` on final branch head `d4f4aac1cce99af4568410798b4d5a4182426255`. GitHub Actions run [#605](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47053688734) passed on that exact head: 512 Python tests, 135 Node/Studio/Worker tests, real MLT transition/chroma rendering under Xvfb, Blender integration available, JavaScript checks and D1 migration validation. Task 3.7's blend modes, geometric masks and chroma spill suppression remain deferred; hosted Worker/private-media and physical Android acceptance also remain separate gates. Task 3.8 is the next task eligible for its own design and approval; Tasks 3.8–3.14 are not implemented.
 
 ---
 
@@ -39,7 +39,7 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 | 3.4 | Project Quality and Recovery | **offline_ci_passed** | Added bounded authenticated video/audio technical receipts, SHA-256 project/history checkpoint integrity, one-time legacy baselines, fail-closed reads/edit/recovery, revision-safe project/media updates and Studio quality/recovery status. CI #463 passed 468 Python tests, 127 Node/Studio/Worker tests, JavaScript syntax and all D1 migrations. Hosted/Android acceptance remains deferred. |
 | 3.5 | Advanced Transform and Animation | **offline_ci_passed_with_deferred_enhancements** | 2D cinematic transform controls plus genuine Blender 3D scene/camera-path rendering and timeline clip insertion. CI #481: 481 Python, 133 Node, 0 skipped; JS checks and D1 migrations passed. Dedicated draggable 3D viewport and spline/eased 3D camera interpolation deferred; hosted/Android acceptance also deferred. |
 | 3.6 | Speed and Time Editing | **offline_ci_passed** | Constant-speed duration recalculation, linked AV speed curves, pitch preservation/shift control and Studio freeze-frame hold; final-head CI #46946810034 passed (503 Python, 134 Node, 0 skipped/failures, Blender integration available, JS/D1 checks green) |
-| 3.7 | Transitions and Compositing | **in_progress** | Approved plan; safe transition update/remove operations, mobile controls and advanced chroma parameters added. Final tests/render verification pending. |
+| 3.7 | Transitions and Compositing | **offline_ci_passed_with_deferred_scope** | Transition add/update/remove, mobile controls and advanced RGB `avfilter.colorkey` chroma path with conditional RGBA frame negotiation. Run #605 passed on final head `d4f4aac1`: 512 Python, 135 Node, real wipe/chroma render tests, Blender, JS and D1 checks. Blend modes, geometric masks and spill suppression deferred; hosted/Android acceptance remains open. |
 | 3.8 | Professional Colour Editing | not_started | Exposure, temperature, HSL, colour curves, wheels, LUTs and advanced corrections |
 | 3.9 | Advanced Audio Studio | not_started | Waveform display, beat grids, voiceover recording, audio sync and voice effects |
 | 3.10 | Graphics and Asset Library | not_started | Editable graphics, reusable templates, licensed assets and brand kits |
@@ -48,15 +48,20 @@ This grouping preserves the existing Task 3.6–3.14 IDs and approved scopes. It
 | 3.13 | Cloud Projects and Collaboration | not_started | Cross-device synchronisation, review links, version conflicts and shared workspaces |
 | 3.14 | Final Stage 3 Integration and Acceptance | not_started | Cross-feature testing, security audit, generated-media verification and final records |
 
-## Task 3.7 — Transitions and Compositing (in progress)
+## Task 3.7 — Transitions and Compositing
 
-- User approved the design and test-first implementation plan on 2026-12-02.
-- Plan: `docs/superpowers/plans/2026-12-02-task-3-7-transitions-compositing.md`.
-- Implemented to date: registered `timeline.update_transition` and `timeline.remove_transition` operations with fail-closed parameter validation and undoable project mutations; added phone-sized Studio controls for transition add/update/remove; added advanced chroma `similarity`/`blend` controls using FFmpeg's documented `avfilter.chromakey` path while preserving the existing MLT chroma route as default.
-- Added regression coverage for transition lifecycle, advanced chroma parameter validation/render-plan compilation and Studio controls.
-- Current code/test head: `3813079576d99c0596d4537d5d180096951bc0ef`; documentation reconciliation follows.
-- **Not accepted yet:** final CI status and generated-media chroma integration have not been confirmed. Blend-mode and shape-mask implementations remain subject to installed-filter discovery and real-render verification; do not claim they are complete.
-- No merge, deployment, release or changes to `main`; hosted and Android acceptance remain deferred.
+**Status:** `offline_ci_passed_with_deferred_scope`  
+**Verified branch head:** `d4f4aac1cce99af4568410798b4d5a4182426255`  
+**Verification:** [GitHub Actions run #605](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47053688734) — success on the exact branch head.
+
+- User approved the design and test-first implementation plan on 2026-12-02. Plan: `docs/superpowers/plans/2026-12-02-task-3-7-transitions-compositing.md`.
+- Added registered `timeline.update_transition` and `timeline.remove_transition` operations with fail-closed validation and undoable mutations; added phone-sized Studio controls for transition add/update/remove.
+- Advanced chroma exposes bounded `similarity` and `blend` controls. The verified advanced path uses RGB `avfilter.colorkey` and requests RGBA MLT frames only when that effect is present; normal output encoding remains `yuv420p`. The previous YUV `avfilter.chromakey` path discarded alpha before compositing and is not used for the advanced path.
+- Real-render coverage verifies horizontal wipe output and advanced chroma transparency over a lower video track using pixel-level assertions. CI runs the MLT suite under Xvfb to provide the display required by the installed composite fallback.
+- Final run #605 passed **512 Python tests** and **135 Node/Studio/Worker tests**, with zero failures. Blender 4.0.2 integration was available; JavaScript checks and all D1 migration validations passed.
+- **Deferred scope:** blend modes, geometric shape masks and chroma spill suppression are not implemented or exposed. They require separate supported-filter investigation and real-render acceptance before being added.
+- **Separate acceptance gates:** hosted Worker/D1/private-media lifecycle and real Android-device interaction/download remain untested and deferred. This status is offline/code acceptance only.
+- No merge, deployment, release or changes to `main`.
 
 ## Task 3.1 — Project and Media Management
 
