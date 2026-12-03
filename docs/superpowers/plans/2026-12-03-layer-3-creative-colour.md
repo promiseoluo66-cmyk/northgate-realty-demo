@@ -25,6 +25,7 @@ The accepted Layer 1/2 colour effects use the canonical effect stack and MLT ren
 **Status:** complete  
 **Implementation head:** e911449d0a39205f5e84fc7514b3fecf8ab618cf  
 **Verification:** [GitHub Actions run #635](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47147008130) — 536 Python tests, 141 Node/Studio/Worker tests, filter probes, Blender integration, JavaScript checks and D1 migrations passed.
+
 1. Inspect existing upload/import routes, project asset registration, private storage and asset download code.
 2. Add tests first for valid .cube parsing and malformed, oversized, binary, NUL, duplicate-header, missing-header, invalid-size, non-finite, wrong-entry-count and unsupported-directive cases.
 3. Implement a strict parser with explicit byte, line, dimension and entry limits.
