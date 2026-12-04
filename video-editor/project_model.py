@@ -279,7 +279,7 @@ def _validate_effects(
             size = _integer(parameters.get("size", 5), f"{item_path}.parameters.size", minimum=3, maximum=23)
             if size % 2 == 0:
                 raise ProjectValidationError(f"{item_path}.parameters.size must be odd.")
-        elif effect_type == "curves";
+        elif effect_type == "curves":
             if not parameters or set(parameters) - {"master", "red", "green", "blue"}:
                 raise ProjectValidationError(f"{item_path}.parameters must contain supported curve channels.")
             for channel, curve in parameters.items():
