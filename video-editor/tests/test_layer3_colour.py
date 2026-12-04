@@ -127,7 +127,7 @@ class LayerThreeColourPixelTests(unittest.TestCase):
             for blue, green, red in itertools.product((0, 1), repeat=3):
                 rows.append(f"{1-red} {green} {blue}")
             lut_path.write_text(
-                "TITLE \"Invert red channel\"\\nLUT_3D_SIZE 2\\n" + "\\n".join(rows) + "\\n",
+                "TITLE \"Invert red channel\"\nLUT_3D_SIZE 2\n" + "\n".join(rows) + "\n",
                 encoding="utf-8",
             )
             output = filtered(f"lut3d=file='{lut_path.as_posix()}':interp=tetrahedral")
