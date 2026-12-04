@@ -1301,7 +1301,12 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
             filter_instance.set("key", effect["key"])
             filter_instance.set("variance", effect["variance"])
         elif service == "avfilter.geq":
-            filter_instance.set("av.alpha", effect["alpha_expression"])
+            # geq requires a colour-plane expression before it will initialise.
+            # Preserve each YUV plane and modify only alpha for the mask.
+            filter_instance.set("av.lum_expr", "lum(X,Y)")
+            filter_instance.set("av.cb_expr", "cb(X,Y)")
+            filter_instance.set("av.cr_expr", "cr(X,Y)")
+            filter_instance.set("av.alpha_expr", effect["alpha_expression"])
         elif service == "avfilter.despill":
             filter_instance.set("av.type", effect["spill_type"])
             filter_instance.set("av.mix", effect["mix"])
