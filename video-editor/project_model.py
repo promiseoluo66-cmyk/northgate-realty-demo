@@ -254,6 +254,30 @@ def _validate_effects(
                           "range_saturation": (-1.0, 1.0),
                           "range_intensity": (-1.0, 1.0)},
         }
+        if effect_type == "geometric_mask":
+            allowed = {"shape", "center_x", "center_y", "width", "height", "softness", "invert"}
+            if set(parameters) - allowed or parameters.get("shape") not in {"circle", "rectangle"}:
+                raise ProjectValidationError(f"{item_path}.parameters has unsupported geometric mask settings.")
+            _number(parameters.get("center_x", 0.5), f"{item_path}.parameters.center_x", minimum=0, maximum=1)
+            _number(parameters.get("center_y", 0.5), f"{item_path}.parameters.center_y", minimum=0, maximum=1)
+            _number(parameters.get("width", 0.5), f"{item_path}.parameters.width", minimum=0.001, maximum=1)
+            _number(parameters.get("height", 0.5), f"{item_path}.parameters.height", minimum=0.001, maximum=1)
+            _number(parameters.get("softness", 0.0), f"{item_path}.parameters.softness", minimum=0, maximum=0.2)
+            if "invert" in parameters and not isinstance(parameters["invert"], bool):
+                raise ProjectValidationError(f"{item_path}.parameters.invert must be boolean.")
+        elif effect_type == "chroma":
+            allowed = {"key", "variance", "similarity", "blend", "spill_suppression", "spill_type"}
+            if set(parameters) - allowed:
+                raise ProjectValidationError(f"{item_path}.parameters contains unsupported chroma fields.")
+            key = parameters.get("key", "#00ff00")
+            if not isinstance(key, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", key):
+                raise ProjectValidationError(f"{item_path}.parameters.key must be #RRGGBB.")
+            _number(parameters.get("variance", 0.15), f"{item_path}.parameters.variance", minimum=0, maximum=1)
+            _number(parameters.get("similarity", 0.01), f"{item_path}.parameters.similarity", minimum=0.00001, maximum=1)
+            _number(parameters.get("blend", 0.0), f"{item_path}.parameters.blend", minimum=0, maximum=1)
+            _number(parameters.get("spill_suppression", 0.0), f"{item_path}.parameters.spill_suppression", minimum=0, maximum=1)
+            if parameters.get("spill_type", "green") not in {"green", "blue"}:
+                raise ProjectValidationError(f"{item_path}.parameters.spill_type must be green or blue.")
         if effect_type == "lut3d":
             if set(parameters) - {"asset_id", "interpolation"}:
                 raise ProjectValidationError(f"{item_path}.parameters contains unsupported LUT fields.")
@@ -497,6 +521,11 @@ def validate_project(document: Any) -> dict[str, Any]:
         track_type = _string(track.get("type"), f"{track_path}.type", max_length=20)
         if track_type not in _TRACK_TYPES:
             raise ProjectValidationError(f"{track_path}.type is unsupported.")
+        blend_mode = track.get("blend_mode", "normal")
+        if blend_mode not in {"normal", "multiply", "screen", "overlay", "darken", "lighten", "difference"}:
+            raise ProjectValidationError(f"{track_path}.blend_mode is unsupported.")
+        if track_type not in {"video", "overlay"} and blend_mode != "normal":
+            raise ProjectValidationError(f"{track_path}.blend_mode is only valid on visual tracks.")
         _string(track.get("name"), f"{track_path}.name", max_length=80)
         track_order = _integer(track.get("order"), f"{track_path}.order", minimum=0)
         if track_order in track_orders:

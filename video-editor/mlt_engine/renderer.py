@@ -717,6 +717,23 @@ def _validate_effects(
                 mapped[{"hue_degrees":"hue","range_saturation":"saturation","range_intensity":"intensity"}[name]] = float(value)
             mapped["colors"] = names[parameters["color_range"]]
             accepted.append({"type": "avfilter.huesaturation", **mapped})
+        elif effect_type == "geometric_mask":
+            shape = parameters.get("shape", "circle")
+            cx, cy = float(parameters.get("center_x", 0.5)), float(parameters.get("center_y", 0.5))
+            width, height = float(parameters.get("width", 0.5)), float(parameters.get("height", 0.5))
+            softness = float(parameters.get("softness", 0.0))
+            invert = bool(parameters.get("invert", False))
+            if shape == "circle":
+                distance = f"sqrt(((X-W*{cx:.8f})/(W*{width/2:.8f}))^2+((Y-H*{cy:.8f})/(H*{height/2:.8f}))^2)"
+            else:
+                distance = f"max(abs((X-W*{cx:.8f})/(W*{width/2:.8f})),abs((Y-H*{cy:.8f})/(H*{height/2:.8f})))"
+            if softness > 0:
+                coverage = f"clip((1-{distance})/{softness:.8f}+0.5,0,1)"
+            else:
+                coverage = f"if(lte({distance},1),1,0)"
+            if invert:
+                coverage = f"(1-({coverage}))"
+            accepted.append({"type": "avfilter.geq", "alpha_expression": f"alpha(X,Y)*({coverage})"})
         elif effect_type == "lut3d":
             if set(parameters) - {"asset_id", "interpolation"}:
                 raise MltRenderError("lut3d contains unsupported parameters.")
@@ -800,6 +817,11 @@ def _validate_effects(
                 raise MltRenderError("chroma.variance must be a number.")
             if not math.isfinite(float(variance)) or not 0.0 <= float(variance) <= 1.0:
                 raise MltRenderError("chroma.variance must be between 0 and 1.")
+            spill = parameters.get("spill_suppression", 0.0)
+            spill_type = parameters.get("spill_type", "green")
+            if spill:
+                accepted.append({"type": "avfilter.despill", "spill_type": spill_type,
+                                "mix": float(spill), "expand": 0.0})
             if "similarity" in parameters or "blend" in parameters:
                 similarity = parameters.get("similarity", 0.01)
                 blend = parameters.get("blend", 0.0)
@@ -1218,6 +1240,7 @@ def compile_render_plan(
                 "visible": bool(track.get("visible", True)),
                 "audio_gain_db": float(track.get("audio_gain_db", 0)),
                 "audio_pan": float(track.get("audio_pan", 0)),
+                "blend_mode": track.get("blend_mode", "normal"),
                 "clips": planned_clips,
                 "transitions": transitions_by_track[track["id"]],
             })
@@ -1277,6 +1300,12 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
         elif service == "chroma":
             filter_instance.set("key", effect["key"])
             filter_instance.set("variance", effect["variance"])
+        elif service == "avfilter.geq":
+            filter_instance.set("av.alpha", effect["alpha_expression"])
+        elif service == "avfilter.despill":
+            filter_instance.set("av.type", effect["spill_type"])
+            filter_instance.set("av.mix", effect["mix"])
+            filter_instance.set("av.expand", effect["expand"])
         elif service == "avfilter.colorkey":
             filter_instance.set("av.color", effect["color"])
             filter_instance.set("av.similarity", effect["similarity"])
@@ -2784,6 +2813,13 @@ def render_project(
             raise MltRenderError(
                 "Neither the MLT qtblend nor composite video transition is installed."
             )
+        blend_modes = {"normal": 0, "multiply": 13, "screen": 14, "overlay": 15,
+                       "darken": 16, "lighten": 17, "difference": 22}
+        selected_blend = plan["tracks"][index]["blend_mode"]
+        if selected_blend != "normal":
+            if transition.get("mlt_service") != "qtblend":
+                raise MltRenderError("Non-normal track blend modes require the MLT qtblend compositor.")
+            transition.set("compositing", blend_modes[selected_blend])
         transition.set("progressive", 1)
         transition.set("in", 0)
         # Stop compositing when the upper track's final clip ends. An MLT
@@ -2820,7 +2856,7 @@ def render_project(
     # an advanced chroma effect needs its alpha channel preserved to the
     # multi-track compositor. The encoded file remains yuv420p below.
     requires_rgba = any(
-        effect.get("type") == "avfilter.colorkey"
+        effect.get("type") in {"avfilter.colorkey", "avfilter.geq"}
         for track in plan["tracks"]
         for clip in track["clips"]
         for effect in clip.get("effects", [])

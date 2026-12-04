@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mlt_engine.renderer import compile_render_plan
 from project_model import ProjectValidationError, validate_project
-from tests.test_mlt_renderer import make_project
+from test_mlt_renderer import make_project
 
 
 class Task37DeferredCompositingTests(unittest.TestCase):
