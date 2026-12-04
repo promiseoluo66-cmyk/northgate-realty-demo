@@ -677,7 +677,7 @@ test("Layer 3 creative colour effects and project-local custom presets are wired
   ]) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(studioScript, /const colourPresetStorageKey=\(\)=>"video-editor-colour-presets:"\+\(currentProject\?\.id\|\|"no-project"\)/);
   assert.match(studioScript, /localStorage\.setItem\(colourPresetStorageKey\(\),JSON\.stringify\(saved\)\)/);
-  assert.match(studioScript, /localStorage\.getItem\(colourPresetStorageKey\(\)\|\|"\{\}"\)/);
+  assert.match(studioScript, /localStorage\.getItem\(colourPresetStorageKey\(\)\)\|\|"\{\}"\);
   assert.match(studioScript, /effect\.enabled!==false/);
   assert.match(studioScript, /effects\.length>20/);
   assert.match(studioScript, /not synced to other devices/);
