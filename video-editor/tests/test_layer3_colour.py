@@ -1,4 +1,7 @@
 """Layer 3 creative colour contracts and render-plan regression tests."""
+import importlib.util
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -132,3 +135,120 @@ class LayerThreeColourPixelTests(unittest.TestCase):
             )
             output = filtered(f"lut3d=file='{lut_path.as_posix()}':interp=tetrahedral")
             self.assertNotEqual(output, source)
+
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("mlt7") is not None
+    and shutil.which("ffmpeg")
+    and shutil.which("ffprobe"),
+    "The real MLT/FFmpeg runtime is required for editor render integration.",
+)
+class LayerThreeColourRenderIntegrationTests(unittest.TestCase):
+    """Exercise creative colour effects through the real editor renderer."""
+
+    def test_creative_colour_effects_change_pixels_in_real_editor_render(self):
+        import itertools
+
+        from mlt_engine.renderer import render_project
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.mp4"
+            baseline_output = root / "baseline.mp4"
+            effected_output = root / "creative-colour.mp4"
+
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=2",
+                "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
+            ], check=True, capture_output=True, text=True, timeout=120)
+
+            project = make_project(root)
+            project["assets"][0].update({
+                "size_bytes": source.stat().st_size,
+                "duration_us": 2_000_000,
+            })
+            clip = project["tracks"][0]["clips"][0]
+            clip.update({
+                "duration_us": 2_000_000,
+                "source_out_us": 2_000_000,
+            })
+
+            # First render the unmodified project through the same editor path.
+            baseline_receipt = render_project(
+                project, root, baseline_output, timeout_seconds=120
+            )
+            self.assertTrue(baseline_receipt["ok"])
+            self.assertGreater(baseline_output.stat().st_size, 0)
+
+            # A registered project LUT is required; the effect never receives
+            # a user-supplied path. Entries use the standard red-fastest order.
+            lut_path = root / "invert-red.cube"
+            rows = [
+                f"{1 - red} {green} {blue}"
+                for blue, green, red in itertools.product((0, 1), repeat=3)
+            ]
+            lut_path.write_text(
+                'TITLE "Invert red channel"\\n'
+                "LUT_3D_SIZE 2\\n" + "\\n".join(rows) + "\\n",
+                encoding="utf-8",
+            )
+            project["assets"].append({
+                "id": "registered-colour-lut",
+                "media_type": "lut",
+                "file_name": lut_path.name,
+                "storage_key": lut_path.name,
+                "size_bytes": lut_path.stat().st_size,
+            })
+            clip["effects"] = [
+                {
+                    "id": "lut-invert-red",
+                    "type": "lut3d",
+                    "parameters": {
+                        "asset_id": "registered-colour-lut",
+                        "interpolation": "tetrahedral",
+                    },
+                },
+                {
+                    "id": "grain",
+                    "type": "film_grain",
+                    "parameters": {"strength": 24, "seed": 7},
+                },
+                {
+                    "id": "vignette",
+                    "type": "vignette",
+                    "parameters": {"angle": 0.8},
+                },
+                {
+                    "id": "sharpen",
+                    "type": "sharpen",
+                    "parameters": {"amount": 1.0, "size": 5},
+                },
+            ]
+
+            effected_receipt = render_project(
+                project, root, effected_output, timeout_seconds=120
+            )
+            self.assertTrue(effected_receipt["ok"])
+            self.assertGreater(effected_output.stat().st_size, 0)
+
+            def decoded_frame(path):
+                result = subprocess.run([
+                    "ffmpeg", "-hide_banner", "-loglevel", "error",
+                    "-ss", "1.0", "-i", str(path),
+                    "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+                ], check=True, capture_output=True, timeout=60)
+                self.assertEqual(len(result.stdout), 320 * 240 * 3)
+                return result.stdout
+
+            baseline_pixels = decoded_frame(baseline_output)
+            effected_pixels = decoded_frame(effected_output)
+            changed = sum(
+                left != right
+                for left, right in zip(baseline_pixels, effected_pixels)
+            )
+            self.assertGreater(
+                changed, 1000,
+                "The actual editor render must apply the creative colour effect stack.",
+            )
