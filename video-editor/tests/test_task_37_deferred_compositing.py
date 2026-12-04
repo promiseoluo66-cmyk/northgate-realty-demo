@@ -153,7 +153,7 @@ class Task37RealRenderAcceptanceTests(unittest.TestCase):
         subprocess.run([
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
             "-f", "lavfi", "-i",
-            "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=80:y=60:w=160:h=120:color=0x80ff00:t=fill",
+            "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=80:y=60:w=160:h=120:color=0xc0ff00:t=fill",
             "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
         ], check=True, capture_output=True, timeout=120)
         self.project["assets"][0].update({
