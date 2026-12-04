@@ -106,7 +106,7 @@ The complete per-feature status is in the JSON catalogue. These are the most imp
 | P1 | Visual inspection and reference review | Technical probing and scene candidates exist; visual evidence/review comparison is missing | Frame/contact sheets, sampled video review, source-to-output comparison and recorded human/model decisions |
 | P1 | Quality receipts and render loop | Technical checks and job metadata exist; complete provenance/review/retry loop is incomplete | Immutable input/output hashes, detailed quality receipt, review checkpoint and bounded retry/re-render tests |
 | P1 | Stabilisation, masks and blend modes | Not implemented as complete user-facing operations | Licence-reviewed backend, typed schemas, safe parameters and real output-frame tests |
-| P1 | Colour grading and LUTs | Basic brightness/contrast/saturation only | White balance, HSL, curves, wheels, LUT parser and reference colour tests |
+| P1 | Colour grading and LUTs | Core correction, temperature, hue/HSL, curves, vibrance, project-managed .cube LUTs, grain, vignette, sharpening and reusable project-scoped presets implemented | Colour wheels/scopes, HDR/10-bit grading, ACES/OCIO and representative human-reviewed grading references |
 | P1 | Audio intelligence | Gain/fades/volume keyframes and signal measurements exist | Word-level ASR, waveform, beat detection, audio sync, ducking and transcript-aware cuts |
 | P1 | Rich effects/transitions | Small allowlisted effect set and two transitions | Effect/transition catalogue with per-filter dependency/licence checks and render fixtures |
 | P2 | Media intelligence | Project media listing and technical detection exist | Transcript/visual indexing, semantic search, thumbnails, proxy generation and missing-media recovery |
@@ -214,7 +214,7 @@ Still required:
 - Shape masks, feathering, animated masks, blend modes, opacity/compositing and full chroma-key controls.
 - Expand transitions beyond the tested dissolve and horizontal wipe.
 - Stabilisation with motion/edge-crop review and safe failure handling.
-- Exposure, temperature/tint, HSL, curves, colour wheels, highlights/shadows, grain, vignette, sharpening and .cube LUT support.
+- **Task 3.8 delivered:** exposure/temperature, hue/HSL, curves, vibrance, validated project-managed .cube LUTs, film grain, vignette, sharpening and reusable browser-local project presets. CI #654 passed 544 Python and 142 Node/Studio/Worker tests, including a real MLT colour render pixel comparison. Colour wheels/scopes, HDR/10-bit, ACES/OCIO and cross-device preset sync remain outside this task.
 - Effect preview plus rendered-pixel regression fixtures.
 
 **Exit test:** Each effect, transition and grade is verified on generated media and representative clips, with bounded parameters and before/after visual checks.

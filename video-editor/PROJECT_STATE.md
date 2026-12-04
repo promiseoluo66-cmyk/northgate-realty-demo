@@ -18,16 +18,15 @@
 | 3.5 — Advanced Transform and Animation | `offline_ci_passed_with_deferred_enhancements` | Verified 2D cinematic transform/camera presets and genuine Blender 3D scene/camera-path rendering. CI #481 passed 481 Python tests, 133 Node tests, 0 skipped, JavaScript checks and D1 migrations. Dedicated interactive 3D viewport and eased/spline camera interpolation remain future enhancements; current Studio authors the validated scene through JSON and previews the rendered timeline clip. |
 | 3.6 — Speed and Time Editing | `offline_ci_passed` | Final-head CI #46946810034 passed 503 Python and 134 Node tests, with Blender integration, JS and D1 checks green. |
 | 3.7 — Transitions and Compositing | `offline_ci_passed_with_deferred_scope` | Final-head CI #605 passed 512 Python and 135 Node tests; real MLT wipe and pixel-level chroma transparency renders, Blender, JS and D1 checks passed. Blend modes, geometric masks, spill suppression, hosted acceptance and Android acceptance remain deferred. |
-| 3.8 — Professional Colour Editing | `layer_3_l1_offline_ci_passed` | Layers 1 and 2 remain accepted. Layer 3.1 adds strict .cube parsing, project LUT asset validation, bounded authenticated private import through the existing asset route, revision/checkpoint/undo persistence, and runner-side revalidation. CI #635 passed 536 Python and 141 Node/Studio/Worker tests (0 failures, 0 skips), FFmpeg filter probes, Blender integration, JavaScript checks and D1 migrations. LUT effect/rendering, grain, vignette, sharpening and presets remain for Layer 3.2–3.6. |
+| 3.8 — Professional Colour Editing | `offline_ci_passed` | Complete LUT, grain, vignette, sharpening and preset implementation. CI #654 passed 544 Python tests, 142 Node/Studio/Worker tests (0 failures, 0 skips), real MLT render integration, filter probes, Blender integration, JavaScript checks and D1 migrations. Custom presets are project-scoped in browser storage; cross-device sync is not included. |
 
 ## Current task
 
-**Current:** Task 3.8 — Professional Colour Editing — Layers 1 and 2 and Layer 3.1 are implemented and offline-CI accepted. Final Layer 3.1 head [e911449](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/commit/e911449d0a39205f5e84fc7514b3fecf8ab618cf), CI run [#635](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47147008130) passed 536 Python and 141 Node/Studio/Worker tests (0 failures, 0 skips), FFmpeg filter probes, Blender integration, JavaScript checks and D1 migrations. Next is Layer 3.2 — LUT effect and renderer. See `docs/superpowers/specs/2026-12-03-layer-3-creative-colour-design.md` and `docs/superpowers/plans/2026-12-03-layer-3-creative-colour.md`.
+**Current:** Task 3.8 — Professional Colour Editing — complete on `video-editor-lab`. Implementation code head [`eb23071`](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/commit/eb23071aa369f0c0127c832f9beadc83fe756edc) passed [GitHub Actions run #654](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47244789425): 544 Python tests, 142 Node/Studio/Worker tests (0 failures, 0 skips), filter probes, Blender integration, JavaScript checks and D1 migrations. The real MLT render integration test compares decoded pixels from a baseline render with a render containing a registered .cube LUT, film grain, vignette and sharpening.
 
-Task 3.7 passed offline/code acceptance with deferred scope on video-editor-lab head d4f4aac1cce99af4568410798b4d5a4182426255; Actions #605 passed 512 Python and 135 Node/Studio/Worker tests, real MLT wipe/chroma pixel renders, Blender integration, JS checks and D1 migrations. Documentation follow-up #607 passed.
+Custom colour presets are saved in browser `localStorage` under the project ID. They survive reloads in that browser, are refreshed when projects change, save enabled supported effects only, and are capped at 20 effects. Applying a preset expands into ordinary validated `effect.add` operations in the canonical effect stack, so the application is undoable. Presets do not sync across devices or browsers.
 
-Task 3.8 Layers 1 and 2 and Layer 3.1 are implemented on `video-editor-lab`. Layer 2 reuses the canonical ordered effect stack and MLT/FFmpeg renderer. Layer 3.1 adds strict Python and Worker-side .cube validation, 16 MiB bounded streaming import through the existing authenticated asset route, project asset type/extension/size rules, private Release storage, revision/checkpoint/undo persistence, and runner-side validation of the downloaded private asset. The renderer still does not apply LUTs; that is Layer 3.2. CI #635 passed 536 Python tests and 141 Node/Studio/Worker tests (0 failures, 0 skips), filter probes, Blender integration, JavaScript checks and D1 migrations. Grain, vignette, sharpening and presets remain deferred to Layer 3.3–3.6. Live Worker/D1/private-media and physical Android acceptance remain separate outstanding gates.
-
+Task 3.8 is complete for offline/code acceptance. Live Cloudflare Worker/D1/private Release-asset acceptance and physical Android interaction/download acceptance remain deferred. Stage 3 as a whole remains in progress; this update does not mark the entire Stage 3 complete.
 ## Task 3.6 implementation notes
 
 - Constant speed changes preserve the source in/out range and calculate a frame-aligned duration. If the exact requested rate cannot fit the project frame grid, the operation returns the closest representable rate. Linked video/audio clips can be synchronized atomically; incompatible groups, locked tracks and timeline overlaps fail without partial edits.
@@ -103,42 +102,43 @@ Task 3.8 Layers 1 and 2 and Layer 3.1 are implemented on `video-editor-lab`. Lay
 - No merge, deployment, release, publication, paid service, billing activation or secret change occurred. `main` remains untouched.
 
 
-## Task 3.8 — Layer 3 Creative Colour Finishing
+## Task 3.8 — Professional Colour Editing
 
-**Status:** layer_3_l1_offline_ci_passed  
-**Branch:** video-editor-lab  
-**Planning baseline head:** 0a5cad082fe75b666e1842c2b5922a44efb7ba30  
-**Layer 3.1 implementation head:** e911449d0a39205f5e84fc7514b3fecf8ab618cf  
-**Verification:** [GitHub Actions run #635](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47147008130) — success.  
-**Scope:** Validated private .cube LUT import/application, film grain, vignette, sharpening and reusable colour presets.  
-**Design:** docs/superpowers/specs/2026-12-03-layer-3-creative-colour-design.md  
-**Implementation plan:** docs/superpowers/plans/2026-12-03-layer-3-creative-colour.md
+**Status:** `offline_ci_passed`  
+**Branch:** `video-editor-lab`  
+**Verified implementation head:** [`eb23071`](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/commit/eb23071aa369f0c0127c832f9beadc83fe756edc)  
+**Verification:** [GitHub Actions run #654](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47244789425) — success.  
+**Design:** `docs/superpowers/specs/2026-12-03-layer-3-creative-colour-design.md`  
+**Plan:** `docs/superpowers/plans/2026-12-03-layer-3-creative-colour.md`
 
-### Layer 3.1 — LUT validation and private asset lifecycle (complete)
+### Implemented
 
-- Added video-editor/cube_lut.py with strict 3D .cube parsing: UTF-8 only, no NUL or BOM, 16 MiB file cap, 512-byte line cap, LUT dimensions 2–65, exact size-cubed RGB entries, finite values bounded to [-16,16], supported TITLE/DOMAIN headers only, and strictly increasing domain ranges.
-- Extended the existing authenticated project asset import route to accept .cube files only as media_type=lut. The Worker reads the request stream with a hard 16 MiB cap, checks declared versus actual byte length, validates before storage, and forces text/plain upload content type.
-- LUTs use the existing private GitHub Release asset mechanism and the existing project revision/checkpoint/undo transaction. Failed project writes clean up the newly uploaded Release asset.
-- Project validation recognizes lut assets only when the filename ends in .cube, size is at most 16 MiB, and no media duration is attached. LUT assets cannot be used as timeline video/audio/image media.
-- The runner revalidates downloaded LUT content before use and rejects symlink or out-of-root storage paths. The LUT renderer/effect is intentionally not implemented until Layer 3.2; effects will reference only registered project asset IDs.
-- Tests cover valid/malformed Python LUT parsing, Worker-side parsing, invalid imports before storage, successful private asset import with revision/undo persistence, and project asset constraints.
+- **LUT lifecycle and safety:** strict bounded .cube parser; authenticated private project asset import; project revision/checkpoint/undo persistence; runner-side byte revalidation; render-root containment; LUT effects reference registered project asset IDs only.
+- **LUT rendering:** MLT resolves the registered asset from the validated project manifest and applies the allowlisted `avfilter.lut3d` filter.
+- **Film grain:** bounded deterministic FFmpeg noise settings; zero strength compiles to no filter.
+- **Vignette:** bounded angle; zero angle compiles to no filter.
+- **Sharpening:** bounded odd kernel size and amount; zero amount compiles to no filter.
+- **Effect lifecycle:** effects remain ordinary validated project effects, preserve stack order, and use the existing undo/redo path.
+- **Presets:** built-in Warm Film, Cool Cinema, Vivid and Soft presets; custom presets are saved per project ID in browser-local storage. Disabled effects are excluded from saved presets; custom presets are limited to 20 effects. Applying them expands to canonical `effect.add` operations and is undoable. Browser-local presets are not synced across devices.
 
-### Layer 3.1 verification
+### Verification
 
-- **536 Python tests passed.**
-- **141 Node/Studio/Worker tests passed; 0 failures and 0 skips.**
-- FFmpeg/MLT filter probes passed for lut3d, noise, vignette and unsharp.
-- Verified filter options include LUT interpolation modes 0–4; noise all_strength 0–100 and all_seed -1..INT_MAX; vignette angle/centre/mode/eval/dither/aspect; and unsharp luma/chroma matrix sizes 3–23 with amounts -2..5.
-- Blender integration, JavaScript checks and all checked-in D1 migrations passed.
-- CI run #635 is on the exact final implementation head e911449d0a39205f5e84fc7514b3fecf8ab618cf.
+- **544 Python tests passed.** This includes a real MLT render integration test that renders a baseline and a second project render containing a registered LUT, grain, vignette and sharpening, then compares decoded output pixels.
+- **142 Node/Studio/Worker tests passed; 0 failed and 0 skipped.**
+- FFmpeg/MLT filter availability and supported option probes passed.
+- Blender integration passed.
+- JavaScript syntax checks passed.
+- All checked-in D1 migrations applied successfully to in-memory SQLite.
+- Neutral grain, vignette and sharpening settings compile to an empty filter list, preserving the identity path.
+- Studio controls and project-scoped preset persistence wiring are covered by Node UI tests.
 
-### Remaining Layer 3 tasks
+### Deferred acceptance
 
-- Layer 3.2: LUT effect, renderer resolution by project asset ID, safe filter compilation, real pixel tests and Studio import/apply UI.
-- Layer 3.3: Film grain.
-- Layer 3.4: Vignette.
-- Layer 3.5: Sharpening.
-- Layer 3.6: Reusable colour presets.
-- Layer 3.7: Final reconciliation and full verification.
+- Live Cloudflare Worker/D1 and private GitHub Release-asset upload acceptance was not performed; no production configuration was changed.
+- Physical Android Studio interaction and download acceptance remain deferred.
+- Custom presets remain browser-local and do not sync to other devices. Server-side or cross-device preset sync is outside this specification's current implementation.
 
-Live Cloudflare Worker/D1/private-media upload and physical Android acceptance remain deferred. No merge, deployment, release, publication, paid service, billing activation or secret change occurred. main remains untouched.
+### Safety record
+
+- `main` remains untouched.
+- No merge, deployment, release, publication, paid service, billing activation, new dependency or secret change was performed.

@@ -4,7 +4,7 @@ Date: 2026-12-03
 Repository: promiseoluo66-cmyk/northgate-realty-demo
 Branch: video-editor-lab
 Parent capability: Stage 3, Task 3.8 — Professional Colour Editing
-Status: Approved for implementation; planning baseline
+Status: Implemented on video-editor-lab; offline CI accepted. Browser-local custom preset persistence is project-scoped and does not sync across devices.
 
 ## Goal
 
@@ -65,3 +65,8 @@ Before implementation, inspect the actual CI FFmpeg/MLT build and probe the exac
 ## Explicitly out of scope
 
 Scopes/waveforms, HDR/10-bit colour pipeline, ACES/OCIO, GPU acceleration, third-party LUT marketplace/downloads, remote LUT URLs, cloud deployment and Android-device acceptance.
+
+
+## Implementation verification — 2026-12-04
+
+The implementation passed [GitHub Actions run #654](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47244789425): 544 Python tests, 142 Node/Studio/Worker tests (0 failures, 0 skips), filter probes, Blender integration, JavaScript checks and D1 migrations. The Python suite includes a real MLT render comparison with a registered LUT, grain, vignette and sharpening. Custom presets are saved in browser-local storage under the project ID; cross-device sync and live Worker/Android acceptance remain outside the verified scope.
