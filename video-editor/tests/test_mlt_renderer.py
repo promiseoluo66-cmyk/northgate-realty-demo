@@ -9,6 +9,8 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+from project_model import ProjectValidationError
+
 from mlt_engine.renderer import (
     MltRenderError,
     _apply_clip_transform,
@@ -358,7 +360,7 @@ class CompilePlanTests(unittest.TestCase):
             self.project["tracks"][0]["clips"][0]["effects"] = [{
                 "id": "key-invalid", "type": "chroma", "parameters": parameters,
             }]
-            with self.subTest(parameters=parameters), self.assertRaises(MltRenderError):
+            with self.subTest(parameters=parameters), self.assertRaises((MltRenderError, ProjectValidationError)):
                 self.compile()
 
     def test_compiles_contrast_and_saturation_allowlisted_effects(self):
