@@ -157,6 +157,7 @@ class LayerThreeColourRenderIntegrationTests(unittest.TestCase):
             source = root / "source.mp4"
             baseline_output = root / "baseline.mp4"
             effected_output = root / "creative-colour.mp4"
+            project = make_project(root)
 
             subprocess.run([
                 "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -164,7 +165,6 @@ class LayerThreeColourRenderIntegrationTests(unittest.TestCase):
                 "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
             ], check=True, capture_output=True, text=True, timeout=120)
 
-            project = make_project(root)
             project["assets"][0].update({
                 "size_bytes": source.stat().st_size,
                 "duration_us": 2_000_000,
@@ -189,9 +189,11 @@ class LayerThreeColourRenderIntegrationTests(unittest.TestCase):
                 f"{1 - red} {green} {blue}"
                 for blue, green, red in itertools.product((0, 1), repeat=3)
             ]
+            newline = chr(10)
             lut_path.write_text(
-                'TITLE "Invert red channel"\\n'
-                "LUT_3D_SIZE 2\\n" + "\\n".join(rows) + "\\n",
+                'TITLE "Invert red channel"' + newline
+                + "LUT_3D_SIZE 2" + newline
+                + newline.join(rows) + newline,
                 encoding="utf-8",
             )
             project["assets"].append({
