@@ -45,6 +45,7 @@ class Task37DeferredCompositingTests(unittest.TestCase):
         self.assertEqual(effect["type"], "avfilter.geq")
         self.assertIn("alpha", effect["alpha_expression"])
         self.assertNotIn(";", effect["alpha_expression"])
+        self.assertIn("if(lte(", effect["alpha_expression"])
 
     def test_chroma_spill_suppression_compiles_before_keying(self):
         self.project["tracks"][0]["clips"][0]["effects"] = [{
@@ -152,7 +153,7 @@ class Task37RealRenderAcceptanceTests(unittest.TestCase):
         subprocess.run([
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
             "-f", "lavfi", "-i",
-            "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=80:y=60:w=160:h=120:color=yellow:t=fill",
+            "color=c=0x00ff00:s=320x240:r=25:d=2,drawbox=x=80:y=60:w=160:h=120:color=0x80ff00:t=fill",
             "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(source),
         ], check=True, capture_output=True, timeout=120)
         self.project["assets"][0].update({

@@ -1301,7 +1301,13 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
             filter_instance.set("key", effect["key"])
             filter_instance.set("variance", effect["variance"])
         elif service == "avfilter.geq":
-            filter_instance.set("av.alpha", effect["alpha_expression"])
+            # FFmpeg geq requires at least one colour-plane expression in
+            # addition to alpha. Preserve RGB unchanged and apply the mask only
+            # to the alpha plane (FFmpeg option is alpha_expr, not alpha).
+            filter_instance.set("av.r", "r(X,Y)")
+            filter_instance.set("av.g", "g(X,Y)")
+            filter_instance.set("av.b", "b(X,Y)")
+            filter_instance.set("av.alpha_expr", effect["alpha_expression"])
         elif service == "avfilter.despill":
             filter_instance.set("av.type", effect["spill_type"])
             filter_instance.set("av.mix", effect["mix"])
