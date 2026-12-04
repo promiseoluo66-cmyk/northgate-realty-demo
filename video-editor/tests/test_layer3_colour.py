@@ -86,3 +86,49 @@ class LayerThreeColourContracts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LayerThreeColourPixelTests(unittest.TestCase):
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "FFmpeg is required for decoded-pixel checks")
+    def test_lut_grain_vignette_and_sharpen_change_decoded_pixels(self):
+        import itertools
+        import subprocess
+
+        def run_ffmpeg(arguments, input_bytes=None):
+            result = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", *arguments],
+                input=input_bytes, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                check=False,
+            )
+            if result.returncode:
+                self.fail(result.stderr.decode("utf-8", errors="replace"))
+            return result.stdout
+
+        source = run_ffmpeg([
+            "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=1",
+            "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+        ])
+        self.assertEqual(len(source), 64 * 64 * 3)
+
+        def filtered(filter_value):
+            return run_ffmpeg([
+                "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", "64x64",
+                "-framerate", "1", "-i", "pipe:0", "-vf", filter_value,
+                "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+            ], source)
+
+        self.assertNotEqual(filtered("noise=alls=40:all_seed=7:all_flags=t"), source)
+        self.assertNotEqual(filtered("vignette=angle=0.8:mode=forward"), source)
+        self.assertNotEqual(filtered("unsharp=5:5:1.0:5:5:0.0"), source)
+
+        with tempfile.TemporaryDirectory() as directory:
+            lut_path = Path(directory) / "invert-red.cube"
+            rows = []
+            for blue, green, red in itertools.product((0, 1), repeat=3):
+                rows.append(f"{1-red} {green} {blue}")
+            lut_path.write_text(
+                "TITLE \"Invert red channel\"\\nLUT_3D_SIZE 2\\n" + "\\n".join(rows) + "\\n",
+                encoding="utf-8",
+            )
+            output = filtered(f"lut3d=file='{lut_path.as_posix()}':interp=tetrahedral")
+            self.assertNotEqual(output, source)
