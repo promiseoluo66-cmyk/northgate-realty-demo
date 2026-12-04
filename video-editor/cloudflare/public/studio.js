@@ -2075,12 +2075,22 @@
       key:byId("chroma-key-color").value,
       variance:numeric("chroma-variance"),
       similarity:numeric("chroma-similarity"),
-      blend:numeric("chroma-blend")
+      blend:numeric("chroma-blend"),
+      spill_suppression:numeric("chroma-spill"),spill_type:byId("chroma-spill-type").value
     };
     const ok=await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"chroma",parameters}}]);
     const status=byId("studio-chroma-status");
     if(status)status.textContent=ok?"Chroma-key effect added. Use Undo to revert; render to inspect the result.":"Chroma-key operation failed; see the status above.";
   });
+
+  const addMask = async (shape) => {
+    const item=selected();if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
+    const parameters={shape,center_x:0.5,center_y:0.5,width:0.75,height:0.75,softness:0.025,invert:false};
+    const ok=await run([{name:"effect.add",arguments:{clip_id:item.clip.id,effect_type:"geometric_mask",parameters}}]);
+    const status=byId("studio-mask-status");if(status)status.textContent=ok?shape+" mask added; use Undo to remove it.":"Mask operation failed.";
+  };
+  click("studio-add-circle-mask",()=>addMask("circle"));
+  click("studio-add-rectangle-mask",()=>addMask("rectangle"));
 
   const addColourEffect = async (effectType, parameters) => {
     const item=selected();
@@ -2936,6 +2946,11 @@
     const track=selectedTrack();if(!track)throw new Error("Select a track.");
     return run([{name:"track.set_state",arguments:{track_id:track.id,solo:!Boolean(track.solo)}}]);
   });
+  click("studio-apply-track-blend", () => {
+    const track=selectedTrack();if(!track)throw new Error("Select a track.");
+    if(!["video","overlay"].includes(track.type))throw new Error("Blend modes require a visual track.");
+    return run([{name:"track.set_state",arguments:{track_id:track.id,blend_mode:byId("track-blend-mode").value}}]);
+  });
   click("studio-apply-track-audio", () => {
     const track=selectedTrack();if(!track)throw new Error("Select a track.");
     if(track.type==="text")throw new Error("Text tracks do not carry an audio signal.");
@@ -2974,6 +2989,7 @@
     if (track && byId("rename-track")) byId("rename-track").value = track.name;
     if (byId("rename-track-language")) byId("rename-track-language").value = track?.type === "text" ? (track.language || "") : "";
     if (track && byId("track-order")) byId("track-order").value = String(track.order);
+    if (byId("track-blend-mode")) byId("track-blend-mode").value = track?.blend_mode || "normal";
     if (byId("track-audio-gain")) byId("track-audio-gain").value = String(track?.audio_gain_db ?? 0);
     if (byId("track-audio-pan")) byId("track-audio-pan").value = String(track?.audio_pan ?? 0);
     if (byId("studio-apply-track-audio")) byId("studio-apply-track-audio").disabled = !track || track.type === "text";

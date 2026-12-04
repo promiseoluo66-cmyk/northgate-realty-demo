@@ -2359,6 +2359,10 @@ class ProjectToolExecutor:
                 if track["type"] == "audio":
                     raise ProjectToolExecutionError("Audio tracks do not support visual visibility.")
                 track["visible"] = args["visible"]
+            if "blend_mode" in args:
+                if track["type"] not in {"video", "overlay"}:
+                    raise ProjectToolExecutionError("Blend modes are only available on visual tracks.")
+                track["blend_mode"] = args["blend_mode"]
             if "audio_gain_db" in args or "audio_pan" in args:
                 if track["type"] == "text":
                     raise ProjectToolExecutionError("Text tracks do not carry an audio signal.")
@@ -2366,7 +2370,7 @@ class ProjectToolExecutor:
                     track["audio_gain_db"] = float(args["audio_gain_db"])
                 if "audio_pan" in args:
                     track["audio_pan"] = float(args["audio_pan"])
-            if not any(key in args for key in ("enabled", "muted", "solo", "visible", "audio_gain_db", "audio_pan")):
+            if not any(key in args for key in ("enabled", "muted", "solo", "visible", "audio_gain_db", "audio_pan", "blend_mode")):
                 raise ProjectToolExecutionError("Specify a track state or audio mix setting.")
             return {
                 "track_id": track["id"],
@@ -2376,6 +2380,7 @@ class ProjectToolExecutor:
                 "visible": track.get("visible", True),
                 "audio_gain_db": track.get("audio_gain_db", 0),
                 "audio_pan": track.get("audio_pan", 0),
+                "blend_mode": track.get("blend_mode", "normal"),
             }, True
 
         if name == "track.rename":

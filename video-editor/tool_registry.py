@@ -646,6 +646,7 @@ TOOL_DEFINITIONS = (
             "visible": _field("boolean"),
             "audio_gain_db": _field("number", minimum=-96, maximum=24),
             "audio_pan": _field("number", minimum=-1, maximum=1),
+            "blend_mode": _field("string", choices=("normal", "multiply", "screen", "overlay", "darken", "lighten", "difference")),
         }, ("track_id",)),
     ),
     ToolDefinition(

@@ -522,7 +522,7 @@ def validate_project(document: Any) -> dict[str, Any]:
         if track_type not in _TRACK_TYPES:
             raise ProjectValidationError(f"{track_path}.type is unsupported.")
         blend_mode = track.get("blend_mode", "normal")
-        if blend_mode not in {"normal", "multiply", "screen", "overlay", "darken", "lighten", "difference"}:
+        if not isinstance(blend_mode, str) or blend_mode not in {"normal", "multiply", "screen", "overlay", "darken", "lighten", "difference"}:
             raise ProjectValidationError(f"{track_path}.blend_mode is unsupported.")
         if track_type not in {"video", "overlay"} and blend_mode != "normal":
             raise ProjectValidationError(f"{track_path}.blend_mode is only valid on visual tracks.")
