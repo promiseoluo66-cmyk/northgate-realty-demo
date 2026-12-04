@@ -1567,6 +1567,7 @@
     if (!project || typeof project !== "object" || !Array.isArray(project.tracks)) return;
     currentProject = project;
     currentRevision = revision || project.revision || 1;
+    refreshSavedColourPresets();
     refreshTitleTemplateTracks();
     refreshGraphicTracks();
     refreshTransitionSelectors();
@@ -2166,8 +2167,9 @@
     const item=selected();if(!item||!["video","image"].includes(item.clip.kind))throw new Error("Select a video or image clip first.");
     const name=byId("studio-custom-preset-name").value.trim();if(!name||name.length>40)throw new Error("Enter a preset name from 1 to 40 characters.");
     const allowed=new Set(["brightness","contrast","saturation","exposure","temperature","hue","color_balance","curves","vibrance","hsl_range","lut3d","film_grain","vignette","sharpen"]);
-    const effects=(item.clip.effects||[]).filter(effect=>allowed.has(effect.type)).map(effect=>({type:effect.type,parameters:JSON.parse(JSON.stringify(effect.parameters||{}))}));
-    if(!effects.length)throw new Error("Add a supported colour effect before saving.");
+    const effects=(item.clip.effects||[]).filter(effect=>allowed.has(effect.type)&&effect.enabled!==false).map(effect=>({type:effect.type,parameters:JSON.parse(JSON.stringify(effect.parameters||{}))}));
+    if(!effects.length)throw new Error("Add an enabled supported colour effect before saving.");
+    if(effects.length>20)throw new Error("A custom colour preset can contain at most 20 effects.");
     let saved={};try{saved=JSON.parse(localStorage.getItem(colourPresetStorageKey())||"{}");}catch{}saved[name]=effects;
     localStorage.setItem(colourPresetStorageKey(),JSON.stringify(saved));refreshSavedColourPresets();
     const status=byId("studio-colour-status");if(status)status.textContent="Saved as a browser-local preset for this project (not synced to other devices).";

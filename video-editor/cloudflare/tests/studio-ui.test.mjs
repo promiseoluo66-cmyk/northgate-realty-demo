@@ -663,3 +663,23 @@ test("Layer 2 professional colour controls are exposed and wired through canonic
   }
   assert.match(studioScript, /Layer 2 colour effects/);
 });
+
+
+test("Layer 3 creative colour effects and project-local custom presets are wired", () => {
+  for (const id of [
+    "studio-lut-asset", "studio-lut-interpolation", "studio-apply-lut",
+    "studio-grain-strength", "studio-grain-seed", "studio-add-grain",
+    "studio-vignette-angle", "studio-add-vignette",
+    "studio-sharpen-amount", "studio-sharpen-size", "studio-add-sharpen",
+    "studio-colour-preset", "studio-apply-colour-preset",
+    "studio-custom-preset-name", "studio-save-colour-preset",
+    "studio-saved-colour-presets", "studio-apply-saved-colour-preset"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(studioScript, /const colourPresetStorageKey=\(\)=>"video-editor-colour-presets:"\+\(currentProject\?\.id\|\|"no-project"\)/);
+  assert.match(studioScript, /localStorage\.setItem\(colourPresetStorageKey\(\),JSON\.stringify\(saved\)\)/);
+  assert.match(studioScript, /localStorage\.getItem\(colourPresetStorageKey\(\)\|\|"\{\}"\)/);
+  assert.match(studioScript, /effect\.enabled!==false/);
+  assert.match(studioScript, /effects\.length>20/);
+  assert.match(studioScript, /not synced to other devices/);
+  assert.match(studioScript, /name:"effect\.add"/);
+});

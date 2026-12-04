@@ -254,3 +254,21 @@ class LayerThreeColourRenderIntegrationTests(unittest.TestCase):
                 changed, 1000,
                 "The actual editor render must apply the creative colour effect stack.",
             )
+
+
+
+class LayerThreeColourNeutralIdentityTests(unittest.TestCase):
+    def test_neutral_grain_vignette_and_sharpen_compile_to_no_filters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = make_project(root)
+            project["tracks"][0]["clips"][0]["effects"] = [
+                {"id": "grain-off", "type": "film_grain",
+                 "parameters": {"strength": 0, "seed": 7}},
+                {"id": "vignette-off", "type": "vignette",
+                 "parameters": {"angle": 0}},
+                {"id": "sharpen-off", "type": "sharpen",
+                 "parameters": {"amount": 0, "size": 5}},
+            ]
+            effects = compile_render_plan(project, root)["tracks"][0]["clips"][0]["effects"]
+            self.assertEqual(effects, [])
