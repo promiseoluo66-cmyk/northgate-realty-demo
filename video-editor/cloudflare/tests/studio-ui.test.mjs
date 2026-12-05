@@ -714,3 +714,14 @@ test("Voiceover UI only starts capture from the explicit Start recording control
   assert.match(html, /getActiveStudioJobId/);
   assert.match(html, /X-Expected-Revision/);
 });
+
+ 
+test("Voiceover recorder lifecycle is wired to private import with bounded browser capture", () => {
+  assert.match(html, /voiceover\.js/);
+  assert.match(html, /studio-voiceover-start.*addEventListener\("click",\s*startStudioVoiceover/s);
+  assert.match(html, /studio-voiceover-save.*addEventListener\("click",\s*saveStudioVoiceover/s);
+  assert.match(html, /X-Expected-Revision/);
+  assert.match(studioScript, /createVoiceoverRecorder/);
+  assert.match(studioScript, /getUserMedia/);
+  assert.match(studioScript, /45 \* 1024 \* 1024/);
+});

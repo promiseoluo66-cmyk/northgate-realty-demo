@@ -1008,6 +1008,16 @@ async function renameProject(request, env, id) {
   if (!checkpoint.ok) return json({ error: checkpoint.error }, 409);
   const project = checkpoint.project;
   const history = checkpoint.history;
+  const expectedRevisionHeader = request.headers.get("x-expected-revision");
+  if (expectedRevisionHeader !== null) {
+    const expectedRevision = Number(expectedRevisionHeader);
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+      return json({ error: "Expected project revision must be a positive integer." }, 400);
+    }
+    if (expectedRevision !== Number(row.project_revision || project.revision || 1)) {
+      return json({ error: "The project changed before this media upload. Reload it and try again." }, 409);
+    }
+  }
   if (project.name === name) {
     return json({ project, revision, changed: false, message: "Project name is already up to date." });
   }
@@ -1206,7 +1216,7 @@ async function importMediaAsset(request, env, id) {
   const mediaType = String(request.headers.get("x-media-type") || "").toLowerCase();
   const allowed = {
     video: new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv"]),
-    audio: new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]),
+    audio: new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".webm"]),
     image: new Set([".jpg", ".jpeg", ".png", ".webp"]),
     lut: new Set([".cube"])
   };

@@ -205,6 +205,17 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
     <div class="edit-actions"><button class="btn secondary" id="studio-import-media" type="button">Import selected media</button></div>
     <p id="studio-import-status" class="hint" aria-live="polite">No files selected.</p>
   </div>
+  <div class="edit-panel" aria-label="Voiceover recording">
+    <h3>Record a voiceover</h3>
+    <p class="hint">Record directly in this browser after pressing Start recording and granting microphone permission. Nothing is uploaded while recording. Maximum duration: 10-minute recording limit. Maximum upload: 50 MB upload limit. Save sends the finished recording to this project's authenticated private media storage.</p>
+    <div class="edit-actions">
+      <button class="btn secondary" id="studio-voiceover-start" type="button" disabled>Start recording</button>
+      <button class="btn secondary" id="studio-voiceover-stop" type="button" disabled>Stop recording</button>
+      <button class="btn secondary" id="studio-voiceover-cancel" type="button" disabled>Cancel and discard</button>
+      <button class="btn" id="studio-voiceover-save" type="button" disabled>Save to project media</button>
+    </div>
+    <p id="studio-voiceover-status" class="hint" aria-live="polite">Recording is off. Press Start recording to request microphone permission.</p>
+  </div>
   <div class="edit-panel">
     <h3>Import subtitles</h3>
     <p class="hint">Import an existing .SRT or .VTT subtitle file. This uses its existing timestamps; it does not transcribe audio.</p>
@@ -1104,6 +1115,134 @@ async function importStudioMedia(){
   }finally{button.disabled=false;}
   if(previewWarnings.length&&!failures.length)message("studio-import-status",imported+" file(s) imported. Preview warning: "+previewWarnings.join(" | "),"error");
 }
+
+let studioVoiceoverRecorder = null;
+let pendingStudioVoiceover = null;
+
+function updateStudioVoiceoverButtons(state) {
+  const start = $("studio-voiceover-start");
+  const stop = $("studio-voiceover-stop");
+  const cancel = $("studio-voiceover-cancel");
+  const save = $("studio-voiceover-save");
+  if (!start || !stop || !cancel || !save) return;
+  const active = ["requesting", "recording", "stopping"].includes(state);
+  start.disabled = active || !window.VideoEditorVoiceover;
+  stop.disabled = state !== "recording";
+  cancel.disabled = !active && state !== "ready";
+  save.disabled = !pendingStudioVoiceover || active;
+}
+
+function initStudioVoiceover() {
+  if (!window.VideoEditorVoiceover) throw new Error("Voice recording tools are not ready. Refresh the Studio and try again.");
+  studioVoiceoverRecorder = window.VideoEditorVoiceover.createVoiceoverRecorder({
+    maxDurationMs: 10 * 60 * 1000,
+    maxBytes: 45 * 1024 * 1024,
+    onComplete(blob, mimeType, metadata) {
+      pendingStudioVoiceover = { blob, mimeType, stopReason: metadata.stop_reason };
+    },
+    onState(state, detail = {}) {
+      const messages = {
+        requesting: "Waiting for microphone permission…",
+        recording: "Recording is active. Press Stop recording when finished.",
+        stopping: "Finishing the recording…",
+        ready: "Recording ready. Review it, then choose Save to project media.",
+        cancelled: "Recording discarded. The microphone is off.",
+        unavailable: "Microphone recording is not supported in this browser."
+      };
+      const status = $("studio-voiceover-status");
+      if (status) status.textContent = state === "error"
+        ? "Recording error: " + (detail.message || "Unknown microphone error.")
+        : (messages[state] || status.textContent) +
+          (state === "ready" && detail.stop_reason === "duration_limit" ? " The 10-minute limit was reached." : "");
+      updateStudioVoiceoverButtons(state);
+    }
+  });
+}
+
+async function startStudioVoiceover() {
+  if (!activeJobId) return message("studio-voiceover-status", "Open a saved project before recording a voiceover.", "error");
+  try {
+    pendingStudioVoiceover = null;
+    initStudioVoiceover();
+    updateStudioVoiceoverButtons("requesting");
+    await studioVoiceoverRecorder.start();
+  } catch (error) {
+    message("studio-voiceover-status", error.message, "error");
+    updateStudioVoiceoverButtons("error");
+  }
+}
+
+function stopStudioVoiceover() {
+  if (studioVoiceoverRecorder) studioVoiceoverRecorder.stop();
+}
+
+function cancelStudioVoiceover() {
+  if (studioVoiceoverRecorder) studioVoiceoverRecorder.cancel();
+  pendingStudioVoiceover = null;
+  updateStudioVoiceoverButtons("cancelled");
+}
+
+async function saveStudioVoiceover() {
+  if (!pendingStudioVoiceover || !activeJobId) {
+    return message("studio-voiceover-status", "Record and stop a voiceover before saving it.", "error");
+  }
+  const button = $("studio-voiceover-save");
+  button.disabled = true;
+  try {
+    const { blob, mimeType } = pendingStudioVoiceover;
+    if (!blob.size || blob.size > 45 * 1024 * 1024) {
+      throw new Error("Recording must be between 1 byte and 45 MB before upload.");
+    }
+    const extension = String(mimeType || blob.type).toLowerCase().startsWith("audio/ogg") ? "ogg" : "webm";
+    const filename = "voiceover-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension;
+    const file = new File([blob], filename, { type: mimeType || blob.type || "audio/" + extension });
+    const duration = await readBrowserMediaDuration(file, "audio");
+    if (!Number.isFinite(duration) || duration < 1 || duration > 10 * 60 * 1000000) {
+      throw new Error("Voiceover duration must be no longer than 10 minutes.");
+    }
+    const project = await api("/api/v1/jobs/" + activeJobId + "/project");
+    const revision = Number(project.revision ?? project.project?.revision);
+    if (!Number.isSafeInteger(revision) || revision < 1) {
+      throw new Error("The saved project revision could not be verified. Reload the project and try again.");
+    }
+    const result = await api("/api/v1/jobs/" + activeJobId + "/assets", {
+      method: "POST",
+      headers: {
+        "Content-Type": file.type,
+        "X-File-Name": encodeURIComponent(filename),
+        "X-File-Size": String(file.size),
+        "X-Media-Type": "audio",
+        "X-Media-Duration-Us": String(duration),
+        "X-Expected-Revision": String(revision)
+      },
+      body: file
+    });
+    let previewWarning = "";
+    try {
+      const preview = await createMediaPreview(file, "audio");
+      if (Object.keys(preview).length) {
+        await api("/api/v1/jobs/" + activeJobId + "/assets/" + encodeURIComponent(result.asset.id) + "/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expected_revision: result.project_revision, ...preview })
+        });
+      }
+    } catch (_) {
+      previewWarning = " Waveform preview could not be generated, but the audio was saved.";
+    }
+    pendingStudioVoiceover = null;
+    await loadProject(false);
+    updateStudioVoiceoverButtons("saved");
+    message("studio-voiceover-status", "Voiceover saved as a new private audio asset. " +
+      "Select it in the media bin and use Place at playhead to add it to the timeline." + previewWarning, previewWarning ? "error" : "success");
+  } catch (error) {
+    message("studio-voiceover-status", error.message, "error");
+    updateStudioVoiceoverButtons("ready");
+  } finally {
+    button.disabled = !pendingStudioVoiceover;
+  }
+}
+
 async function importStudioSubtitles(){
   const file=$("studio-subtitle-file").files[0];
   if(!file)return message("studio-subtitle-status","Choose an .SRT or .VTT file first.","error");
@@ -1335,6 +1474,10 @@ $("studio-refresh-exports").addEventListener("click",refreshExports);
 $("saved-project-search").addEventListener("input",()=>renderSavedProjects());
 $("saved-project-filter").addEventListener("change",()=>renderSavedProjects());
 $("studio-import-media").addEventListener("click",importStudioMedia);
+$("studio-voiceover-start").addEventListener("click",startStudioVoiceover);
+$("studio-voiceover-stop").addEventListener("click",stopStudioVoiceover);
+$("studio-voiceover-cancel").addEventListener("click",cancelStudioVoiceover);
+$("studio-voiceover-save").addEventListener("click",saveStudioVoiceover);
 $("studio-import-subtitles").addEventListener("click",importStudioSubtitles);
 $("studio-media-files").addEventListener("change",()=>{
   const files=Array.from($("studio-media-files").files||[]);
@@ -1345,6 +1488,7 @@ $("studio-safe-guides-toggle").addEventListener("change",event=>{
 });
 </script>
 <script type="module" src="/caption_io.js"></script>
+<script src="/voiceover.js" defer></script>
 <script src="/studio.js" defer></script>
 </body>
 </html>
