@@ -749,6 +749,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
 </section>
 <p class="foot">The app and API share one job system, skill library and FFmpeg editing engine. The phone does not need to stay open after a job is submitted.</p>
 </main>
+<script src="/audio-waveform.js"></script>
 <script>
 let apiToken="";
 let activeJobId="";
@@ -1027,17 +1028,7 @@ async function createMediaPreview(file,mediaType){
         try{
           const decoded=await audioContext.decodeAudioData(await file.arrayBuffer());
           const channel=decoded.getChannelData(0);
-          const bins=96;
-          const block=Math.max(1,Math.floor(channel.length/bins));
-          const peaks=[];
-          let maximum=0;
-          for(let bin=0;bin<bins;bin++){
-            const start=bin*block,end=Math.min(channel.length,bin===bins-1?channel.length:(bin+1)*block);
-            let peak=0;
-            for(let i=start;i<end;i++)peak=Math.max(peak,Math.abs(channel[i]));
-            peaks.push(peak);maximum=Math.max(maximum,peak);
-          }
-          metadata.waveform={samples:peaks.map((value)=>maximum?Number((value/maximum).toFixed(3)):0)};
+          metadata.waveform={samples:buildAudioWaveformSamples(channel)};
         }finally{await audioContext.close();}
       }
     }
