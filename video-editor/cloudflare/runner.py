@@ -596,6 +596,14 @@ def is_read_only_analysis_plan(pending_plan: Any) -> bool:
     )
 
 
+def is_beat_analysis_plan(pending_plan: Any) -> bool:
+    """Identify the one read-only beat-analysis operation without assuming plan shape."""
+    return (
+        is_read_only_analysis_plan(pending_plan)
+        and pending_plan["tool_calls"][0].get("name") == "audio.detect_beats"
+    )
+
+
 def _make_plan(
     instruction: str,
     executor: ProjectToolExecutor,
@@ -654,7 +662,7 @@ def main()->int:
                 raise RuntimeError("GONKA_ROUTER_API_KEY is missing. Add it to GitHub Actions secrets to enable DeepSeek editing intelligence.")
         analysis_message = (
             "Analysing local audio beat candidates."
-            if pending_plan and pending_plan.get("tool_calls", [{}])[0].get("name") == "audio.detect_beats"
+            if is_beat_analysis_plan(pending_plan)
             else "Reviewing the selected timed transcript."
         )
         callback(worker_url,callback_secret,job_id,"running",
@@ -719,7 +727,7 @@ def main()->int:
             callback(
                 worker_url, callback_secret, job_id, "completed",
                 "Beat analysis completed. Review the suggested markers in Studio."
-                if pending_plan and pending_plan.get("tool_calls", [{}])[0].get("name") == "audio.detect_beats"
+                if is_beat_analysis_plan(pending_plan)
                 else "Transcript review completed. Inspect the result in Studio.",
                 project_json=project_document,
                 project_revision=project_document["revision"],
