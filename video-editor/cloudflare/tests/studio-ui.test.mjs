@@ -702,7 +702,7 @@ test("Layer 3 creative colour effects and project-local custom presets are wired
 test("Voiceover Studio exposes permission-gated recording, save and cancel controls", () => {
   for (const id of [
     "studio-voiceover-start", "studio-voiceover-stop", "studio-voiceover-cancel",
-    "studio-voiceover-save", "studio-voiceover-status"
+    "studio-voiceover-save", "studio-voiceover-status", "studio-voiceover-preview"
   ]) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(html, /voiceover\.js/);
   assert.match(html, /Microphone permission is requested only when you press Start recording/);
@@ -726,4 +726,12 @@ test("Voiceover recorder lifecycle is wired to private import with bounded brows
   assert.match(voiceoverScript, /createVoiceoverRecorder/);
   assert.match(voiceoverScript, /getUserMedia/);
   assert.match(studioScript, /45 \* 1024 \* 1024/);
+});
+
+
+test("Voiceover preview object URLs are released on discard, save and page exit", () => {
+  assert.match(html, /URL\.createObjectURL\(blob\)/);
+  assert.match(html, /URL\.revokeObjectURL\(studioVoiceoverPreviewUrl\)/);
+  assert.match(html, /studioVoiceoverJobId !== activeJobId/);
+  assert.match(html, /pagehide/);
 });

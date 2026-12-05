@@ -214,6 +214,7 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
       <button class="btn secondary" id="studio-voiceover-cancel" type="button" disabled>Cancel and discard</button>
       <button class="btn" id="studio-voiceover-save" type="button" disabled>Save to project media</button>
     </div>
+    <audio id="studio-voiceover-preview" class="hidden" controls preload="metadata" aria-label="Recorded voiceover preview"></audio>
     <p id="studio-voiceover-status" class="hint" aria-live="polite">Recording is off. Press Start recording to request microphone permission.</p>
   </div>
   <div class="edit-panel">
@@ -1139,13 +1140,20 @@ function initStudioVoiceover() {
     maxBytes: 45 * 1024 * 1024,
     onComplete(blob, mimeType, metadata) {
       pendingStudioVoiceover = { blob, mimeType, stopReason: metadata.stop_reason };
+      const preview = $("studio-voiceover-preview");
+      if (preview) {
+        clearStudioVoiceoverPreview();
+        studioVoiceoverPreviewUrl = URL.createObjectURL(blob);
+        preview.src = studioVoiceoverPreviewUrl;
+        preview.classList.remove("hidden");
+      }
     },
     onState(state, detail = {}) {
       const messages = {
         requesting: "Waiting for microphone permission…",
         recording: "Recording is active. Press Stop recording when finished.",
         stopping: "Finishing the recording…",
-        ready: "Recording ready. Review it, then choose Save to project media.",
+        ready: "Recording ready. Listen to the preview, then choose Save to project media.",
         cancelled: "Recording discarded. The microphone is off.",
         unavailable: "Microphone recording is not supported in this browser."
       };
@@ -1159,14 +1167,27 @@ function initStudioVoiceover() {
   });
 }
 
+let studioVoiceoverPreviewUrl = null;
+let studioVoiceoverJobId = "";
+
+function clearStudioVoiceoverPreview() {
+  const preview = $("studio-voiceover-preview");
+  if (preview) { preview.pause(); preview.removeAttribute("src"); preview.load(); preview.classList.add("hidden"); }
+  if (studioVoiceoverPreviewUrl) URL.revokeObjectURL(studioVoiceoverPreviewUrl);
+  studioVoiceoverPreviewUrl = null;
+}
+
 async function startStudioVoiceover() {
   if (!activeJobId) return message("studio-voiceover-status", "Open a saved project before recording a voiceover.", "error");
   try {
+    clearStudioVoiceoverPreview();
     pendingStudioVoiceover = null;
+    studioVoiceoverJobId = activeJobId;
     initStudioVoiceover();
     updateStudioVoiceoverButtons("requesting");
     await studioVoiceoverRecorder.start();
   } catch (error) {
+    studioVoiceoverJobId = "";
     message("studio-voiceover-status", error.message, "error");
     updateStudioVoiceoverButtons("error");
   }
@@ -1179,12 +1200,17 @@ function stopStudioVoiceover() {
 function cancelStudioVoiceover() {
   if (studioVoiceoverRecorder) studioVoiceoverRecorder.cancel();
   pendingStudioVoiceover = null;
+  studioVoiceoverJobId = "";
+  clearStudioVoiceoverPreview();
   updateStudioVoiceoverButtons("cancelled");
 }
 
 async function saveStudioVoiceover() {
   if (!pendingStudioVoiceover || !activeJobId) {
     return message("studio-voiceover-status", "Record and stop a voiceover before saving it.", "error");
+  }
+  if (studioVoiceoverJobId !== activeJobId) {
+    return message("studio-voiceover-status", "The active project changed. Reopen the project used for this recording before saving, or cancel and record again.", "error");
   }
   const button = $("studio-voiceover-save");
   button.disabled = true;
@@ -1231,6 +1257,8 @@ async function saveStudioVoiceover() {
       previewWarning = " Waveform preview could not be generated, but the audio was saved.";
     }
     pendingStudioVoiceover = null;
+    studioVoiceoverJobId = "";
+    clearStudioVoiceoverPreview();
     await loadProject(false);
     updateStudioVoiceoverButtons("saved");
     message("studio-voiceover-status", "Voiceover saved as a new private audio asset. " +
@@ -1478,6 +1506,10 @@ $("studio-voiceover-start").addEventListener("click",startStudioVoiceover);
 $("studio-voiceover-stop").addEventListener("click",stopStudioVoiceover);
 $("studio-voiceover-cancel").addEventListener("click",cancelStudioVoiceover);
 $("studio-voiceover-save").addEventListener("click",saveStudioVoiceover);
+window.addEventListener("pagehide", () => {
+  if (studioVoiceoverRecorder) studioVoiceoverRecorder.destroy();
+  clearStudioVoiceoverPreview();
+});
 $("studio-import-subtitles").addEventListener("click",importStudioSubtitles);
 $("studio-media-files").addEventListener("change",()=>{
   const files=Array.from($("studio-media-files").files||[]);
