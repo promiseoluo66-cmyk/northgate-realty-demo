@@ -271,6 +271,17 @@ main{width:min(760px,100%);margin:auto;padding:26px 16px 48px}.brand{display:fle
   </div>
 </section>
 
+<section class="edit-panel" aria-label="Local beat grid analysis">
+  <h3>Suggest beat markers</h3>
+  <p class="hint">Select an audio or video clip, then scan its source locally. Beat candidates are heuristic suggestions, not guaranteed musical beats. Review and add markers individually; added markers use the existing editable, undoable timeline marker system.</p>
+  <div class="edit-grid">
+    <label for="studio-beat-analysis-seconds">Audio scan limit (seconds)<input id="studio-beat-analysis-seconds" type="number" min="1" max="600" step="1" value="120"></label>
+  </div>
+  <div class="edit-actions"><button class="btn secondary" id="studio-detect-beats" type="button">Analyze selected clip for beats</button></div>
+  <p id="studio-beat-status" class="hint" aria-live="polite">Select an audio or video clip to find possible beat positions.</p>
+  <div id="studio-beat-candidates" class="media-bin" aria-live="polite" aria-label="Beat candidate review"></div>
+</section>
+
 <section class="edit-panel" aria-label="Transcript silence review">
   <h3>Review measured silence</h3>
   <p class="hint">Silence is a measured signal, not a filler-word verdict. Select a source clip and timed transcript, inspect each measured gap, then approve cuts one at a time.</p>
