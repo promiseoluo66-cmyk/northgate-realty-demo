@@ -735,3 +735,11 @@ test("Voiceover preview object URLs are released on discard, save and page exit"
   assert.match(html, /studioVoiceoverJobId !== activeJobId/);
   assert.match(html, /pagehide/);
 });
+
+
+test("Voiceover recording displays elapsed time against its hard duration cap", () => {
+  assert.match(html, /Recording… 00:00 \/ 10:00 maximum/);
+  assert.match(html, /formatVoiceoverElapsed/);
+  assert.match(html, /setInterval\(/);
+  assert.match(html, /clearInterval\(/);
+});

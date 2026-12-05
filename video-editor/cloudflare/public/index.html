@@ -1158,10 +1158,21 @@ function initStudioVoiceover() {
         unavailable: "Microphone recording is not supported in this browser."
       };
       const status = $("studio-voiceover-status");
-      if (status) status.textContent = state === "error"
-        ? "Recording error: " + (detail.message || "Unknown microphone error.")
-        : (messages[state] || status.textContent) +
-          (state === "ready" && detail.stop_reason === "duration_limit" ? " The 10-minute limit was reached." : "");
+      if (state === "recording") {
+        stopStudioVoiceoverElapsedTimer();
+        studioVoiceoverStartedAt = Date.now();
+        if (status) status.textContent = "Recording… 00:00 / 10:00 maximum.";
+        studioVoiceoverElapsedTimer = setInterval(() => {
+          if (status) status.textContent = "Recording… " +
+            formatVoiceoverElapsed(Date.now() - studioVoiceoverStartedAt) + " / 10:00 maximum.";
+        }, 250);
+      } else {
+        stopStudioVoiceoverElapsedTimer();
+        if (status) status.textContent = state === "error"
+          ? "Recording error: " + (detail.message || "Unknown microphone error.")
+          : (messages[state] || status.textContent) +
+            (state === "ready" && detail.stop_reason === "duration_limit" ? " The 10-minute limit was reached." : "");
+      }
       updateStudioVoiceoverButtons(state);
     }
   });
@@ -1169,6 +1180,19 @@ function initStudioVoiceover() {
 
 let studioVoiceoverPreviewUrl = null;
 let studioVoiceoverJobId = "";
+let studioVoiceoverElapsedTimer = null;
+let studioVoiceoverStartedAt = 0;
+
+function stopStudioVoiceoverElapsedTimer() {
+  if (studioVoiceoverElapsedTimer !== null) clearInterval(studioVoiceoverElapsedTimer);
+  studioVoiceoverElapsedTimer = null;
+}
+
+function formatVoiceoverElapsed(milliseconds) {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  return String(Math.floor(total / 60)).padStart(2, "0") + ":" +
+    String(total % 60).padStart(2, "0");
+}
 
 function clearStudioVoiceoverPreview() {
   const preview = $("studio-voiceover-preview");
@@ -1508,6 +1532,7 @@ $("studio-voiceover-cancel").addEventListener("click",cancelStudioVoiceover);
 $("studio-voiceover-save").addEventListener("click",saveStudioVoiceover);
 window.addEventListener("pagehide", () => {
   if (studioVoiceoverRecorder) studioVoiceoverRecorder.destroy();
+  stopStudioVoiceoverElapsedTimer();
   clearStudioVoiceoverPreview();
 });
 $("studio-import-subtitles").addEventListener("click",importStudioSubtitles);
