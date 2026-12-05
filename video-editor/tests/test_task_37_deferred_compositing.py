@@ -134,6 +134,10 @@ class Task37RealRenderAcceptanceTests(unittest.TestCase):
         self.assertGreater(masked_outside[2], 150, masked_outside)
 
         self.project["tracks"][1]["blend_mode"] = "multiply"
+        # The renderer deliberately refuses to overwrite existing outputs.
+        # Keep the normal-blend render for pixel comparison and write the
+        # multiply result to its own file.
+        output = self.root / "multiply-blend.mp4"
         receipt = render_project(self.project, self.root, output, timeout_seconds=120)
         self.assertTrue(receipt["ok"], receipt)
         blended_inside = pixel(154, 114)
