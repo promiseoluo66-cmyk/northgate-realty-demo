@@ -1603,7 +1603,8 @@ async function queueManualEdit(request, env, id) {
     return json({ error: "Each operation must contain only a tool name and an arguments object." }, 400);
   }
   const analysisOnlyTools = new Set([
-    "transcript.review_silence", "transcript.search", "transcript.propose_cut"
+    "transcript.review_silence", "transcript.search", "transcript.propose_cut",
+    "audio.detect_beats"
   ]);
   const analysisOnly = calls.length === 1 && analysisOnlyTools.has(calls[0].name);
   const readOnly = new Set([
@@ -1645,7 +1646,9 @@ async function queueManualEdit(request, env, id) {
   }
   const pending = {
     mode: "manual",
-    summary: analysisOnly ? "Review the selected timed transcript." : "Apply direct Studio editing operations.",
+    summary: analysisOnly
+      ? (calls[0].name === "audio.detect_beats" ? "Review local beat candidates." : "Review the selected timed transcript.")
+      : "Apply direct Studio editing operations.",
     tool_calls: calls
   };
   const update = await env.DB.prepare(
@@ -1662,7 +1665,11 @@ async function queueManualEdit(request, env, id) {
       .bind("Could not start Studio edit: " + error.message.slice(0, 350), new Date().toISOString(), id).run();
     return json({ error: "The Studio edit could not be queued. " + error.message }, 502);
   }
-  return json({ job_id: id, status: "queued", message: analysisOnly ? "Transcript review queued. Results will be returned without rendering a new video." : "Studio edit queued. The cloud editor will apply it and save a new project revision." }, 202);
+  return json({ job_id: id, status: "queued", message: analysisOnly
+    ? (calls[0].name === "audio.detect_beats"
+      ? "Local beat analysis queued. Results will be returned without rendering a new video."
+      : "Transcript review queued. Results will be returned without rendering a new video.")
+    : "Studio edit queued. The cloud editor will apply it and save a new project revision." }, 202);
 }
 
 async function requestAiEdit(request, env, id) {
