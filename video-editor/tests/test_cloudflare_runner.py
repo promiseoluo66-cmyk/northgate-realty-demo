@@ -469,6 +469,18 @@ def test_generated_video_proxy_upload_uses_video_mime_and_saves_release_id(tmp_p
     assert proxy["release_asset_id"] == 765432
 
 
+def test_beat_analysis_plan_detection_is_fail_closed_for_other_plan_shapes():
+    from cloudflare.runner import is_beat_analysis_plan
+
+    assert is_beat_analysis_plan({
+        "mode": "manual",
+        "tool_calls": [{"name": "audio.detect_beats", "arguments": {}}],
+    })
+    for pending in (None, {}, {"mode": "manual", "tool_calls": []},
+                    {"mode": "manual", "tool_calls": [{"name": "timeline.add_marker"}]}):
+        assert not is_beat_analysis_plan(pending)
+
+
 def test_runner_recognises_only_single_read_only_analysis_jobs():
     from cloudflare.runner import is_read_only_analysis_plan
 
