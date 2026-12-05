@@ -580,12 +580,13 @@ def _load_project(job:dict[str,Any],source:Path)->dict[str,Any]:
     return _build_initial_project(job,**_probe_media(source),size_bytes=source.stat().st_size)
 
 def is_read_only_analysis_plan(pending_plan: Any) -> bool:
-    """Allow one registered, non-mutating transcript review operation without rendering."""
+    """Allow one registered, non-mutating analysis operation without rendering."""
     if not isinstance(pending_plan, dict) or pending_plan.get("mode") != "manual":
         return False
     calls = pending_plan.get("tool_calls")
     allowed = {
         "transcript.review_silence", "transcript.search", "transcript.propose_cut",
+        "audio.detect_beats",
     }
     return (
         isinstance(calls, list)
@@ -651,8 +652,13 @@ def main()->int:
                 raise RuntimeError("No visual AI provider is configured. Add GEMINI_API_KEY or GROQ_API_KEY to GitHub Actions secrets.")
             if not os.environ.get("GONKA_ROUTER_API_KEY"):
                 raise RuntimeError("GONKA_ROUTER_API_KEY is missing. Add it to GitHub Actions secrets to enable DeepSeek editing intelligence.")
+        analysis_message = (
+            "Analysing local audio beat candidates."
+            if pending_plan and pending_plan.get("tool_calls", [{}])[0].get("name") == "audio.detect_beats"
+            else "Reviewing the selected timed transcript."
+        )
         callback(worker_url,callback_secret,job_id,"running",
-            "Reviewing the selected timed transcript."
+            analysis_message
             if analysis_only else
             "Applying your direct Studio editing operation and rendering the updated project."
             if manual_mode else
@@ -712,7 +718,9 @@ def main()->int:
             project_document = executor.get_project()
             callback(
                 worker_url, callback_secret, job_id, "completed",
-                "Transcript review completed. Inspect the result in Studio.",
+                "Beat analysis completed. Review the suggested markers in Studio."
+                if pending_plan and pending_plan.get("tool_calls", [{}])[0].get("name") == "audio.detect_beats"
+                else "Transcript review completed. Inspect the result in Studio.",
                 project_json=project_document,
                 project_revision=project_document["revision"],
                 history_state=executor.get_history_state(),
