@@ -4,9 +4,11 @@ import { readFile } from "node:fs/promises";
 
 const htmlUrl = new URL("../public/index.html", import.meta.url);
 const scriptUrl = new URL("../public/studio.js", import.meta.url);
-const [html, studioScript] = await Promise.all([
+const voiceoverUrl = new URL("../public/voiceover.js", import.meta.url);
+const [html, studioScript, voiceoverScript] = await Promise.all([
   readFile(htmlUrl, "utf8"),
-  readFile(scriptUrl, "utf8")
+  readFile(scriptUrl, "utf8"),
+  readFile(voiceoverUrl, "utf8")
 ]);
 
 test("Studio loads the separate mobile editor script", () => {
@@ -721,7 +723,7 @@ test("Voiceover recorder lifecycle is wired to private import with bounded brows
   assert.match(html, /studio-voiceover-start.*addEventListener\("click",\s*startStudioVoiceover/s);
   assert.match(html, /studio-voiceover-save.*addEventListener\("click",\s*saveStudioVoiceover/s);
   assert.match(html, /X-Expected-Revision/);
-  assert.match(studioScript, /createVoiceoverRecorder/);
-  assert.match(studioScript, /getUserMedia/);
+  assert.match(voiceoverScript, /createVoiceoverRecorder/);
+  assert.match(voiceoverScript, /getUserMedia/);
   assert.match(studioScript, /45 \* 1024 \* 1024/);
 });
