@@ -625,9 +625,57 @@ def _validate_effects(
                         "duration": f"{fade_out_us / 1_000_000:.6f}",
                         "curve": "qsin",
                     })
+            elif effect_type == "voice_highpass":
+                if set(parameters) - {"frequency_hz", "poles"}:
+                    raise MltRenderError("voice_highpass contains unsupported parameters.")
+                frequency = parameters.get("frequency_hz", 80.0)
+                poles = parameters.get("poles", 2)
+                if (
+                    isinstance(frequency, bool)
+                    or not isinstance(frequency, (int, float))
+                    or not math.isfinite(float(frequency))
+                    or not 20.0 <= float(frequency) <= 1000.0
+                ):
+                    raise MltRenderError("voice_highpass.frequency_hz must be between 20 and 1000 Hz.")
+                if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 4:
+                    raise MltRenderError("voice_highpass.poles must be an integer from 1 to 4.")
+                accepted.append({
+                    "type": "avfilter.highpass",
+                    "frequency": float(frequency),
+                    "poles": poles,
+                })
+            elif effect_type == "voice_compressor":
+                if set(parameters) - {"threshold_db", "ratio", "attack_ms", "release_ms"}:
+                    raise MltRenderError("voice_compressor contains unsupported parameters.")
+                threshold_db = parameters.get("threshold_db", -18.0)
+                ratio = parameters.get("ratio", 3.0)
+                attack = parameters.get("attack_ms", 10.0)
+                release = parameters.get("release_ms", 120.0)
+                for name, value, minimum, maximum in (
+                    ("threshold_db", threshold_db, -60.0, 0.0),
+                    ("ratio", ratio, 1.0, 20.0),
+                    ("attack_ms", attack, 0.1, 200.0),
+                    ("release_ms", release, 10.0, 1000.0),
+                ):
+                    if (
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not math.isfinite(float(value))
+                        or not minimum <= float(value) <= maximum
+                    ):
+                        raise MltRenderError(
+                            f"voice_compressor.{name} must be between {minimum:g} and {maximum:g}."
+                        )
+                accepted.append({
+                    "type": "avfilter.acompressor",
+                    "threshold": round(10.0 ** (float(threshold_db) / 20.0), 9),
+                    "ratio": float(ratio),
+                    "attack": float(attack),
+                    "release": float(release),
+                })
             else:
                 raise MltRenderError(
-                    f"Audio effect {effect_type!r} is not in the approved SoX filter allowlist."
+                    f"Audio effect {effect_type!r} is not in the approved audio filter allowlist."
                 )
             continue
         if effect_type == "brightness":
