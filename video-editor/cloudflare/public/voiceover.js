@@ -192,6 +192,7 @@ export function createVoiceoverRecorder(options = {}) {
     };
   }
 
+  if (typeof document !== "undefined") {
   const startButton = document.getElementById("studio-voiceover-start");
   if (startButton) {
     startButton.disabled = !(
@@ -203,4 +204,5 @@ export function createVoiceoverRecorder(options = {}) {
       if (status) status.textContent = "Voice recording is unavailable in this browser. You can still import an existing audio file.";
     }
   }
+}
 globalThis.VideoEditorVoiceover = { createVoiceoverRecorder };
