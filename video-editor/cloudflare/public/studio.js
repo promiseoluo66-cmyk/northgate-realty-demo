@@ -14,6 +14,7 @@
   let transcriptPage = 0;
   let transcriptSelection = null;
   let pendingTranscriptCut = null;
+  let beatAnalysisClipId = "";
 
   const byId = (id) => document.getElementById(id);
 
@@ -1832,6 +1833,11 @@
       renderTranscriptCutReview(proposal);
       return;
     }
+    const beatPayload = entries.find((item) => item.name === "audio.detect_beats")?.result;
+    if (beatPayload) {
+      renderBeatCandidateReview(beatPayload);
+      return;
+    }
     const payload = entries.find((item) => item.name === "transcript.review_silence")?.result;
     if (!payload) return;
     const status = byId("studio-silence-status");
@@ -1902,6 +1908,92 @@
         }
       });
       card.append(approve);
+      host.append(card);
+    });
+  }
+
+  function renderBeatCandidateReview(payload) {
+    const status = byId("studio-beat-status");
+    const host = byId("studio-beat-candidates");
+    if (!host || !status) return;
+    host.replaceChildren();
+
+    const entries = flattenClips(currentProject || {});
+    const selected = entries.find(({clip}) =>
+      clip.id === beatAnalysisClipId && clip.media_id === payload.media_id
+    ) || entries.find(({clip}) => clip.media_id === payload.media_id &&
+      ["audio", "video"].includes(clip.kind));
+    const clip = selected?.clip || null;
+    const coverage = Number(payload.analysis_coverage_seconds || 0).toFixed(1);
+    status.textContent = payload.measurement_status === "measured"
+      ? payload.candidate_count + " heuristic beat candidate(s)" +
+        (payload.estimated_bpm ? " · estimated " + payload.estimated_bpm + " BPM" : "") +
+        ". Scanned " + coverage + " seconds" +
+        (payload.full_duration_scanned ? " (full source)." : " (partial scan).")
+      : payload.measurement_status === "silent"
+        ? "No beat candidates found; the scanned audio appears silent."
+        : "Beat analysis unavailable: " + String(payload.measurement_status || "unknown") + ".";
+
+    (payload.limitations || []).forEach((limitation) => {
+      host.append(element("p", "hint", limitation));
+    });
+    if (!payload.candidates?.length) {
+      host.append(element("p", "hint", "No candidate transients were detected in the scanned section."));
+      return;
+    }
+    if (!clip) {
+      host.append(element("p", "hint", "Reload the project and select a clip using this source before adding markers."));
+      return;
+    }
+
+    const sourceIn = Number(clip.source_in_us || 0);
+    const playbackRate = Number(clip.playback_rate || 1);
+    const sourceOut = Number(clip.source_out_us ??
+      (sourceIn + Math.round(Number(clip.duration_us || 0) * playbackRate)));
+    const animatedSpeed = (clip.keyframes || []).some(frame =>
+      frame.property === "playback_rate"
+    );
+
+    payload.candidates.forEach((candidate) => {
+      const sourceTimeUs = Math.round(Number(candidate.time_seconds) * 1000000);
+      const canMap = Number.isFinite(sourceTimeUs) && sourceTimeUs >= sourceIn &&
+        sourceTimeUs <= sourceOut && playbackRate > 0 && !animatedSpeed;
+      const timelineTimeUs = canMap
+        ? Math.max(0, Math.round(Number(clip.start_us || 0) +
+          (sourceTimeUs - sourceIn) / playbackRate))
+        : null;
+      const alreadyMarked = canMap && (currentProject.markers || []).some(marker =>
+        Math.abs(Number(marker.time_us) - timelineTimeUs) <= 10000
+      );
+      const card = element("article", "silence-candidate");
+      card.append(
+        element("strong", "", "Beat candidate · " + formatTime(sourceTimeUs)),
+        element("p", "hint", "Heuristic transient · " +
+          (payload.estimated_bpm ? "estimated tempo " + payload.estimated_bpm + " BPM" : "tempo not estimated") +
+          (canMap ? " · timeline " + formatTime(timelineTimeUs) : " · outside the selected clip or unsupported speed curve"))
+      );
+      const add = element("button", "btn secondary",
+        alreadyMarked ? "Marker already exists" : canMap ? "Add editable timeline marker" : "Marker unavailable");
+      add.type = "button";
+      add.disabled = !canMap || alreadyMarked;
+      add.addEventListener("click", async () => {
+        add.disabled = true;
+        try {
+          await submitOperations([{
+            name: "timeline.add_marker",
+            arguments: {
+              time_us: timelineTimeUs,
+              label: "Beat candidate",
+              colour: "#6E9BFF"
+            }
+          }]);
+          status.textContent = "Beat marker queued. It will appear in the timeline and marker list after the project refreshes.";
+        } catch (error) {
+          status.textContent = error.message;
+          add.disabled = false;
+        }
+      });
+      card.append(add);
       host.append(card);
     });
   }
@@ -2417,6 +2509,26 @@
   if (nextTranscriptPage) nextTranscriptPage.addEventListener("click", () => {
     transcriptPage += 1;
     renderTranscriptReview();
+  });
+
+  click("studio-detect-beats", async () => {
+    const item = selected();
+    if (!item || !["video", "audio"].includes(item.clip.kind)) {
+      throw new Error("Select an audio or video source clip first.");
+    }
+    const seconds = numeric("studio-beat-analysis-seconds");
+    if (seconds < 1 || seconds > 600) {
+      throw new Error("Beat analysis scan limit must be 1–600 seconds.");
+    }
+    beatAnalysisClipId = item.clip.id;
+    const status = byId("studio-beat-status");
+    const host = byId("studio-beat-candidates");
+    if (host) host.replaceChildren();
+    if (status) status.textContent = "Local beat analysis queued. No video render or project edit will be performed.";
+    await submitOperations([{
+      name: "audio.detect_beats",
+      arguments: {media_id: item.clip.media_id, analysis_seconds: seconds}
+    }]);
   });
 
   click("studio-review-silence", async () => {
