@@ -897,7 +897,8 @@ class FramingRenderPlanTests(unittest.TestCase):
 
     def test_project_model_rejects_malformed_framing_alignment(self):
         for key, value in (("horizontal_alignment", []), ("vertical_alignment", {})):
-            with self.subTest(key=key):                self.project["tracks"][0]["clips"][0]["framing"] = {
+            with self.subTest(key=key):
+                self.project["tracks"][0]["clips"][0]["framing"] = {
                     "mode": "fit", key: value,
                 }
                 with self.assertRaisesRegex(ValueError, f"framing.{key}"):
@@ -1796,7 +1797,8 @@ class WordTimedHighlightMltIntegrationTests(unittest.TestCase):
                 "-ss", f"{timestamp:.3f}", "-i", str(output),
                 "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
             ], check=True, capture_output=True, timeout=60)
-            frame = decoded.stdout            self.assertEqual(len(frame), 320 * 240 * 3)
+            frame = decoded.stdout
+            self.assertEqual(len(frame), 320 * 240 * 3)
             return sum(
                 1 for red, green, blue in zip(
                     frame[0::3], frame[1::3], frame[2::3]
