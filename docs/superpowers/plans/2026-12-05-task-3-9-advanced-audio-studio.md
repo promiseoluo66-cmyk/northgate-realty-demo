@@ -3,7 +3,7 @@
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
 **Design approval:** 2026-12-05 — user approved the Advanced Audio Studio design  
-**Plan status:** Approved by the user; Step 0 interface reconciliation completed  
+**Plan status:** Approved by the user; Steps 0–3 implemented and offline-CI verified; Steps 4–6 remain open  
 **Budget:** $0; no paid APIs, billing activation, or metered external services  
 **Release boundary:** No merge, deployment, publication, or release is authorised.
 
@@ -258,3 +258,25 @@ This plan is not implementation permission by itself. After the user approves th
 
 ### Step 0 outcome
 The interface and test map is established. The implementation sequence can proceed using the existing project model, analysis executor, private media import, marker model, atomic history, and renderer boundaries. No application code was changed in Step 0. No tests or GitHub Actions were run because this step was repository/interface inspection only.
+
+
+## Step 3 implementation notes — Browser voiceover and private import
+
+**Status:** Implemented and offline-CI verified on 2026-12-05.  
+**Verified branch head:** `bc4b84197477f8d7c6f48aaebcbe25fe7b152e81`.  
+**Verification:** [GitHub Actions run #694](https://github.com/promiseoluo66-cmyk/northgate-realty-demo/actions/runs/47558914785) — success; 562 Python tests passed, 163 Node/Studio/Worker tests passed, JavaScript syntax checks and D1 migration validation passed. Blender was available and the real 3D integration test ran.
+
+### Implementation
+- Added `video-editor/cloudflare/public/voiceover.js` as a browser MediaRecorder controller with permission requested only from the explicit Start action.
+- Studio controls now provide Start, Stop, Cancel and explicit Save. The recording UI shows elapsed time against a 10-minute cap and enforces a 45 MB client-side safety limit (below the Worker 50 MB upload cap).
+- Finished recordings can be played in a local preview before saving. Temporary object URLs are revoked on discard, successful save and page exit. Media tracks are stopped on stop, cancel, permission failure, recorder error and page exit.
+- Save creates a new audio asset through the existing authenticated `POST /api/v1/jobs/{id}/assets` route. WebM audio is accepted as audio, not misclassified as video. The Worker verifies the configured storage repository is private and rejects stale `X-Expected-Revision` values.
+- Recordings remain in browser memory until the user explicitly saves them. No external audio API, public upload destination, new dependency, paid service or deployment was added.
+- Added deterministic lifecycle tests for permission denial, successful stop, stream cleanup, cancellation, byte-limit rejection and unsupported capture APIs; added Studio and Worker contract tests.
+- Added bounded, allowlisted high-pass and compressor filter compilation contracts. Their actual rendered audio quality still needs dedicated real-render verification before claiming the voice-effects acceptance gate is complete.
+
+### Remaining Task 3.9 work
+- Audio/video synchronisation suggestions, preview and revision-safe apply are not implemented yet.
+- Real MLT/FFmpeg audio render tests for the high-pass and compressor effects remain required.
+- Physical Android microphone, playback and save acceptance remains outstanding; offline CI does not prove device/browser permission behavior or hosted Worker configuration.
+- Task 3.9 remains `in_progress`; this note closes only the voiceover implementation slice, not the full Advanced Audio Studio task.
