@@ -1042,6 +1042,55 @@ test("job status returns the saved analysis result to Studio", async () => {
 });
 
 
+test("manual Studio queues local beat detection as read-only analysis", async () => {
+  const originalFetch = globalThis.fetch;
+  let updateSql = "";
+  let updateValues = null;
+  const env = {
+    APP_API_TOKEN: "test-app-token", GITHUB_TOKEN: "github-test-token",
+    GITHUB_OWNER: "owner", GITHUB_REPO: "repo", GITHUB_WORKFLOW: "render.yml",
+    GITHUB_REF: "video-editor-lab",
+    DB: {
+      prepare(sql) {
+        if (sql.startsWith("SELECT status,project_json,project_revision,project_checkpoint_sha256")) {
+          return { bind: () => ({ first: async () => ({
+            status: "completed", project_json: JSON.stringify({ revision: 3 }),
+            project_revision: 3, pending_plan_json: null
+          }) }) };
+        }
+        updateSql = sql;
+        return { bind(...values) {
+          updateValues = values;
+          return { run: async () => ({ meta: { changes: 1 } }) };
+        }};
+      }
+    }
+  };
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  try {
+    const response = await worker.fetch(
+      new Request("https://studio.test/api/v1/jobs/" + "4".repeat(32) + "/manual-edit", {
+        method: "POST",
+        headers: { Authorization: "Bearer test-app-token", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          expected_revision: 3,
+          tool_calls: [{name: "audio.detect_beats", arguments: {
+            media_id: "source-audio", analysis_seconds: 120
+          }}]
+        })
+      }), env
+    );
+    assert.equal(response.status, 202);
+    assert.match(updateSql, /analysis_result_json=NULL/);
+    const pending = JSON.parse(updateValues[0]);
+    assert.equal(pending.summary, "Review local beat candidates.");
+    assert.equal(pending.tool_calls[0].name, "audio.detect_beats");
+    assert.match((await response.json()).message, /without rendering a new video/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("manual Studio queues transcript search and range previews as read-only analysis calls", async () => {
   const originalFetch = globalThis.fetch;
   const env = {
