@@ -312,6 +312,18 @@ test("Stage 2 Task 2.1 exposes selected-caption editing and SRT/VTT sidecar expo
 
 
 
+test("Studio exposes local beat analysis and individually accepted editable markers", () => {
+  for (const id of [
+    "studio-beat-analysis-seconds", "studio-detect-beats",
+    "studio-beat-status", "studio-beat-candidates"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(studioScript, /audio\.detect_beats/);
+  assert.match(studioScript, /renderBeatCandidateReview/);
+  assert.match(studioScript, /timeline\.add_marker/);
+  assert.match(studioScript, /Beat candidates are heuristic suggestions/);
+  assert.match(html, /editable, undoable timeline marker system/);
+});
+
 test("Studio exposes measured silence review with individual human approval", () => {
   for (const id of [
     "studio-silence-transcript", "studio-silence-analysis-seconds",
