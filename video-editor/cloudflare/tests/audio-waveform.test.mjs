@@ -15,28 +15,28 @@ const buildAudioWaveformSamples = sandbox.buildAudioWaveformSamples;
 
 test("waveform peaks cover every sample and normalize deterministically", () => {
   assert.deepEqual(
-    buildAudioWaveformSamples(Float32Array.from([0, -0.25, 0.5, 0.1, -1, 0.2]), 3),
+    Array.from(buildAudioWaveformSamples(Float32Array.from([0, -0.25, 0.5, 0.1, -1, 0.2]), 3)),
     [0.25, 0.5, 1]
   );
 });
 
 test("short audio buffers use only non-empty waveform bins", () => {
-  assert.deepEqual(buildAudioWaveformSamples(Float32Array.from([0.2, -0.4, 0.1]), 96), [0.5, 1, 0.25]);
-  assert.deepEqual(buildAudioWaveformSamples(Float32Array.from([-0.75]), 96), [1]);
+  assert.deepEqual(Array.from(buildAudioWaveformSamples(Float32Array.from([0.2, -0.4, 0.1]), 96)), [0.5, 1, 0.25]);
+  assert.deepEqual(Array.from(buildAudioWaveformSamples(Float32Array.from([-0.75]), 96)), [1]);
 });
 
 test("silent audio returns bounded zero peaks", () => {
-  assert.deepEqual(buildAudioWaveformSamples(new Float32Array(8), 96), Array(8).fill(0));
+  assert.deepEqual(Array.from(buildAudioWaveformSamples(new Float32Array(8), 96)), Array(8).fill(0));
 });
 
 test("waveform output is capped at 128 normalized peaks", () => {
-  const samples = buildAudioWaveformSamples(new Float32Array(1024).fill(0.5), 128);
+  const samples = Array.from(buildAudioWaveformSamples(new Float32Array(1024).fill(0.5), 128));
   assert.equal(samples.length, 128);
   assert.ok(samples.every((peak) => peak === 1));
 });
 
 test("non-finite samples do not poison waveform output", () => {
-  assert.deepEqual(buildAudioWaveformSamples([NaN, Infinity, -0.5, 0], 2), [0, 1]);
+  assert.deepEqual(Array.from(buildAudioWaveformSamples([NaN, Infinity, -0.5, 0], 2)), [0, 1]);
 });
 
 test("empty buffers and invalid bin limits are rejected", () => {
