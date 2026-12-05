@@ -3,7 +3,7 @@
 **Repository:** `promiseoluo66-cmyk/northgate-realty-demo`  
 **Working branch:** `video-editor-lab`  
 **Design approval:** 2026-12-05 — user approved the Advanced Audio Studio design  
-**Plan status:** Awaiting user approval before application-code changes  
+**Plan status:** Approved by the user; Step 0 interface reconciliation completed  
 **Budget:** $0; no paid APIs, billing activation, or metered external services  
 **Release boundary:** No merge, deployment, publication, or release is authorised.
 
@@ -214,3 +214,47 @@ Report exact repository, branch, changed files, commit SHAs and links; focused a
 ## 8. Approval gate
 
 This plan is not implementation permission by itself. After the user approves this exact plan, begin with Step 0 and then implement each small test-first slice. Do not begin code changes before that approval.
+
+
+## Step 0 implementation notes — 2026-12-05
+
+### Branch and repository reconciliation
+- Confirmed repository: `promiseoluo66-cmyk/northgate-realty-demo`.
+- Confirmed working branch: `video-editor-lab`.
+- Confirmed branch head before these notes: `f0e59840e7e1841e1338ab1bef42640e3b6c0e67` (the plan-creation commit).
+- The branch head is on the approved working branch; no checkout, merge, deployment, or Actions run was performed.
+- `AGENTS.md`, `docs/superpowers/WORKFLOW.md`, and `docs/superpowers/REVIEW_CHECKLIST.md` were read. Their phone-only, $0, test-first, branch-isolation, no-secrets, no-unapproved-external-action and honest-verification requirements remain controlling.
+
+### Verified existing interfaces and reuse map
+| Concern | Existing implementation | Reuse boundary |
+|---|---|---|
+| Canonical asset/project validation | `video-editor/project_model.py` | Existing audio/video asset types and waveform validation (1–128 numeric peaks in [0,1]); do not add a parallel waveform field. |
+| Audio analysis contract | `video-editor/tool_registry.py` → `audio.analyze_media` | Existing read-only schema is bounded to 1–600 analysis seconds and -80 to -10 dB threshold. Its description explicitly excludes beats and semantic audio recognition. |
+| Audio analysis execution | `video-editor/project_tool_executor.py::_analyze_audio_media` | Uses local `ffprobe`/`ffmpeg` for stream metadata, silence and loudness. It checks storage-root containment and does not mutate the project. Extend this path only where appropriate. |
+| Media import | `video-editor/cloudflare/public/index.html::importStudioMedia` → `POST /api/v1/jobs/{id}/assets` → `video-editor/cloudflare/src/index.js::importMediaAsset` | Existing authenticated private import already accepts MP3/WAV/M4A/AAC/OGG/FLAC, caps each file at 50 MB and project media at 200 MB, and persists a new asset/revision. Reuse it for completed voice recordings; do not create another upload route. |
+| Existing waveform creation | `index.html` media preview helper (Web Audio decode/peak extraction) | Waveform samples are currently generated client-side during import and persisted with the asset; this is not the same as `audio.analyze_media`. Verify helper bounds and failure behavior before changing it. |
+| Waveform display | `video-editor/cloudflare/public/studio.js::renderMediaBin` | Existing media-bin waveform bars render `asset.waveform.samples`; timeline waveform/zoom work should extend existing media/timeline presentation rather than duplicate it. |
+| Timeline markers | Canonical `project.markers`, existing marker render/edit controls in `studio.js`, and registered `timeline.*marker` operations | Reuse the marker model and revision-safe executor for accepted beat suggestions; do not add a second marker collection. |
+| Revision-safe edits/history | `video-editor/project_tool_executor.py` | All accepted marker/sync/effect edits must use existing atomic edit and undo/redo path. |
+| Audio rendering/effects | `video-editor/mlt_engine/renderer.py` | Renderer already supports audio gain and fade effects and validates their parameters. It is explicitly an isolated prototype, not the production renderer. Any new effect must be allowlisted and verified against actual installed filters and real renders. |
+| Browser/Worker tests | `video-editor/cloudflare/tests/studio-ui.test.mjs`, `video-editor/cloudflare/tests/worker.test.mjs` | Existing tests cover Studio controls and authenticated private media import. Extend these rather than creating duplicate test harnesses. |
+
+### Exact existing test targets
+- `video-editor/tests/test_quality_inspection.py`: existing `audio.analyze_media` contract, measured/missing-stream behavior, read-only revision guarantee and FFmpeg command construction.
+- `video-editor/tests/test_project_model.py`: canonical project/asset/waveform validation.
+- `video-editor/tests/test_project_tool_extensions.py`: executor operation and undo/redo extensions, including existing audio extraction tests. There is no `test_project_tool_executor.py` at the previously assumed path.
+- `video-editor/tests/test_mlt_renderer.py`: audio track rendering, gain/fade allowlist and rejection tests.
+- `video-editor/tests/test_pitch_preserving_speed_integration.py`: generated-media audio integration coverage and existing audio speed behavior.
+- `video-editor/cloudflare/tests/studio-ui.test.mjs`: media-bin waveform, timeline/marker and UI wiring checks.
+- `video-editor/cloudflare/tests/worker.test.mjs`: authenticated media import, private storage, size limits and project revision/checkpoint behavior.
+
+### Unsupported assumptions and implementation cautions
+- No beat-grid analysis operation or beat-specific UI was found in the inspected registry/executor/Studio interfaces. Beat candidates must be a new bounded read-only analysis result, while accepted beats should use existing marker operations.
+- No browser voiceover recording controls or MediaRecorder workflow were found. The existing audio media import route is reusable, but browser recording, permission handling, cancellation and cleanup still need new UI behavior.
+- No audio/video waveform-correlation synchronisation operation was found. Existing linked AV playback-speed synchronization is not source alignment and must not be represented as such.
+- Existing audio effect support is limited to gain/fade in the inspected renderer path. The `effect.add` schema currently exposes gain/fade alongside colour effects, but this does not prove additional voice filters are installed or render correctly.
+- Waveform samples are currently attached during browser import, whereas `audio.analyze_media` measures silence/loudness. Keep these responsibilities clear and avoid silently changing the read-only analysis contract.
+- Local tool availability and actual filter support have not yet been established by a fresh execution environment; verify before exposing effects. Do not infer installed binaries from historical CI logs.
+
+### Step 0 outcome
+The interface and test map is established. The implementation sequence can proceed using the existing project model, analysis executor, private media import, marker model, atomic history, and renderer boundaries. No application code was changed in Step 0. No tests or GitHub Actions were run because this step was repository/interface inspection only.
