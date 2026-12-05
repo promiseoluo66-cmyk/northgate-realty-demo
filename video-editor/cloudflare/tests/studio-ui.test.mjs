@@ -725,7 +725,7 @@ test("Voiceover recorder lifecycle is wired to private import with bounded brows
   assert.match(html, /X-Expected-Revision/);
   assert.match(voiceoverScript, /createVoiceoverRecorder/);
   assert.match(voiceoverScript, /getUserMedia/);
-  assert.match(voiceoverScript, /45 \\* 1024 \\* 1024/);
+  assert.match(voiceoverScript, /45 \* 1024 \* 1024/);
 });
 
 
