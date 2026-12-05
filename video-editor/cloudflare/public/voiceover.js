@@ -1,7 +1,6 @@
-(function () {
-  "use strict";
+"use strict";
 
-  function createVoiceoverRecorder(options = {}) {
+export function createVoiceoverRecorder(options = {}) {
     const mediaDevices = options.mediaDevices === undefined
       ? globalThis.navigator?.mediaDevices : options.mediaDevices;
     const Recorder = options.MediaRecorderClass === undefined
@@ -204,5 +203,4 @@
       if (status) status.textContent = "Voice recording is unavailable in this browser. You can still import an existing audio file.";
     }
   }
-  globalThis.VideoEditorVoiceover = { createVoiceoverRecorder };
-})();
+globalThis.VideoEditorVoiceover = { createVoiceoverRecorder };
