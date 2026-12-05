@@ -17,6 +17,7 @@ from mlt_engine.renderer import (
     _compile_pitchscale_animation,
     _frame_at_us,
     compile_render_plan,
+    _validate_effects,
 )
 
 
@@ -2430,4 +2431,53 @@ class ExistingProjectProfileCompatibilityTests(unittest.TestCase):
             plan = compile_render_plan(project, root)
             self.assertEqual((plan["width"], plan["height"]), (2560, 1440))
             self.assertEqual((plan["fps_num"], plan["fps_den"]), (30000, 1001))
+
+
+
+class AudioVoiceEffectCompilationTests(unittest.TestCase):
+    def test_compiles_bounded_voice_high_pass_filter(self):
+        clip = {
+            "duration_us": 2_000_000,
+            "effects": [{
+                "type": "voice_highpass", "enabled": True,
+                "parameters": {"frequency_hz": 80, "poles": 2},
+            }],
+        }
+        self.assertEqual(
+            _validate_effects(clip, "audio"),
+            [{"type": "avfilter.highpass", "frequency": 80.0, "poles": 2}],
+        )
+
+    def test_compiles_bounded_voice_compressor_filter(self):
+        clip = {
+            "duration_us": 2_000_000,
+            "effects": [{
+                "type": "voice_compressor", "enabled": True,
+                "parameters": {
+                    "threshold_db": -18.0, "ratio": 3.0,
+                    "attack_ms": 10.0, "release_ms": 120.0,
+                },
+            }],
+        }
+        self.assertEqual(
+            _validate_effects(clip, "audio"),
+            [{
+                "type": "avfilter.acompressor",
+                "threshold": 0.125892541,
+                "ratio": 3.0, "attack": 10.0, "release": 120.0,
+            }],
+        )
+
+    def test_voice_effects_reject_unsafe_or_out_of_range_parameters(self):
+        invalid = [
+            {"frequency_hz": 0, "poles": 2},
+            {"frequency_hz": 80, "poles": 7},
+            {"frequency_hz": 80, "poles": 2, "filter": "arbitrary"},
+        ]
+        for parameters in invalid:
+            clip = {"duration_us": 2_000_000, "effects": [{
+                "type": "voice_highpass", "parameters": parameters,
+            }]}
+            with self.subTest(parameters=parameters), self.assertRaises(MltRenderError):
+                _validate_effects(clip, "audio")
 
