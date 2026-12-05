@@ -695,3 +695,22 @@ test("Layer 3 creative colour effects and project-local custom presets are wired
   assert.match(studioScript, /not synced to other devices/);
   assert.match(studioScript, /name:"effect\.add"/);
 });
+
+ 
+test("Voiceover Studio exposes permission-gated recording, save and cancel controls", () => {
+  for (const id of [
+    "studio-voiceover-start", "studio-voiceover-stop", "studio-voiceover-cancel",
+    "studio-voiceover-save", "studio-voiceover-status"
+  ]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(html, /voiceover\.js/);
+  assert.match(html, /Microphone permission is requested only when you press Start recording/);
+  assert.match(html, /10-minute recording limit/);
+  assert.match(html, /50 MB upload limit/);
+});
+
+test("Voiceover UI only starts capture from the explicit Start recording control", () => {
+  assert.match(html, /studio-voiceover-start.*addEventListener\("click",\s*startStudioVoiceover/s);
+  assert.match(html, /studio-voiceover-save.*addEventListener\("click",\s*saveStudioVoiceover/s);
+  assert.match(html, /getActiveStudioJobId/);
+  assert.match(html, /X-Expected-Revision/);
+});

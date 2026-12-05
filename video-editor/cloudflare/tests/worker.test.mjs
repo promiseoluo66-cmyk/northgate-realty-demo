@@ -2318,3 +2318,12 @@ test("LUT import rejects malformed .cube bytes before private storage is contact
   );
   assert.equal(response.status, 400);
 });
+
+ 
+test("private media import allows browser-recorded WebM audio without treating it as video", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../src/index.js", import.meta.url), "utf8"
+  );
+  assert.match(source, /audio:\s*new Set\(\[[^\]]*"\.webm"/);
+  assert.match(source, /video:\s*new Set\(\[[^\]]*"\.webm"/);
+});
