@@ -322,7 +322,7 @@ test("Studio exposes local beat analysis and individually accepted editable mark
   assert.match(studioScript, /audio\.detect_beats/);
   assert.match(studioScript, /renderBeatCandidateReview/);
   assert.match(studioScript, /timeline\.add_marker/);
-  assert.match(html, /Beat candidates are heuristic suggestions/);
+  assert.match(studioScript, /Beat candidates are heuristic suggestions/);
   assert.match(html, /editable, undoable timeline marker system/);
 });
 
