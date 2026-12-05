@@ -268,6 +268,15 @@ TOOL_DEFINITIONS = (
         read_only=True,
     ),
     ToolDefinition(
+        "audio.detect_beats", "audio",
+        "Suggest heuristic beat/transient timestamps from a bounded local audio scan. Results are suggestions only; no timeline markers are created.",
+        _schema({
+            "media_id": _field("string", max_length=64),
+            "analysis_seconds": _field("integer", minimum=1, maximum=600),
+        }, ("media_id",)),
+        read_only=True,
+    ),
+    ToolDefinition(
         "media.create_proxy", "media",
         "Create a bounded low-resolution H.264 proxy for a video asset. The original remains unchanged and the proxy is stored with the project.",
         _schema({"media_id": _field("string", max_length=64)}, ("media_id",)),
