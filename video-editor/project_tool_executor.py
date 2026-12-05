@@ -17,6 +17,9 @@ from typing import Any
 from uuid import uuid4
 
 from project_model import ProjectValidationError, validate_project
+from audio_beats import detect_beat_candidates
+from array import array
+import sys
 from scene3d import Scene3DValidationError, render_scene3d, validate_scene3d
 from tool_registry import (
     ToolValidationError,
@@ -763,6 +766,89 @@ class ProjectToolExecutor:
         ]
         return base
 
+    def _detect_audio_beats(
+        self, project: dict[str, Any], media_id: str, analysis_seconds: int,
+    ) -> dict[str, Any]:
+        """Decode a bounded mono signal locally and return heuristic beat candidates."""
+        if self._asset_root is None:
+            raise ProjectToolExecutionError(
+                "Beat analysis requires a configured asset directory."
+            )
+        asset = self._asset(project, media_id)
+        if asset.get("media_type") not in {"audio", "video"}:
+            raise ProjectToolExecutionError("audio.detect_beats requires an audio or video asset.")
+        storage_key = asset.get("storage_key")
+        if not isinstance(storage_key, str) or not storage_key.strip():
+            raise ProjectToolExecutionError("The selected asset has no local storage reference.")
+        root = self._asset_root.resolve()
+        media_path = (root / storage_key).resolve()
+        try:
+            media_path.relative_to(root)
+        except ValueError as exc:
+            raise ProjectToolExecutionError(
+                "The media storage reference escapes the asset directory."
+            ) from exc
+        if not media_path.is_file():
+            raise ProjectToolExecutionError("The selected media file is not available.")
+
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries",
+             "format=duration:stream=codec_type", "-of", "json", str(media_path)],
+            check=True, capture_output=True, text=True, timeout=60,
+        )
+        try:
+            metadata = json.loads(probe.stdout)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ProjectToolExecutionError("FFprobe returned invalid audio metadata.") from exc
+        streams = metadata.get("streams", [])
+        if not isinstance(streams, list):
+            raise ProjectToolExecutionError("FFprobe returned an invalid stream list.")
+        if not any(isinstance(item, dict) and item.get("codec_type") == "audio" for item in streams):
+            return {
+                "media_id": media_id, "measurement_status": "no_audio_stream",
+                "analysis_coverage_seconds": 0, "candidate_count": 0,
+                "candidates": [], "estimated_bpm": None, "confidence": "none",
+            }
+        try:
+            duration = float(metadata.get("format", {}).get("duration", 0))
+        except (TypeError, ValueError):
+            duration = 0.0
+        if duration <= 0:
+            duration = float(asset.get("duration_us") or 0) / 1_000_000
+        if duration <= 0:
+            raise ProjectToolExecutionError("FFprobe could not determine a positive media duration.")
+        scan_seconds = min(duration, float(analysis_seconds))
+        decoded = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(media_path), "-t",
+             f"{scan_seconds:.3f}", "-map", "0:a:0", "-vn", "-ac", "1",
+             "-ar", "1000", "-f", "f32le", "pipe:1"],
+            check=True, capture_output=True, timeout=240,
+        )
+        raw = decoded.stdout or b""
+        if len(raw) % 4:
+            raise ProjectToolExecutionError("FFmpeg returned incomplete PCM audio samples.")
+        samples = array("f")
+        samples.frombytes(raw)
+        if sys.byteorder != "little":
+            samples.byteswap()
+        if not samples:
+            raise ProjectToolExecutionError("FFmpeg decoded no audio samples for beat analysis.")
+        try:
+            result = detect_beat_candidates(samples, 1000)
+        except ValueError as exc:
+            raise ProjectToolExecutionError("The decoded audio signal could not be analysed safely.") from exc
+        return {
+            "media_id": media_id,
+            "analysis_coverage_seconds": round(scan_seconds, 3),
+            "full_duration_scanned": scan_seconds >= duration,
+            **result,
+            "limitations": [
+                "Beat positions are heuristic transient candidates, not confirmed musical beats.",
+                "Candidates are suggestions only; no timeline markers were created.",
+                "The analysis uses a bounded local mono decode and no external audio service.",
+            ],
+        }
+
     def set_persisted_asset_id(self, media_id: str, release_asset_id: int) -> None:
         """Attach private Release storage metadata without creating a new edit revision."""
         if isinstance(release_asset_id, bool) or not isinstance(release_asset_id, int) or release_asset_id < 1:
@@ -1353,6 +1439,11 @@ class ProjectToolExecutor:
                 project, args["media_id"],
                 int(args.get("analysis_seconds", 600)),
                 float(args.get("silence_threshold_db", -50)),
+            ), False
+
+        if name == "audio.detect_beats":
+            return self._detect_audio_beats(
+                project, args["media_id"], int(args.get("analysis_seconds", 600))
             ), False
 
         if name == "media.create_proxy":
