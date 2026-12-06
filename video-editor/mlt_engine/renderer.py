@@ -1405,6 +1405,14 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
             filter_instance.set("av.luma_msize_x", effect["luma_msize_x"])
             filter_instance.set("av.luma_msize_y", effect["luma_msize_y"])
             filter_instance.set("av.luma_amount", effect["luma_amount"])
+        elif service == "avfilter.highpass":
+            filter_instance.set("av.frequency", effect["frequency"])
+            filter_instance.set("av.poles", effect["poles"])
+        elif service == "avfilter.acompressor":
+            filter_instance.set("av.threshold", effect["threshold"])
+            filter_instance.set("av.ratio", effect["ratio"])
+            filter_instance.set("av.attack", effect["attack"])
+            filter_instance.set("av.release", effect["release"])
         elif service == "avfilter.volume":
             filter_instance.set("av.volume", effect["volume"])
             filter_instance.set("av.precision", "double")
