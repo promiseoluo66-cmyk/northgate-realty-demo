@@ -800,7 +800,7 @@ TOOL_DEFINITIONS = (
     ),
     ToolDefinition(
         "effect.add", "effects",
-        "Add verified colour corrections, 3D LUT, grain, vignette, sharpening, chroma-key, gain or fade effects.",
+        "Add verified colour corrections, 3D LUT, grain, vignette, sharpening, chroma-key, gain, fade, voice high-pass and compressor effects.",
         _schema({
             "clip_id": _field("string", max_length=64),
             "effect_type": _field("string", choices=(
