@@ -850,6 +850,84 @@ class ProjectToolExecutor:
             ],
         }
 
+
+    def _suggest_audio_sync(
+        self, project: dict[str, Any], video_clip_id: str, audio_clip_id: str,
+        analysis_seconds: int, max_offset_ms: int,
+    ) -> dict[str, Any]:
+        """Return a read-only alignment preview for one video/audio clip pair."""
+        video_track, video_clip = self._find_clip(project, video_clip_id)
+        audio_track, audio_clip = self._find_clip(project, audio_clip_id)
+        if video_clip.get("kind") != "video" or video_track.get("type") != "video":
+            raise ProjectToolExecutionError("Select a video clip on a video track.")
+        if audio_clip.get("kind") != "audio" or audio_track.get("type") != "audio":
+            raise ProjectToolExecutionError("Select an audio clip on an audio track.")
+        if video_clip.get("group_id") or audio_clip.get("group_id"):
+            raise ProjectToolExecutionError("Sync suggestions do not support linked clip groups.")
+        _, video_path = self._local_asset_path(project, video_clip["media_id"], "video")
+        _, audio_path = self._local_asset_path(project, audio_clip["media_id"], "audio")
+
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+             "-of", "json", str(video_path)],
+            check=True, capture_output=True, text=True, timeout=60,
+        )
+        try:
+            streams = json.loads(probe.stdout).get("streams", [])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ProjectToolExecutionError("FFprobe returned invalid video stream metadata.") from exc
+        if not any(isinstance(item, dict) and item.get("codec_type") == "audio" for item in streams):
+            raise ProjectToolExecutionError("The selected video has no embedded audio to synchronise against.")
+
+        def decode(path: Path, source_in_us: int) -> array:
+            result = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error",
+                 "-ss", f"{max(0, int(source_in_us)) / 1_000_000:.6f}",
+                 "-i", str(path), "-t", str(analysis_seconds),
+                 "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "1000",
+                 "-f", "f32le", "pipe:1"],
+                check=True, capture_output=True, timeout=180,
+            )
+            raw = result.stdout or b""
+            if len(raw) % 4:
+                raise ProjectToolExecutionError("FFmpeg returned incomplete audio samples.")
+            values = array("f")
+            values.frombytes(raw)
+            if sys.byteorder != "little":
+                values.byteswap()
+            return values
+
+        try:
+            video_samples = decode(video_path, int(video_clip.get("source_in_us", 0)))
+            external_samples = decode(audio_path, int(audio_clip.get("source_in_us", 0)))
+            estimate = estimate_sync_offset(
+                video_samples, external_samples,
+                max_offset_ms=max_offset_ms,
+            )
+        except (ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            raise ProjectToolExecutionError("Audio sync analysis could not produce a reliable estimate: " + str(exc)[:180]) from exc
+
+        offset_us = int(estimate["suggested_offset_us"])
+        current_start = int(audio_clip["start_us"])
+        suggested_start = current_start + offset_us
+        can_apply = bool(estimate["can_apply"]) and suggested_start >= 0
+        return {
+            "video_clip_id": video_clip_id,
+            "audio_clip_id": audio_clip_id,
+            "measurement_status": "estimated" if can_apply else "uncertain",
+            **estimate,
+            "current_audio_start_us": current_start,
+            "suggested_audio_start_us": max(0, suggested_start),
+            "can_apply": can_apply,
+            "preview_only": True,
+            "project_revision": int(project.get("revision", 1)),
+            "limitations": [
+                "Alignment uses local audio-envelope correlation, not speech recognition.",
+                "Repeated music, silence, noise or unrelated recordings can produce ambiguous matches.",
+                "The preview does not move clips; applying it is a separate confirmation-gated action.",
+            ],
+        }
+
     def set_persisted_asset_id(self, media_id: str, release_asset_id: int) -> None:
         """Attach private Release storage metadata without creating a new edit revision."""
         if isinstance(release_asset_id, bool) or not isinstance(release_asset_id, int) or release_asset_id < 1:
