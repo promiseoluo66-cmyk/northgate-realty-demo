@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from project_model import ProjectValidationError, validate_project
 from audio_beats import detect_beat_candidates
+from audio_sync import estimate_sync_offset
 from array import array
 import sys
 from scene3d import Scene3DValidationError, render_scene3d, validate_scene3d
