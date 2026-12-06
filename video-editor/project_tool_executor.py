@@ -2932,7 +2932,7 @@ class ProjectToolExecutor:
                 "temperature", "hue", "color_balance", "curves", "vibrance", "hsl_range",
                 "lut3d", "film_grain", "vignette", "sharpen", "chroma",
             }
-            audio_effects = {"gain", "fade"}
+            audio_effects = {"gain", "fade", "voice_highpass", "voice_compressor"}
             if clip["kind"] == "audio":
                 if effect_type not in audio_effects:
                     raise ProjectToolExecutionError(
