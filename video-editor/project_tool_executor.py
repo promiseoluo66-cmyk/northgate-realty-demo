@@ -1525,6 +1525,38 @@ class ProjectToolExecutor:
                 project, args["media_id"], int(args.get("analysis_seconds", 600))
             ), False
 
+
+        if name == "audio.suggest_sync":
+            return self._suggest_audio_sync(
+                project, args["video_clip_id"], args["audio_clip_id"],
+                int(args.get("analysis_seconds", 30)),
+                int(args.get("max_offset_ms", 5000)),
+            ), False
+
+        if name == "audio.apply_sync":
+            video_track, video_clip = self._find_clip(project, args["video_clip_id"])
+            audio_track, audio_clip = self._find_clip(project, args["audio_clip_id"])
+            if video_clip.get("kind") != "video" or video_track.get("type") != "video":
+                raise ProjectToolExecutionError("The sync reference must be a video clip.")
+            if audio_clip.get("kind") != "audio" or audio_track.get("type") != "audio":
+                raise ProjectToolExecutionError("Only an audio clip can receive a sync offset.")
+            if video_clip.get("group_id") or audio_clip.get("group_id"):
+                raise ProjectToolExecutionError("Sync apply does not support linked clip groups.")
+            offset_us = args["offset_us"]
+            new_start = int(audio_clip["start_us"]) + offset_us
+            if new_start < 0:
+                raise ProjectToolExecutionError("The sync offset would move the audio clip before timeline zero.")
+            previous_start = int(audio_clip["start_us"])
+            audio_clip["start_us"] = new_start
+            return {
+                "video_clip_id": video_clip["id"],
+                "audio_clip_id": audio_clip["id"],
+                "previous_start_us": previous_start,
+                "new_start_us": new_start,
+                "applied_offset_us": offset_us,
+                "undoable": True,
+            }, True
+
         if name == "media.create_proxy":
             return self._create_proxy_asset(project, args["media_id"]), True
 
