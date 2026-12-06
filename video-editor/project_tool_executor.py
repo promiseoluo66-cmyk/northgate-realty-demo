@@ -3370,6 +3370,28 @@ class ProjectToolExecutor:
                     value = parameters[name]
                     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
                         raise ProjectToolExecutionError(f"Chroma {name} must be between {minimum:g} and {maximum:g}.")
+        elif effect_type == "voice_highpass":
+            if set(parameters) - {"frequency_hz", "poles"}:
+                raise ProjectToolExecutionError("Voice high-pass contains unsupported parameters.")
+            frequency = parameters.get("frequency_hz", 80.0)
+            poles = parameters.get("poles", 2)
+            if isinstance(frequency, bool) or not isinstance(frequency, (int, float)) or not math.isfinite(float(frequency)) or not 20 <= float(frequency) <= 1000:
+                raise ProjectToolExecutionError("Voice high-pass frequency must be between 20 and 1000 Hz.")
+            if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 4:
+                raise ProjectToolExecutionError("Voice high-pass poles must be an integer from 1 to 4.")
+        elif effect_type == "voice_compressor":
+            allowed = {"threshold_db", "ratio", "attack_ms", "release_ms"}
+            if set(parameters) - allowed:
+                raise ProjectToolExecutionError("Voice compressor contains unsupported parameters.")
+            for name, default, minimum, maximum in (
+                ("threshold_db", -18.0, -60.0, 0.0),
+                ("ratio", 3.0, 1.0, 20.0),
+                ("attack_ms", 10.0, 0.1, 200.0),
+                ("release_ms", 120.0, 10.0, 1000.0),
+            ):
+                value = parameters.get(name, default)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or not minimum <= float(value) <= maximum:
+                    raise ProjectToolExecutionError(f"Voice compressor {name} must be between {minimum:g} and {maximum:g}.")
         elif effect_type == "gain":
             value = parameters.get("gain_db", 0.0)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not -96 <= value <= 24:
