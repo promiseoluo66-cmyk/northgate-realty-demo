@@ -807,7 +807,7 @@ TOOL_DEFINITIONS = (
                 "brightness", "contrast", "saturation", "exposure", "temperature",
                 "hue", "color_balance", "curves", "vibrance", "hsl_range",
                 "lut3d", "film_grain", "vignette", "sharpen",
-                "chroma", "gain", "fade",
+                "chroma", "gain", "fade", "voice_highpass", "voice_compressor",
             )),
             "parameters": _field("object", nested=_PARAMETER_SCHEMA),
         }, ("clip_id", "effect_type", "parameters")),
