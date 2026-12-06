@@ -283,6 +283,27 @@ TOOL_DEFINITIONS = (
         read_only=True,
     ),
     ToolDefinition(
+        "audio.suggest_sync", "audio",
+        "Estimate an audio clip's offset against audio embedded in a selected video clip. Returns a read-only preview; it never moves clips.",
+        _schema({
+            "video_clip_id": _field("string", max_length=64),
+            "audio_clip_id": _field("string", max_length=64),
+            "analysis_seconds": _field("integer", minimum=3, maximum=60),
+            "max_offset_ms": _field("integer", minimum=500, maximum=10000),
+        }, ("video_clip_id", "audio_clip_id")),
+        read_only=True,
+    ),
+    ToolDefinition(
+        "audio.apply_sync", "audio",
+        "Apply a previously reviewed audio offset to the selected audio clip. This changes timeline position and always requires explicit confirmation.",
+        _schema({
+            "video_clip_id": _field("string", max_length=64),
+            "audio_clip_id": _field("string", max_length=64),
+            "offset_us": _field("integer", minimum=-10000000, maximum=10000000),
+        }, ("video_clip_id", "audio_clip_id", "offset_us")),
+        requires_confirmation=True,
+    ),
+    ToolDefinition(
         "media.create_proxy", "media",
         "Create a bounded low-resolution H.264 proxy for a video asset. The original remains unchanged and the proxy is stored with the project.",
         _schema({"media_id": _field("string", max_length=64)}, ("media_id",)),
