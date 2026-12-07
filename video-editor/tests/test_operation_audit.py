@@ -217,7 +217,7 @@ class OperationInventoryAuditTests(unittest.TestCase):
         self.assertEqual(len(executor.get_project()["tracks"]), 2)
         self.assertEqual(executor.revision, 4)
 
-    def test_only_the_six_destructive_or_export_operations_require_confirmation(self):
+    def test_only_approved_destructive_or_export_operations_require_confirmation(self):
         expected = {
             "timeline.remove_track",
             "timeline.delete_clip",
