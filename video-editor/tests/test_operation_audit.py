@@ -14,10 +14,10 @@ from tool_registry import (
 
 
 class OperationInventoryAuditTests(unittest.TestCase):
-    def test_registry_has_66_unique_operations(self):
+    def test_registry_has_68_unique_operations(self):
         names = [item["name"] for item in get_tool_catalog()]
-        self.assertEqual(len(names), 66)
-        self.assertEqual(len(set(names)), 66)
+        self.assertEqual(len(names), 68)
+        self.assertEqual(len(set(names)), 68)
 
     def test_each_registered_tool_has_an_executor_dispatch_reference(self):
         source = inspect.getsource(ProjectToolExecutor)
@@ -225,6 +225,7 @@ class OperationInventoryAuditTests(unittest.TestCase):
             "render.export",
             "transcript.apply_cut",
             "transcript.apply_silence_cut",
+            "audio.apply_sync",
         }
         actual = {
             item["name"] for item in get_tool_catalog()
