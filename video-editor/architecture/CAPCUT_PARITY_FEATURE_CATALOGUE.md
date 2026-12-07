@@ -35,7 +35,9 @@ Verified engine capabilities include:
 
 The combined master catalogue contains **118 capability entries**. This is a product-scope catalogue, not a count of registered tools. The Stage 1 Studio implementation has 52 unique registered operations, extending the 34-tool Stable baseline.
 
-Stage 2 extends the working tool registry to **63 unique registered operations**. The 52-operation figure above is the historical Stage 1 checkpoint, not the current registry size.
+Stage 2 extends the working tool registry to **62 unique registered operations**. The 52-operation figure above is the historical Stage 1 checkpoint, not the current registry size.
+
+Task 3.9 adds audio beat analysis plus audio synchronisation preview and confirmation-required apply operations, bringing the Stage 3 working registry to **68 unique registered operations**. The sync suggestion is read-only; applying a measured offset is a separate revision-checked, undoable action.
 
 The combined master catalogue now contains **118 capability entries**:
 **21 prototype-verified**, **23 partially implemented**, **1 under test**,
