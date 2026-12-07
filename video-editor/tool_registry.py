@@ -179,7 +179,7 @@ _PARAMETER_SCHEMA = {
         "blend": _field("number", minimum=0, maximum=1),
         "gain_db": _field("number", minimum=-96, maximum=24),
         "frequency_hz": _field("number", minimum=20, maximum=1000),
-        "poles": _field("integer", minimum=1, maximum=4),
+        "poles": _field("integer", minimum=1, maximum=2),
         "threshold_db": _field("number", minimum=-60, maximum=0),
         "ratio": _field("number", minimum=1, maximum=20),
         "attack_ms": _field("number", minimum=0.1, maximum=200),
