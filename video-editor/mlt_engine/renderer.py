@@ -640,7 +640,7 @@ def _validate_effects(
                 if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 4:
                     raise MltRenderError("voice_highpass.poles must be an integer from 1 to 4.")
                 accepted.append({
-                    "type": "avfilter.highpass",
+                    "type": "highpass",
                     "frequency": float(frequency),
                     "poles": poles,
                 })
@@ -1405,9 +1405,12 @@ def _apply_clip_effects(mlt: Any, profile: Any, producer: Any,
             filter_instance.set("av.luma_msize_x", effect["luma_msize_x"])
             filter_instance.set("av.luma_msize_y", effect["luma_msize_y"])
             filter_instance.set("av.luma_amount", effect["luma_amount"])
-        elif service == "avfilter.highpass":
-            filter_instance.set("av.frequency", effect["frequency"])
-            filter_instance.set("av.poles", effect["poles"])
+        elif service == "highpass":
+            # Use MLT's native LGPL SoX high-pass filter. The avfilter adapter
+            # accepted the settings but produced unchanged audio in real renders.
+            filter_instance.set(
+                "effect", f"-{effect['poles']} {effect['frequency']:g}"
+            )
         elif service == "avfilter.acompressor":
             filter_instance.set("av.threshold", effect["threshold"])
             filter_instance.set("av.ratio", effect["ratio"])
