@@ -637,8 +637,8 @@ def _validate_effects(
                     or not 20.0 <= float(frequency) <= 1000.0
                 ):
                     raise MltRenderError("voice_highpass.frequency_hz must be between 20 and 1000 Hz.")
-                if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 4:
-                    raise MltRenderError("voice_highpass.poles must be an integer from 1 to 4.")
+                if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 2:
+                    raise MltRenderError("voice_highpass.poles must be an integer from 1 to 2.")
                 accepted.append({
                     "type": "highpass",
                     "frequency": float(frequency),
