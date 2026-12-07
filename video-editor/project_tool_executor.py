@@ -3488,8 +3488,8 @@ class ProjectToolExecutor:
             poles = parameters.get("poles", 2)
             if isinstance(frequency, bool) or not isinstance(frequency, (int, float)) or not math.isfinite(float(frequency)) or not 20 <= float(frequency) <= 1000:
                 raise ProjectToolExecutionError("Voice high-pass frequency must be between 20 and 1000 Hz.")
-            if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 4:
-                raise ProjectToolExecutionError("Voice high-pass poles must be an integer from 1 to 4.")
+            if isinstance(poles, bool) or not isinstance(poles, int) or not 1 <= poles <= 2:
+                raise ProjectToolExecutionError("Voice high-pass poles must be an integer from 1 to 2.")
         elif effect_type == "voice_compressor":
             allowed = {"threshold_db", "ratio", "attack_ms", "release_ms"}
             if set(parameters) - allowed:
